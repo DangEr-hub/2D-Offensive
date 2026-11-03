@@ -100,7 +100,12 @@ function tile_blocks_target_view(_x1, _y1, _x2, _y2, _target, _ignore_machine_gu
 	for(var i = 0; i < collision_count; i++){
 		var obstacle = collision_list[| i];
 		if(!instance_exists(obstacle)) continue;
-		if(_ignore_machine_gun_floor && obstacle.object_index == oMachineGunFloor) continue;
+		if(_ignore_machine_gun_floor && obstacle.object_index == oMachineGunFloor) {
+			var mounted_gun = noone;
+			if (instance_exists(_target) && _target.object_index == oBot) mounted_gun = _target.machine_gun_object;
+			if (instance_exists(_observer) && _observer.object_index == oBot) mounted_gun = _observer.machine_gun_object;
+			if (!instance_exists(mounted_gun) || point_distance(obstacle.x, obstacle.y, mounted_gun.x, mounted_gun.y) < 16) continue;
+		}
 		if(obstacle.transparent) continue;
 		if(obstacle.hideable && !low_cover_blocks) continue;
 
@@ -187,6 +192,7 @@ function pick_chasing_object(range){
 }
 
 function try_shoot(base){
+	if (State == STATES.Shielding) { shoot_accumulator = 0; return; }
 	if (!bot_target_is_enemy(ChasingObject)) {
 		shoot_accumulator = 0;
 		return;
@@ -323,11 +329,13 @@ function check_if_available(ObjectType) {
 }
 	
 function ChasingObjectSpot(Time){
+	chasing_available = check_if_available(ChasingObject);
 	if(ChasingObjectSpotted == false){
 		ReactionTimer = ReactionTime;
 		if(instance_exists(ChasingObject)){
-			last_seen_x = ChasingObject.x;
-			last_seen_y = ChasingObject.y;
+			var intel_error = chasing_available ? 0 : 192 * clamp(rank_less, .5, 1.5);
+			last_seen_x = ChasingObject.x + random_range(-intel_error, intel_error);
+			last_seen_y = ChasingObject.y + random_range(-intel_error, intel_error);
 			FacingX = last_seen_x;
 			FacingY = last_seen_y;
 		}
@@ -487,6 +495,7 @@ function bot_mount_machine_gun(_machine_gun){
 	reload_timer = -1;
 	CanShoot = true;
 	set_state(STATES.MACHINE_GUN);
+	if (IS_NET) { _machine_gun.operator_pid = network_id; server_machine_gun_state_broadcast(_machine_gun); }
 	return true;
 }
 
@@ -501,6 +510,7 @@ function bot_release_machine_gun(){
 		if(machine_gun_object.stats.Object == id){
 			machine_gun_object.stats.Object = noone;
 		}
+		if (IS_NET) { machine_gun_object.operator_pid = -1; server_machine_gun_state_broadcast(machine_gun_object); }
 	}
 
 	WeaponID[machine_gun_slot] = machine_gun_previous_id;
@@ -742,7 +752,7 @@ function MoveIdle(){
 	var py = y + lengthdir_y(distance, MoveDirection); 
 	
 	if(point_distance(x, y, px, py) > margin){
-		MoveTime = random_range(70, 110) * rank_boost;
+		MoveTime = random_range(45, 70) * rank_boost;
 		XSpeed += lengthdir_x(Acceleration, MoveDirection) * (game_get_speed(gamespeed_fps)/60);
 		YSpeed += lengthdir_y(Acceleration, MoveDirection) * (game_get_speed(gamespeed_fps)/60);
 	}else{
@@ -887,4 +897,141 @@ function LayDownLandMineAI(){
 
 function get_xp(value, type){
 	return value * type;	
+}
+
+// Stejná skladba textur a hitboxů pro AI na serveru i síťovou kopii u klienta.
+function bot_update_texture(){
+	shield_equip = State == STATES.Shielding && ShieldID != ITEM.None && ArmourDurability[2] > 0;
+
+	#region Texture
+	var bot_is_prone = State == STATES.Prone;
+	if(instance_exists(LegHB)){
+		LegHB.visible = bot_is_prone;
+	}
+	if(instance_exists(Legs)){
+		Legs.visible = !bot_is_prone;
+	}
+
+	if (shield_equip) {
+		image_index = TEXTURES.no_weapon;
+		HeadHB.image_index = HITBOX.Head;
+		BodyHB.image_index = HITBOX.BodyNoWeapon;
+		ArmHB.image_index = HITBOX.ArmNoWeapon;
+		Weapon.image_index = 0;
+		WeaponDistance = 0;
+		return;
+	}
+	if(bot_is_prone){
+		var prone_weapon_index = global.ItemIndex[# WeaponID[WeaponPositionID], ITEMSTATS.AmmoSpriteID] + 1;
+		Weapon.image_index = WeaponID[WeaponPositionID] != ITEM.None ? prone_weapon_index : 0;
+		HeadHB.image_index = HITBOX.HeadProne;
+		BodyHB.image_index = HITBOX.BodyProne;
+
+		if(FlashedTimer > FlashedTime * .25){
+			image_index = TEXTURES.flashed_prone;
+			ArmHB.image_index = HITBOX.ArmProneFlashed;
+		}else if(Reloading && ReloadTime >= global.ItemIndex[# WeaponID[WeaponPositionID], ITEMSTATS.ReloadSpeed] * .9){
+			image_index = TEXTURES.reload_prone;
+			ArmHB.image_index = HITBOX.ArmProneReloading;
+		}else{
+			image_index = TEXTURES.prone;
+			ArmHB.image_index = HITBOX.ArmProne;
+		}
+		LegHB.image_index = HITBOX.LegProne;
+	}else{
+	if(EquippedGrenadeTimer == -1 && EquippedLandMineTimer == -1 && trigger_texture_timer > -1){
+
+		#region Weapon texture
+
+		var weapon_index = global.ItemIndex[# WeaponID[WeaponPositionID], ITEMSTATS.AmmoSpriteID] + 1;
+		Weapon.image_index = WeaponID[WeaponPositionID] != ITEM.None ? weapon_index : 0;
+		#endregion
+
+		#region Enemy texture
+		switch(global.ItemIndex[#WeaponID[WeaponPositionID], ITEMSTATS.WeaponTypeClass]){
+			case WEAPON_CLASS.ASSAULT_RIFLE:
+			case WEAPON_CLASS.SUBMACHINE_GUN:
+			case WEAPON_CLASS.SNIPER_RIFLE:
+			case WEAPON_CLASS.SHOTGUN:
+			case WEAPON_CLASS.MISSILE:
+				apply_weapon_texture(TEXTURES.assault_rifle, HITBOX.BodyAR, HITBOX.ArmAR);
+			break;
+
+			case WEAPON_CLASS.PISTOL:
+				apply_weapon_texture(TEXTURES.pistol, HITBOX.BodyPistol, HITBOX.ArmPistol);
+			break;
+
+			case WEAPON_CLASS.MACHINE_GUN:
+				HeadHB.image_index = HITBOX.Head;
+				BodyHB.image_index = HITBOX.BodyAR;
+				if(FlashedTimer <= FlashedTime * .25){
+					image_index = TEXTURES.no_weapon;
+					ArmHB.image_index = HITBOX.ArmNoWeapon;
+				}else{
+					image_index = TEXTURES.flashed_no_weapon;
+					ArmHB.image_index = HITBOX.ArmFlashedNoWeapon;
+				}
+				WeaponDistance = 150;
+			break;
+
+			default:
+				BodyHB.image_index = HITBOX.BodyNoWeapon;
+				if(FlashedTimer <= FlashedTime * .25){
+					image_index = TEXTURES.no_weapon;
+					ArmHB.image_index = HITBOX.ArmNoWeapon;
+				}else{
+					image_index = TEXTURES.flashed_no_weapon;
+					ArmHB.image_index = HITBOX.ArmFlashedNoWeapon;
+				}
+			break;
+		}
+		#endregion
+	}
+	if!(EquippedGrenadeTimer == -1){
+
+		#region Grenade texture
+		image_index = TEXTURES.reload;
+		BodyHB.image_index = HITBOX.BodyThrowReload;
+		ArmHB.image_index = HITBOX.ArmThrowReload;
+		#endregion
+
+	}else if!(EquippedLandMineTimer == -1){
+		#region Landmine texture
+		image_index = TEXTURES.no_weapon;
+		BodyHB.image_index = HITBOX.BodyNoWeapon;
+		ArmHB.image_index = HITBOX.ArmNoWeapon;
+			#endregion
+		}
+	}
+	#endregion
+
+	if(global.ItemIndex[# WeaponID[WeaponPositionID], ITEMSTATS.WeaponTypeClass] != WEAPON_CLASS.MACHINE_GUN){
+		WeaponDistance = get_weapon_muzzle_distance(Weapon.sprite_index, Weapon.image_index) * Weapon.image_xscale;
+	}
+
+}
+
+// Shared visuals: AI and network replicas derive this from State, ID and durability.
+function bot_update_shield(){
+	shield_equip = State == STATES.Shielding && ShieldID != ITEM.None && ArmourDurability[2] > 0;
+	Weapon.Visible = Visible && stats.Health_points > 0 && State != STATES.MACHINE_GUN && !shield_equip;
+	if (instance_exists(Shield)) {
+		Shield.Visible = Visible && stats.Health_points > 0 && shield_equip;
+		Shield.image_index = !shield_equip ? 0 : (ShieldID == ITEM.kevlar_shield ? 1 : 2);
+		Shield.x = x + lengthdir_x(8, RotationAngle);
+		Shield.y = y + lengthdir_y(8, RotationAngle);
+		Shield.image_angle = RotationAngle;
+		Shield.RotationAngle = RotationAngle;
+		Shield.image_xscale = body_visual_scale;
+		Shield.image_yscale = body_visual_scale;
+	}
+}
+
+function bot_reload_particles(){
+	var item_id = WeaponID[WeaponPositionID];
+	if (item_id == ITEM.None || item_id == ITEM.Spas || item_id == ITEM.Javelin
+	|| global.ItemIndex[# item_id, ITEMSTATS.BaseDurability] == 1) return;
+	particle_create(1, .75, random(360), spr_AmmoType, random_range(10, 30), random_range(-90, 90),
+		point_direction(x, y, x + lengthdir_x(35, RotationAngle - 90), y + lengthdir_y(40, RotationAngle - 90)),
+		0, true, true, global.ItemIndex[# item_id, ITEMSTATS.AmmoSpriteID], [x, y]);
 }

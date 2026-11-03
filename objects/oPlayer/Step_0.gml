@@ -1,4 +1,5 @@
 event_inherited();
+if(laser_respawn_timer > 0) laser_respawn_timer--;
 
 if (is_local && stats.Team == TEAM.NONE) {
 	player_can_shoot = false;
@@ -14,7 +15,86 @@ if (is_local && dilatation_timer > -1) {
 }
 
 var bipod_mod = 1;
-shooting_mode = ds_list_find_value(global.ItemIndex[#wpn_id, ITEMSTATS.ShootingMode], weapon_shooting_mode);
+
+#region Car
+// První prototyp auta používá lokální ovládání; síťová vozidla zatím neřešíme.
+if (is_local && !IS_NET) {
+	var car_input_allowed = !oDraw.PauseMenu && !oDraw.RespawnMenu && !global.my_console[? "active"]
+		&& !instance_exists(oInventory) && !instance_exists(oBuyMenu) && !instance_exists(oChooseTeam)
+		&& !instance_exists(oTerminal) && !instance_exists(oSettingsTab);
+	if (stats.Health_points > 0 && car_input_allowed && keyboard_check_pressed(global.KeyBinds[| KEY.Interact])) {
+		if (moving_state == STATES_PLAYER.car_state && instance_exists(car_object)) {
+			// Rezerva pokryje celou hráčovu masku i při natočení; nepoložíme hráče do karoserie.
+			var exit_mask_width = (sprite_get_bbox_right(mask_index) - sprite_get_bbox_left(mask_index) + 1) * abs(image_xscale);
+			var exit_mask_height = (sprite_get_bbox_bottom(mask_index) - sprite_get_bbox_top(mask_index) + 1) * abs(image_yscale);
+			var exit_margin = point_distance(0, 0, exit_mask_width, exit_mask_height) * 0.5 + 8;
+			// Zkusíme obě strany a potom prostor před a za autem podle jeho aktuálního bounding boxu.
+			var exit_positions = [
+				[car_object.bbox_left - exit_margin, car_object.y],
+				[car_object.bbox_right + exit_margin, car_object.y],
+				[car_object.x, car_object.bbox_top - exit_margin],
+				[car_object.x, car_object.bbox_bottom + exit_margin]
+			];
+			for (var exit_index = 0; exit_index < array_length(exit_positions); exit_index++) {
+				var exit_x = exit_positions[exit_index][0];
+				var exit_y = exit_positions[exit_index][1];
+				// Testujeme hráčovu masku proti zdem i autům a zabráníme vystoupení mimo místnost.
+				if (exit_x < exit_margin || exit_y < exit_margin
+				|| exit_x > room_width - exit_margin || exit_y > room_height - exit_margin
+				|| place_meeting(exit_x, exit_y, oParentTile)) continue;
+				x = exit_x;
+				y = exit_y;
+				car_object.car_velocity = 0; // Prázdné auto po vystoupení zůstane stát.
+				car_object.bounce_timer = 0;
+				car_object.bounce_turn = 0;
+				car_object = noone;
+				moving_state = STATES_PLAYER.none_state;
+				player_can_shoot = true;
+				XSpeed = 0; YSpeed = 0; RelativeSpeedX = 0; RelativeSpeedY = 0;
+				VelocityX = 0; VelocityY = 0; AccelX = 0; AccelY = 0;
+				break; // Vystoupíme pouze jednou; pokud není volný bod, zůstaneme v autě.
+			}
+		} else if (moving_state == STATES_PLAYER.none_state) {
+			var nearby_car = instance_nearest(x, y, oCars);
+			// Stejný dosah používá také nápověda v GUI.
+			if (instance_exists(nearby_car) && point_distance(x, y, nearby_car.x, nearby_car.y) <= 160) {
+				car_object = nearby_car;
+				moving_state = STATES_PLAYER.car_state;
+			}
+		}
+	}
+	if (moving_state == STATES_PLAYER.car_state) {
+		if (!instance_exists(car_object) || stats.Health_points <= 0) {
+			car_object = noone;
+			moving_state = STATES_PLAYER.none_state;
+			player_can_shoot = stats.Health_points > 0;
+		} else {
+			player_can_shoot = false; // Ovládáme auto, nikoliv zbraň ani pěší pohyb.
+			if (car_input_allowed) {
+				// Rozdíl kláves zajistí, že se protisměrné vstupy vzájemně zruší.
+				var car_throttle = keyboard_check(global.KeyBinds[| KEY.Up]) - keyboard_check(global.KeyBinds[| KEY.Down]);
+				var car_steering = keyboard_check(global.KeyBinds[| KEY.Left]) - keyboard_check(global.KeyBinds[| KEY.Right]);
+				car_object.drive(car_throttle, car_steering); // Pohyb i natočení kontroluje maska samotného auta.
+			}
+			// Hráč sedí ve středu auta; pěší rychlosti a odstrčení nepřenášíme do jízdy.
+			x = car_object.x;
+			y = car_object.y;
+			RotationAngle = car_object.image_angle;
+			XSpeed = 0; YSpeed = 0; RelativeSpeedX = 0; RelativeSpeedY = 0;
+			VelocityX = 0; VelocityY = 0; AccelX = 0; AccelY = 0;
+			Moving = false;
+			if (instance_exists(Legs)) Legs.image_speed = 0;
+			// Stín auta aktualizujeme spolu s jeho polohou a natočením.
+			if (car_object.occluder != undefined) {
+				car_object.occluder.x = car_object.x;
+				car_object.occluder.y = car_object.y;
+				car_object.occluder.angle = car_object.image_angle;
+			}
+		}
+	}
+}
+#endregion
+
 var reload_time_scale = (global.time_step == 1) ? 1 : 0.5;
 var reload_frame_step = max(0, delta_time * game_get_speed(gamespeed_fps) / 1000000) * reload_time_scale;
 
@@ -42,7 +122,8 @@ if(is_local){
 	}
 	
 	#region Running and walking input
-	var can_change_move_speed = !global.my_console[? "active"]
+	var can_change_move_speed = !oDraw.PauseMenu && !oDraw.RespawnMenu && !oDraw.GameEndMenu
+		&& !global.my_console[? "active"]
 		&& moving_state == STATES_PLAYER.none_state
 		&& !shield_equip;
 	var movement_key_down = keyboard_check(global.KeyBinds[| KEY.Up])
@@ -85,6 +166,13 @@ if(is_local){
 }
 
 wpn_id = global.Inventory[# WeaponID, INDEX.slot_id];
+if (is_local) {
+	// Režim střelby potřebuje jen ovládaný hráč a až po načtení aktuální zbraně.
+	shooting_mode = "Safety";
+	if (wpn_id != ITEM.None && global.ItemIndex[# wpn_id, ITEMSTATS.Type] == "Weapon") {
+		shooting_mode = ds_list_find_value(global.ItemIndex[# wpn_id, ITEMSTATS.ShootingMode], weapon_shooting_mode);
+	}
+}
 
 #region Remote player
 /* Player Object - Step Event */
@@ -111,7 +199,7 @@ if (is_remote) {
 	if (network_shoot_timer > -1) {
 	    network_shoot_timer--;
 	}
-	Moving = (network_bit_state & PLAYER_FLAGS.MOVING) != 0;
+	Moving = (network_bit_state & PLAYER_FLAGS.MOVING) != 0 && !oNetworkManager.round_resolved;
 	Reloading = (network_bit_state & PLAYER_FLAGS.RELOADING) != 0;
 	Flashed = (network_bit_state & PLAYER_FLAGS.FLASHED) != 0;
 	planting = (network_bit_state & PLAYER_FLAGS.PLANTING) != 0;
@@ -161,7 +249,6 @@ if (is_remote) {
 	if (Reloading) {
 		if (!remote_reload_active) {
 			remote_reload_active = true;
-			remote_reload_effect_played = false;
 			ReloadTime = 0;
 		}
 		var previous_reload_time = ReloadTime;
@@ -175,35 +262,20 @@ if (is_remote) {
 		}
 	} else {
 		remote_reload_active = false;
-		remote_reload_effect_played = false;
 		ReloadTime = 0;
 		ReloadTimer = -1;
 	}
 	
-	if (wpn_id != ITEM.None && wpn_id != ITEM.Javelin && ReloadTimer == 0 && !remote_reload_effect_played) {
-		remote_reload_effect_played = true;
-		if(wpn_id != ITEM.Javelin){
-			particle_create(1, 0.75, random(360), spr_AmmoType, random_range(10, 30),
-			random_range(-90, 90), point_direction(x, y, x + lengthdir_x(35, RotationAngle - 90), y + lengthdir_y(40, RotationAngle - 90)), 0, true, true, global.ItemIndex[#wpn_id, ITEMSTATS.AmmoSpriteID], [x, y]);		
-		}
-	}
-
     x = lerp(x, target_x, INTERPOLATION_SPD);
     y = lerp(y, target_y, INTERPOLATION_SPD);
 	var remote_rotation_delta = ((target_direction - RotationAngle + 540) mod 360) - 180;
 	RotationAngle = (RotationAngle + remote_rotation_delta * INTERPOLATION_SPD + 360) mod 360;
-	crosshair_x = x + lengthdir_x(384, RotationAngle);
-	crosshair_y = y + lengthdir_y(384, RotationAngle);
+	crosshair_x = lerp(crosshair_x, x + network_aim_dx, INTERPOLATION_SPD);
+	crosshair_y = lerp(crosshair_y, y + network_aim_dy, INTERPOLATION_SPD);
 	Weapon.KickBackEffect = max(0, Weapon.KickBackEffect - 1);
 	KickBackAngle = random_range(-Weapon.KickBackEffect, Weapon.KickBackEffect);
 
-	// Remote players keep the same hitbox set as local players. Prone animation
-	// and collision code expects LegHB to remain alive.
-	if (!instance_exists(LegHB)) {
-		LegHB = instance_create_depth(x, y, depth - 1, oHitBox);
-		LegHB.image_index = HITBOX.LegProne;
-		LegHB.MainObject = id;
-	}
+	// Všechny čtyři hitboxy vznikají jednou v Create; deaktivovaný hitbox není zničený.
 
 	var remote_is_prone = moving_state == STATES_PLAYER.prone_state;
 	LegHB.visible = remote_is_prone;
@@ -501,7 +573,8 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 	if (is_local) {
 		var was_defusing = defusing;
 		var planted_bomb = instance_find(oBomb, 0);
-		var common_interaction_allowed = stats.Team == TEAM.POLICE
+		var common_interaction_allowed = !oDraw.PauseMenu && !oDraw.RespawnMenu && !oDraw.GameEndMenu
+			&& stats.Team == TEAM.POLICE
 			&& stats.Health_points > 0
 			&& !Healing
 			&& !planting
@@ -587,9 +660,12 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 	}
 	#endregion
 			
-	if(oDraw.RespawnMenu == false && oDraw.PauseMenu == false){
+	if(!oDraw.RespawnMenu && (!oDraw.PauseMenu || IS_NET)){
 	
 		if(is_local == true){
+			var gameplay_input_allowed = !oDraw.PauseMenu && !oDraw.GameEndMenu;
+			if (!gameplay_input_allowed) player_can_shoot = false;
+
 			
 			
 			#region Timers and variables
@@ -598,10 +674,10 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 			stats.Stamina_points = clamp(stats.Stamina_points, 0, global.player_stats.Max_stamina);
 			stats.Damage_stamina_points = clamp(stats.Damage_stamina_points, 0, global.player_stats.Max_stamina);
 			ShootTimer = max(ShootTimer, -1);
-			if(HPTimer > 0){HPTimer -= global.time_step;}
-			if(StaminaTimer > 0){StaminaTimer -= global.time_step;}
-			if(HPHealingTimer > -1){HPHealingTimer -= global.time_step;}
-			if(StaminaHealingTimer > -1){StaminaHealingTimer -= global.time_step;}
+			if(HPTimer > 0){HPTimer = max(0, HPTimer - global.time_step);}
+			if(StaminaTimer > 0){StaminaTimer = max(0, StaminaTimer - global.time_step);}
+			if(HPHealingTimer > -1){HPHealingTimer = max(-1, HPHealingTimer - global.time_step);}
+			if(StaminaHealingTimer > -1){StaminaHealingTimer = max(-1, StaminaHealingTimer - global.time_step);}
 			if(knife_attack_timer > -1){knife_attack_timer -= global.time_step;}
 			if(player_can_shoot == false){RelativeSpeedX = 0; RelativeSpeedY = 0; XSpeed = 0; YSpeed = 0; Moving = false; Legs.image_speed = 0;}
 			if(global.Inventory[# item_use_position, INDEX.slot_id] != ITEM.None && Reloading){Reloading = false; ReloadTime = 0;}
@@ -619,7 +695,12 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 			if(ShootTimer > -1){ShootTimer -= global.time_step;}
 			if(ShootTimer <= 0){CanShoot = true;}
 			if(kick_back_timer > -1){kick_back_timer -= global.time_step;}
-			if(equip_timer > -1){equip_time += (global.time_step == 1 ? 1 : 0.5); equip_timer -= (global.time_step == 1 ? 1 : 0.5); }
+			// Nula čeká na dokončení přepnutí; desetinný timer ji nesmí přeskočit.
+			if(equip_timer > 0){
+				var equip_step = min(equip_timer, global.time_step == 1 ? 1 : 0.5);
+				equip_time += equip_step;
+				equip_timer = max(0, equip_timer - equip_step);
+			}
 			if(ReloadTimer > 0){ReloadTimer = max(0, ReloadTimer - reload_frame_step);}
 			ReloadTimer = clamp(ReloadTimer, -1, global.ItemIndex[# wpn_id, ITEMSTATS.ReloadSpeed]); ///Kvůli problémum s bullet time efektem
 			
@@ -631,7 +712,7 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 			}else{ muffled_sounds = 1; audio_stop_sound(snd_EarRing); }
 	
 			if(HPTimer == 0){
-				var points = stats.Health_points - attack_damage;
+				var points = stats.Health_points;
 			    if(stats.Damage_health_points > points){
 			        stats.Damage_health_points -= max(global.player_stats.Max_health/100, .25);
 			    }else{ HPTimer = -1;}
@@ -674,7 +755,8 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 			if(instance_exists(oBulletTracer)){
 				var BulletTracerNearby = instance_nearest(x, y, oBulletTracer);
 				if(BulletTracerNearby.stats.Object != noone){
-					if(BulletTracerNearby.stats.Object != id && distance_to_object(BulletTracerNearby) <= 64){
+						if(BulletTracerNearby.stats.Object != id && !BulletTracerNearby.near_miss_played && distance_to_object(BulletTracerNearby) <= 64){
+							BulletTracerNearby.near_miss_played = true;
 						play_sound(BulletTracerNearby.x, BulletTracerNearby.y, choose(snd_BulletTor1, snd_BulletTor2, snd_BulletTor3));	
 					}
 				}
@@ -686,7 +768,7 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 				command = array_create(4, -1);
 			}
 
-			if(keyboard_check_pressed(global.KeyBinds[| KEY.SelectBot])){
+			if(gameplay_input_allowed && keyboard_check_pressed(global.KeyBinds[| KEY.SelectBot])){
 			    ds_list_clear(bot_select_list);
 
 
@@ -730,23 +812,13 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 			    bot_select_index = -1;
 			}
 			
-			if(keyboard_check_pressed(global.KeyBinds[| KEY.CommandBot])){
+			if(gameplay_input_allowed && keyboard_check_pressed(global.KeyBinds[| KEY.CommandBot])){
 			    if(selected_bot != noone){
 					command[0] = oCrosshair.x;
 					command[1] = oCrosshair.y;
 					command[2] = 0.1;
 					command[3] = 5 * game_get_speed(gamespeed_fps);
-			        with(selected_bot){
-						set_state(STATES.MoveCommand);
-						target_x = other.command[0];
-						target_y = other.command[1];
-						command_timer = command_time;
-						command_stuck_timer = command_stuck_time;
-						command_last_x = x;
-						command_last_y = y;
-						mv_timer = 0;
-						MoveTime = 0;
-			        }
+					command_network_bot(selected_bot, command[0], command[1]);
 			    }
 			}
 			
@@ -769,7 +841,7 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 	
 	
 			#region Drop weapon
-			if(keyboard_check_pressed(global.KeyBinds[| KEY.DropWeapon]) && player_can_shoot == true && !global.my_console[? "active"] && !is_inventory_full() && moving_state != STATES_PLAYER.machine_gun_state){
+			if(gameplay_input_allowed && keyboard_check_pressed(global.KeyBinds[| KEY.DropWeapon]) && player_can_shoot == true && !global.my_console[? "active"] && !is_inventory_full() && moving_state != STATES_PLAYER.machine_gun_state){
 				player_has_scope = -1; ScopeIn = false;	
 				gain_item(
 					wpn_id, 1, global.Inventory[# WeaponID, INDEX.slot_ammo], global.Inventory[# WeaponID, INDEX.slot_clip_ammo], 
@@ -1033,7 +1105,7 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 			#region Shooting mode
 			var Shoot = -1;
 	
-			if(keyboard_check_pressed(global.KeyBinds[| KEY.ChangeMode]) && shooting == false){
+			if(gameplay_input_allowed && keyboard_check_pressed(global.KeyBinds[| KEY.ChangeMode]) && shooting == false){
 				var list_size = ds_list_size(global.ItemIndex[#wpn_id, ITEMSTATS.ShootingMode]);
 				if(weapon_shooting_mode < list_size){ weapon_shooting_mode = (weapon_shooting_mode + 1) % list_size; }
 			}
@@ -1168,7 +1240,10 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 				var Left = keyboard_check(global.KeyBinds[| KEY.Left]);
 				var Down = keyboard_check(global.KeyBinds[| KEY.Down]);
 				MoveDirection = point_direction(Left, Up, Right, Down);
-				var Delta = delta_time / 1000000;
+				// Zásek nesmí znamenat jediný obrovský pohyb skrz místnost.
+				var Delta = min(delta_time / 1000000, 0.05);
+				// Zrychlení a zpomalování mají stejný průběh při různém FPS.
+				var acceleration_step = RelativeSpeedValue * Delta * game_get_speed(gamespeed_fps);
 				var xpos = Right - Left;
 				var ypos = Down - Up;
 				var move_xpos = abs(xpos);
@@ -1217,9 +1292,9 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 				}
 
 
-				if!(Left || Right){ RelativeSpeedX = max(0, RelativeSpeedX - RelativeSpeedValue); }
+				if!(Left || Right){ RelativeSpeedX = max(0, RelativeSpeedX - acceleration_step); }
 
-				if!(Up || Down){ RelativeSpeedY = max(0, RelativeSpeedY - RelativeSpeedValue); }
+				if!(Up || Down){ RelativeSpeedY = max(0, RelativeSpeedY - acceleration_step); }
 				if(!move_xpos){ XSpeed = 0; }
 				if(!move_ypos){ YSpeed = 0; }
 
@@ -1228,10 +1303,11 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 						XSpeed = min(RelativeSpeedX, MOVE_SPD) * dcos(MoveDirection) * Delta * SpeedMul;
 						InaccuracyXSpeed = XSpeed != 0 ? XSpeed : min(RelativeSpeedValue, MOVE_SPD) * dcos(MoveDirection) * Delta * SpeedMul;
 				        if (place_meeting(x + XSpeed, y, oParentTile)){
+							InaccuracyXSpeed = MOVE_SPD * dcos(MoveDirection) * Delta * SpeedMul;
 				            while (!place_meeting(x + sign(XSpeed),y,oParentTile))
 								x += sign(XSpeed); XSpeed = 0;
 						}else{
-							RelativeSpeedX = min(RelativeSpeedX + RelativeSpeedValue, MOVE_SPD);
+							RelativeSpeedX = min(RelativeSpeedX + acceleration_step, MOVE_SPD);
 							x += XSpeed;
 						}
 				    }
@@ -1239,10 +1315,11 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 						YSpeed =  min(RelativeSpeedY, MOVE_SPD) * -dsin(MoveDirection) * Delta * SpeedMul;
 						InaccuracyYSpeed = YSpeed != 0 ? YSpeed : min(RelativeSpeedValue, MOVE_SPD) * -dsin(MoveDirection) * Delta * SpeedMul;
 				        if(place_meeting(x, y + YSpeed, oParentTile)){
+							InaccuracyYSpeed = MOVE_SPD * -dsin(MoveDirection) * Delta * SpeedMul;
 				            while (!place_meeting(x,y + sign(YSpeed),oParentTile))
 								y += sign(YSpeed); YSpeed = 0;
 						}else{
-							RelativeSpeedY = min(RelativeSpeedY + RelativeSpeedValue, MOVE_SPD);
+							RelativeSpeedY = min(RelativeSpeedY + acceleration_step, MOVE_SPD);
 							y += YSpeed;
 						}
 					}
@@ -1274,7 +1351,7 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 			#endregion
 			
 			#region Door logic
-			if(!instance_exists(oInventory) && keyboard_check_pressed(global.KeyBinds[| KEY.Door])){
+			if(!instance_exists(oInventory) && gameplay_input_allowed && keyboard_check_pressed(global.KeyBinds[| KEY.Door])){
 				var nearby_door = instance_nearest(x, y, oDoor);
 				var has_key = false;
 				if(instance_exists(nearby_door)){
@@ -1294,39 +1371,13 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 				}
 			}
 
-			var door = collision_line(xprevious, yprevious, x, y, oRoofTrigger, false, true);
-
-			if(door != noone){
-				var w = door.bbox_right - door.bbox_left;
-				var h = door.bbox_bottom - door.bbox_top;
-				var crossed = false;
-				var cen_x = (door.bbox_left + door.bbox_right) * 0.5; ///středova osa horizontalni
-				var cen_y = (door.bbox_top  + door.bbox_bottom) * 0.5; /// středova osa vertikalni
-
-				if(w > h){
-					// horizontální dveře → průchod NAHORU / DOLŮ
-					crossed = (yprevious < cen_y) != (y < cen_y);
-				}else{
-					// vertikální dveře → průchod DOLEVA / DOPRAVA
-					crossed = (xprevious < cen_x) != (x < cen_x);
-				}
-
-				if(crossed){
-					if(current_building_id == door.building_id){
-						current_building_id = -1; // výstup
-					}else{
-						current_building_id = door.building_id; // vstup
-					}
-				}
-			}
-
 			#endregion
 
 			#region Terminal open
 			if(!instance_exists(oTerminal)
 			&& !global.my_console[? "active"]
 			&& player_can_shoot
-			&& keyboard_check_pressed(global.KeyBinds[| KEY.Interact])){
+			&& gameplay_input_allowed && keyboard_check_pressed(global.KeyBinds[| KEY.Interact])){
 				var nearby_terminal = instance_nearest(x, y, oTerminalTile);
 				if(instance_exists(nearby_terminal) && point_distance(x, y, nearby_terminal.x, nearby_terminal.y) <= 96){
 					Moving = false;
@@ -1446,12 +1497,12 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 			#endregion
 
 			#region Running, walking, prone and machine gun
-			if(!global.my_console[? "active"] && shield_equip == false){
+			if(gameplay_input_allowed && !global.my_console[? "active"] && shield_equip == false && moving_state != STATES_PLAYER.car_state){
 				if(running){
 					statistics_hit("Stamina", STAMINA_RUN_VALUE, id);
 				}
 	
-				if(keyboard_check_pressed(global.KeyBinds[| KEY.Prone]) && Moving == false){
+				if(gameplay_input_allowed && keyboard_check_pressed(global.KeyBinds[| KEY.Prone]) && Moving == false){
 					if(moving_state == STATES_PLAYER.none_state){
 						moving_state = STATES_PLAYER.prone_state;
 					}else if(moving_state == STATES_PLAYER.prone_state){
@@ -1462,7 +1513,7 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 				if(instance_exists(oMortar) && !instance_exists(oInventory) && !instance_exists(oWeaponAttachments)){
 					var mortar = instance_nearest(x, y, oMortar);		
 					if(distance_to_object(mortar) <= PickUpDistance){
-						if(keyboard_check_pressed(global.KeyBinds[| KEY.PickUp])){
+						if(gameplay_input_allowed && keyboard_check_pressed(global.KeyBinds[| KEY.PickUp])){
 							if(moving_state == STATES_PLAYER.none_state){ /// Pokud neběži ani se neplazí
 								player_can_shoot = false;
 								with(zui_main()){
@@ -1481,7 +1532,7 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 					}
 				}
 	
-				if (instance_exists(oMachineGun) && keyboard_check_pressed(global.KeyBinds[| KEY.PickUp])) {
+				if (instance_exists(oMachineGun) && gameplay_input_allowed && keyboard_check_pressed(global.KeyBinds[| KEY.PickUp])) {
 					var machine_gun = instance_nearest(x, y, oMachineGun);
 					var mounted_machine_gun = IS_NET ? find_machine_gun_by_pid(network_id) : noone;
 					if (!IS_NET && is_struct(machine_gun_take_loadout)) {
@@ -1518,10 +1569,8 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 				}
 			}
 	
-			var RotationSpeed = 15;
 			if(moving_state == STATES_PLAYER.prone_state){
 				LegHB.visible = true;
-				RotationSpeed = 9;
 				WX = 64;
 				WY = 64;
 				Legs.visible = false;	
@@ -1536,13 +1585,14 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 			#region Facing
 			if(instance_exists(oCrosshair)){
 				if(player_can_shoot == true){
+					var rotation_spd = moving_state == STATES_PLAYER.prone_state ? ROT_SPD * .5 : ROT_SPD;
 					var pointdir = point_direction(x, y, oCrosshair.aim_x, oCrosshair.aim_y);
 					Weapon.KickBackEffect = max(0, Weapon.KickBackEffect - 1);
 					Weapon.x = x + lengthdir_x(WX, RotationAngle) - lengthdir_x(Weapon.KickBackEffect, RotationAngle);
 					Weapon.y = y + lengthdir_y(WY, RotationAngle) - lengthdir_y(Weapon.KickBackEffect, RotationAngle);
 					Shield.x = x + lengthdir_x(WX, RotationAngle);
 					Shield.y = y + lengthdir_y(WY, RotationAngle);
-					RotationAngle += sin(degtorad(pointdir - RotationAngle)) * RotationSpeed + min(KickBackAngle, 45);
+					RotationAngle += sin(degtorad(pointdir - RotationAngle)) * rotation_spd + min(KickBackAngle, 45);
 					RotationAngle = (RotationAngle % 360 + 360) % 360;
 					Weapon.image_angle = RotationAngle + KickBackAngle * .5;
 					Shield.image_angle = RotationAngle;
@@ -1566,7 +1616,7 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 				}
 			}
 	
-			if(keyboard_check_pressed(global.KeyBinds[| KEY.ToggleNightVision]) && !global.my_console[? "active"]){
+			if(gameplay_input_allowed && keyboard_check_pressed(global.KeyBinds[| KEY.ToggleNightVision]) && !global.my_console[? "active"]){
 				if(global.Inventory[# OtherSlot.Helmet, INDEX.slot_durability] > 0){
 					if(helmet_item_id == ITEM.NightVision){
 						play_sound(x, y, snd_Beep);
@@ -1695,6 +1745,7 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 						if (!IS_NET) {
 							var bomb = instance_create_layer(x, y, "ItemsO", oBomb);
 							bomb.image_angle = random(359);
+							spawn_bomb_police(x, y);
 							ItemAmountSubstract(planting_slot, 1);
 							planting_slot = -1;
 						} else if (oNetworkManager.is_server) {
@@ -1725,12 +1776,12 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 			}
 			#endregion
 
-			if(!global.my_console[? "active"] && !instance_exists(oBuyMenu) && moving_state != STATES_PLAYER.mortar_state){
+			if(gameplay_input_allowed && !global.my_console[? "active"] && !instance_exists(oBuyMenu) && moving_state != STATES_PLAYER.mortar_state){
 		
 				#region Inventory
 				if(!defusing && !oDraw.PauseMenu && !oDraw.RespawnMenu && !oDraw.GameEndMenu
 				&& !instance_exists(oChooseTeam) && !instance_exists(oSettingsTab)
-				&& keyboard_check_pressed(global.KeyBinds[| KEY.Inventory])){
+				&& gameplay_input_allowed && keyboard_check_pressed(global.KeyBinds[| KEY.Inventory])){
 					if(player_can_shoot == true){
 						instance_create_layer(x, y, "OtherO", oInventory);
 						player_can_shoot = false;
@@ -1752,7 +1803,7 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 				if(instance_exists(oItems)){
 				    var Items = instance_nearest(x, y, oItems);
 				    if(distance_to_object(Items) <= PickUpDistance){   
-					if(!defusing && keyboard_check_pressed(global.KeyBinds[| KEY.PickUp])){
+					if(!defusing && gameplay_input_allowed && keyboard_check_pressed(global.KeyBinds[| KEY.PickUp])){
 				            with(Items){
 				                gain_item(image_index, Amount, Ammo, ClipAmmo, Durability, scope_attachment, barrel_attachment, grip_attachment, suppressor_attachment);
 				            }
@@ -1762,7 +1813,7 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 				#endregion
 				
 				#region Item cycling
-				if(!defusing && keyboard_check_pressed(global.KeyBinds[| KEY.CycleRight])){
+				if(!defusing && gameplay_input_allowed && keyboard_check_pressed(global.KeyBinds[| KEY.CycleRight])){
 					if (planting) {
 						planting = false;
 						planting_value = 0;
@@ -1781,7 +1832,7 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 					}
 					item_use_position = max(item_use_position, 0);
 				}			
-				if(!defusing && keyboard_check_pressed(global.KeyBinds[| KEY.CycleLeft])){
+				if(!defusing && gameplay_input_allowed && keyboard_check_pressed(global.KeyBinds[| KEY.CycleLeft])){
 					if (planting) {
 						planting = false;
 						planting_value = 0;
@@ -1829,7 +1880,10 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 			}
 
 			#region Weapon cycling
-			if(equip_timer == 0 && moving_state != STATES_PLAYER.machine_gun_state){ switch_weapon_number();	}
+			if(gameplay_input_allowed && equip_timer == 0 && CanShoot && moving_state != STATES_PLAYER.machine_gun_state){
+				switch_weapon_number();
+				equip_timer = -1;
+			}
 	
 			// Handle weapon switching logic
 			if (equip_timer == -1 && player_can_shoot == true && shooting == false && moving_state != STATES_PLAYER.machine_gun_state) {
@@ -1912,7 +1966,8 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 						global.Inventory[# WeaponID, INDEX.slot_clip_ammo] -= 1;
 						global.Inventory[# WeaponID, INDEX.slot_ammo] += 1;
 					}
-					if(global.Inventory[# WeaponID, INDEX.slot_ammo] < global.ItemIndex[# wpn_id, ITEMSTATS.MaxAmmo]){
+					if(global.Inventory[# WeaponID, INDEX.slot_ammo] < global.ItemIndex[# wpn_id, ITEMSTATS.MaxAmmo]
+					&& global.Inventory[# WeaponID, INDEX.slot_clip_ammo] > 0){
 						Reloading = true;
 						ReloadTimer = global.ItemIndex[#wpn_id, ITEMSTATS.ReloadSpeed];
 					}
@@ -1933,7 +1988,7 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 			  }
 			 AmmoNeeded = global.ItemIndex[# wpn_id, ITEMSTATS.MaxAmmo] - global.Inventory[# WeaponID, INDEX.slot_ammo];
 
-			  if (global.Inventory[# WeaponID, INDEX.slot_ammo] < global.ItemIndex[# wpn_id, ITEMSTATS.MaxAmmo] && global.Inventory[# WeaponID, INDEX.slot_clip_ammo] > 0 && Reloading == false && !defusing && keyboard_check_pressed(global.KeyBinds[| KEY.Reload]) && shooting == false && !global.my_console[? "active"] && global.Inventory[# item_use_position, INDEX.slot_id] == ITEM.None && FlashedAlpha <= 0){
+			  if (global.Inventory[# WeaponID, INDEX.slot_ammo] < global.ItemIndex[# wpn_id, ITEMSTATS.MaxAmmo] && global.Inventory[# WeaponID, INDEX.slot_clip_ammo] > 0 && Reloading == false && !defusing && gameplay_input_allowed && keyboard_check_pressed(global.KeyBinds[| KEY.Reload]) && shooting == false && !global.my_console[? "active"] && global.Inventory[# item_use_position, INDEX.slot_id] == ITEM.None && FlashedAlpha <= 0){
 			    Reloading = true;
 			    ReloadTimer = global.ItemIndex[#wpn_id, ITEMSTATS.ReloadSpeed];
 			  }
@@ -1975,6 +2030,7 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 			);
 			instance_activate_object(oGameController);
 			instance_activate_object(oNetworkManager);
+			if (IS_NET) instance_activate_object(oBird);
 			instance_activate_object(obj_hazeC);
 			instance_activate_object(oParentTile);
 			instance_activate_object(objUITextInput);
@@ -1990,6 +2046,10 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 			instance_activate_object(oStatisticsTable);
 			instance_activate_object(oBotTab);
 			instance_activate_object(oItemDescription);
+			// GUI nesmí záviset na poloze kamery ve světě (pauza, popupy i nastavení).
+			instance_activate_object(objUIWindow);
+			instance_activate_object(objUISlider);
+			instance_activate_object(objUISliderHandle);
 			instance_activate_object(objUIWindowCaption);
 			instance_activate_object(objZUIMain);
 			instance_activate_object(objUIBlack);
@@ -2002,6 +2062,8 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 			instance_activate_object(oCrosshair);
 			instance_activate_object(oDamageIndicator);
 			instance_activate_object(oDraw);
+			instance_activate_object(oInterestPoint);
+			instance_activate_object(oHostage);
 			instance_activate_object(oBulletTracer);
 			instance_activate_object(oBullet);
 			instance_activate_object(oParticleSystem);
@@ -2010,6 +2072,18 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 			instance_activate_object(oConsole);
 			instance_activate_object(oCamera);
 			instance_activate_object(oPlayer);
+			if (IS_NET) {
+				// Síťoví hráči běží i mimo kameru, proto musí běžet také jejich hitboxy a výbava.
+				with (oPlayer) {
+					instance_activate_object(HeadHB);
+					instance_activate_object(BodyHB);
+					instance_activate_object(ArmHB);
+					instance_activate_object(LegHB);
+					instance_activate_object(Weapon);
+					instance_activate_object(Shield);
+					instance_activate_object(Legs);
+				}
+			}
 			instance_activate_object(oSpectateControl);
 			instance_activate_object(oInventory);
 			instance_activate_object(oGrenade);
@@ -2018,7 +2092,7 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 			instance_activate_object(oMissile);
 			instance_activate_object(oBloodSplash);
 			instance_activate_object(oBomb);
-			instance_activate_object(oBombArea);
+			instance_activate_object(oInterestArea);
 			instance_activate_object(oTerminal);
 			instance_activate_object(oDoor);
 			instance_activate_object(oCam);
@@ -2086,6 +2160,10 @@ if (should_handle_death) {
     death_handled = true;
 	visible = false;
     if(is_local){
+		if (oDraw.PauseMenu) {
+			oDraw.PauseMenu = false;
+			unpause(oDraw);
+		}
 		if(!IS_NET) global.player_stats.Lifes = max(0, global.player_stats.Lifes - 1);
 		with (oBloodSplash) {
 			if (is_gui) instance_destroy();
@@ -2157,6 +2235,16 @@ if (should_handle_death) {
 		Legs.footstep_progress = 0;
 	}
 	ScopeIn = false;
+	Reloading = false;
+	ReloadTimer = -1;
+	ReloadTime = 0;
+	equip_timer = -1;
+	equip_time = 0;
+	equip_time_max = -1;
+	WeaponNumber = WeaponID == OtherSlot.Shield ? 3 : clamp(WeaponID - OtherSlot.Primary, 0, 2);
+	shooting = false;
+	shooting_reset_timer = -1;
+	burst_fire = false;
 	depth += 1;
 	player_can_shoot = false;
 	Moving = false;
@@ -2188,7 +2276,6 @@ if (should_handle_death) {
 		oDraw.spectate_target = noone;
 		instance_create_layer(x, y, "OtherO", oSpectateControl);
 	}else if(is_local){
-		var teammate = find_living_player_teammate(stats.Team, id);
 		var round_already_resolved = oNetworkManager.round_resolved;
 
 		if (!round_already_resolved) {
@@ -2196,12 +2283,10 @@ if (should_handle_death) {
 			oDraw.GameEndMenu = false;
 		}
 
-		if (instance_exists(teammate) && !round_already_resolved) {
-			oDraw.spectating = true;
-			oDraw.spectate_target = teammate;
-		} else if (!round_already_resolved) {
+		if (!round_already_resolved) {
 			oDraw.spectating = false;
 			oDraw.spectate_target = noone;
+			if (!instance_exists(oSpectateControl)) instance_create_layer(x, y, "OtherO", oSpectateControl);
 		}
 	}
 	

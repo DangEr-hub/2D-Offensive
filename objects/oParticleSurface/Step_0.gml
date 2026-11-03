@@ -5,28 +5,37 @@ var cam_x = camera_get_view_x(CAM);
 var cam_y = camera_get_view_y(CAM);
 var cam_width = camera_get_view_width(CAM);
 var cam_height = camera_get_view_height(CAM);
-if(global.Weather == WEATHER.RAIN){
+var weather_indoors = instance_exists(global.local_player) && global.local_player.current_building_id != -1;
+if(weather_indoors && instance_exists(oParticleSystem)){
+	if(part_particles_count(oParticleSystem.weather_particle_system) > 0){
+		part_particles_clear(oParticleSystem.weather_particle_system);
+	}
+}
+if(global.Weather == WEATHER.RAIN && !weather_indoors){
 	if!(audio_is_playing(snd_Rain)){
 		audio_play_sound(snd_Rain, 0, true);
 	}
 	if(instance_exists(oParticleSystem)){
-		particle_create(
-			2,
-			0,
-			0,
-			spr_RainSplash,
-			0,                  
-			0,
-			0,
-			0,                 
-			false,
-			false, 
-			0,
-			[random_range(cam_x, cam_x + cam_width),
-			random_range(cam_y, cam_y + cam_height)],
-			random_range(0.1, 0.25), 
-			-1
-		);
+		repeat(2){
+			var rain_drop = particle_create(
+				1,
+				0,
+				0,
+				spr_RainSplash,
+				0,
+				0,
+				0,
+				0,
+				false,
+				false,
+				0,
+				[random_range(cam_x, cam_x + cam_width),
+				random_range(cam_y, cam_y + cam_height)],
+				random_range(0.1, 0.25),
+				-1
+			);
+			if(instance_exists(rain_drop)) rain_drop.weather_rain = true;
+		}
 	}
 	if(percent_chance(1)){
 		var m = 64;
@@ -38,14 +47,15 @@ if(global.Weather == WEATHER.RAIN){
 		else if (s == 2) { xx = random_range(cam_x, cam_x + cam_width); yy = cam_y - m; }
 		else { xx = random_range(cam_x, cam_x + cam_width); yy = cam_y + cam_height + m; }
 	}
-}else if(global.Weather == WEATHER.SNOW){
+}else if(global.Weather == WEATHER.SNOW && !weather_indoors){
 	if(percent_chance(100)){
 		if(instance_exists(oParticleSystem)){
-			part_emitter_region(global.ParticleSystem, oParticleSystem.weather_emitter, cam_x, cam_x + cam_width, cam_y, cam_y + cam_height, ps_shape_rectangle, ps_distr_linear);
-			part_emitter_burst(global.ParticleSystem, oParticleSystem.weather_emitter, oParticleSystem.snow_particle, 1);
+			part_emitter_region(oParticleSystem.weather_particle_system, oParticleSystem.weather_emitter, cam_x, cam_x + cam_width, cam_y, cam_y + cam_height, ps_shape_rectangle, ps_distr_linear);
+			part_emitter_burst(oParticleSystem.weather_particle_system, oParticleSystem.weather_emitter, oParticleSystem.snow_particle, 1);
 		}
 	}
 }
+if(weather_indoors && global.Weather == WEATHER.RAIN) audio_stop_sound(snd_Rain);
 
 
 if(global.MapID == MAP.Desert){

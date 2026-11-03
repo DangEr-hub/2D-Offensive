@@ -29,6 +29,7 @@ function save_game(){
 	ini_write_real("Vars", "player_inaccuracy", global.PlayerInaccuracy);
 	ini_write_real("Vars", "enemy_can_move", global.EnemyCanMove);
 	ini_write_real("Vars", "draw_bullet_impact", global.draw_bullet_impact);
+	ini_write_real("Vars", "draw_damage", global.draw_damage);
 	ini_write_real("Vars", "camera_crosshair_shake", global.ViewShake);
 	ini_write_real("Vars", "admin_hud", global.draw_advanced_hud);
 	ini_write_real("Vars", "draw_particles", global.DrawParticles);
@@ -43,6 +44,7 @@ function save_game(){
 	ini_write_real("Vars", "clear_particles_timer", global.clear_particles_timer);
 	ini_write_real("Vars", "anti_aliasing", global.anti_aliasing);
 	ini_write_string("Network", "server_ip", global.saved_server_ip);
+	ini_write_real("Network", "server_port", global.saved_server_port);
 	ini_write_real("Vars", "saturation_shader", global.saturation_shader);
 	ini_write_string("Language", "language", global.language);
 	
@@ -143,6 +145,7 @@ function load_game(){
 	global.draw_hud = true;
 	global.sudo = false;
 	global.saved_server_ip = "127.0.0.1";
+	global.saved_server_port = 50000;
 	global.clear_particles_timer = 10 * game_get_speed(gamespeed_fps);
 	global.saturation_shader = true;
 	global.language = "en";
@@ -159,6 +162,7 @@ function load_game(){
 		global.PlayerInaccuracy = ini_read_real("Vars", "player_inaccuracy", global.PlayerInaccuracy);
 		global.EnemyCanMove = ini_read_real("Vars", "enemy_can_move", global.EnemyCanMove);
 		global.draw_bullet_impact = ini_read_real("Vars", "draw_bullet_impact", global.draw_bullet_impact);
+		global.draw_damage = ini_read_real("Vars", "draw_damage", global.draw_damage);
 		global.ViewShake = ini_read_real("Vars", "camera_crosshair_shake", global.ViewShake);
 		global.draw_advanced_hud = ini_read_real("Vars", "admin_hud", global.draw_advanced_hud);
 		global.DrawParticles = ini_read_real("Vars", "draw_particles", global.DrawParticles);
@@ -172,6 +176,7 @@ function load_game(){
 		global.clear_particles_timer = ini_read_real("Vars", "clear_particles_timer", global.clear_particles_timer);
 		global.anti_aliasing = ini_read_real("Vars", "anti_aliasing", global.anti_aliasing);
 		global.saved_server_ip = ini_read_string("Network", "server_ip", global.saved_server_ip);
+		global.saved_server_port = ini_read_real("Network", "server_port", global.saved_server_port);
 		global.saturation_shader = ini_read_real("Vars", "saturation_shader", global.saturation_shader);
 		global.language = ini_read_string("Language", "language", global.language);
 		window_set_fullscreen(ini_read_real("Vars", "windowed", true));
@@ -203,7 +208,7 @@ function load_game(){
 		ds_list_clear(global.KeyBinds);
 		var list_size = ini_read_real("keyboard_inputs", "ds_list_key_binds_size", 0);
 		for (var i = 0; i < list_size; i++){
-		    var item_value = ini_read_string("keyboard_inputs", "ds_list_key_bind_" + string(i), "");
+		    var item_value = ini_read_real("keyboard_inputs", "ds_list_key_bind_" + string(i), 0);
 		    ds_list_add(global.KeyBinds, item_value);
 		}
 		while(ds_list_size(global.KeyBinds) < KEY.Total){
@@ -281,6 +286,10 @@ function load_game(){
 	    }
 		global.player_stats.Get_headshot_percentage = function() {
 			return (global.player_stats.Kills != 0) ? (global.player_stats.Headshots / global.player_stats.Kills) * 100 : 0;
+		}
+		global.player_stats.Get_headhit_percentage = function() {
+			return (global.player_stats.Hit_shots > 0)
+				? (global.player_stats.Headshot_hits / global.player_stats.Hit_shots) * 100 : 0;
 		}
 		global.player_stats.Get_accuracy = function() {
 			return (global.player_stats.All_shots > 0)

@@ -180,6 +180,8 @@ BlurValue = 0;
 
 // hlavní postprocessing surface
 post_surface = -1;
+aimpunch_surface = -1;
+aimpunch_temp_surface = -1;
 haze_source_surface = -1;
 
 // Nightvision

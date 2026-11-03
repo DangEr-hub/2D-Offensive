@@ -1,5 +1,9 @@
 /// @description Insert description here
 // You can write your code in this editor
+image_alpha = point_in_grenade_smoke(x, y) ? 0.75 : 1;
+if (instance_exists(Weapon)) Weapon.image_alpha = image_alpha;
+if (instance_exists(Shield)) Shield.image_alpha = image_alpha;
+if (instance_exists(Legs)) Legs.image_alpha = image_alpha;
 event_inherited();
 //draw_set_font(fnt_ConsoleSmall);
 //draw_text(x, y - 50, "timer " + string(AimPunchTimer));
@@ -9,7 +13,7 @@ if(stats.Health_points <= 0){
 	exit;
 }
 if(Visible == true){
-	if(State != STATES.MACHINE_GUN) with(Weapon){
+	if(State != STATES.MACHINE_GUN && State != STATES.Shielding) with(Weapon){
 		var owner_can_draw = instance_exists(Owner) && Owner.stats.Health_points > 0;
 
 		if(Visible == true && owner_can_draw){
@@ -41,10 +45,10 @@ if(Visible == true){
 			Weapon, WeaponDistance,
 			attachments[WeaponPositionID][ATTACHMENTS.suppressor],
 			attachments[WeaponPositionID][ATTACHMENTS.barrel],
-			attachments[WeaponPositionID][ATTACHMENTS.scope]
+			attachments[WeaponPositionID][ATTACHMENTS.scope], image_alpha
 		);
 	}
-	if(instance_exists(Weapon) && has_attachment(ITEM.laser, ATTACHMENTS.barrel, id, WeaponPositionID)){
+	if(instance_exists(Weapon) && Weapon.Visible && has_attachment(ITEM.laser, ATTACHMENTS.barrel, id, WeaponPositionID)){
 		var laser_pos = local_to_world(56, 16, Weapon.image_angle, Weapon);
 		var laser_dx = crosshair_x - laser_pos[0];
 		var laser_dy = crosshair_y - laser_pos[1];

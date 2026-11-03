@@ -1,4 +1,5 @@
 /* Begin step */
+if (network_visual_only) exit;
 if(stats.Health_points <= 0){
 	exit;
 }
@@ -15,7 +16,9 @@ if(CanShoot == false){
 	ShootingSpeedMultiplier = global.ItemIndex[#WeaponID[WeaponPositionID], ITEMSTATS.ShootSpdMul];	
 }
 
-if(XSpeed != 0 || YSpeed != 0){
+if(State == STATES.Shielding && ShieldID != ITEM.None){
+	MovingSpeedMultiplier = global.ItemIndex[# ShieldID, ITEMSTATS.MovingSpdMul];
+}else if(XSpeed != 0 || YSpeed != 0){
 	MovingSpeedMultiplier = global.ItemIndex[#WeaponID[WeaponPositionID], ITEMSTATS.MovingSpdMul];
 }
 

@@ -40,7 +40,8 @@ if (active == true) {
     if(ch != ""){
         var code = ord(ch);
 
-        if(code >= 32 && code != 127 && array_length(chars) < max_string_length){
+        if(code >= 32 && code != 127 && array_length(chars) < max_string_length
+        && (!numbers_only || (code >= ord("0") && code <= ord("9")))){
             array_insert(chars, cursor_pos, ch);
             cursor_pos++;
         }

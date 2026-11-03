@@ -2,17 +2,7 @@ draw_set_font(set_font("Console"));
 var TextHeightSmall = string_height("a");
 draw_set_valign(fa_middle);
 
-#region Draw spectating crosshair
-if(spectating == true){
-	with(spectate_target){
-		if(!instance_exists(oCrosshair)){ break; }
-		var cx = (crosshair_x - oDraw.ViewX) * (global.GuiW / oDraw.ViewW);
-		var cy = (crosshair_y - oDraw.ViewY) * (global.GuiH / oDraw.ViewH);
-		//draw_sprite_ext(spr_StaticCrosshair, 0, cx, cy, x_scale, y_scale, oCrosshair.image_angle, global.cs_conf.color, global.cs_conf.alpha * oCrosshair.AlphaMul);
-		draw_crosshair(cx, cy);
-	}
-}
-#endregion
+
 
 
 if(instance_exists(oPlayer) && RespawnMenu == false && PauseMenu == false && !spectating && !instance_exists(oBuyMenu)){
@@ -131,13 +121,13 @@ if(instance_exists(oPlayer) && RespawnMenu == false && PauseMenu == false && !sp
 	#endregion
 	
 	#region Draw snow fog
-	if(global.Weather == 2){
+	if(global.local_player.current_building_id == -1 && global.Weather == WEATHER.SNOW){
 		draw_set_color(c_white);
 		draw_set_alpha(.1);
 		draw_rectangle(0, 0, global.GuiW, global.GuiH, false);
 		draw_set_color(c_white);
 		draw_set_alpha(1);
-	}else if(global.Weather == 1){
+	}else if(global.local_player.current_building_id == -1 && global.Weather == WEATHER.RAIN){
 		draw_set_color(c_dkgray);
 		draw_set_alpha(.5);
 		draw_rectangle(0, 0, global.GuiW, global.GuiH, false);
@@ -250,6 +240,10 @@ if(instance_exists(oPlayer) && RespawnMenu == false && PauseMenu == false && !sp
 		#endregion
 		
 		#region Draw rain lens flare
+		if((global.Weather == WEATHER.RAIN || global.Weather == WEATHER.SNOW) && global.local_player.current_building_id != -1){
+			rain_flares = [];
+			rain_timer = -1;
+		}else{
 		rain_timer--;
 		var max_n = 50;
     
@@ -313,12 +307,16 @@ if(instance_exists(oPlayer) && RespawnMenu == false && PauseMenu == false && !sp
 				f.alpha
 			);
 		}
+		}
 
 		#endregion
 
 		#region Draw enemy health
 		with(oBot){
-			if(stats.Health_points > 0 && Visible == true){
+			var roof = collision_point(x, y, oRoof, true, false);
+			var covered_by_roof = false;
+			if(roof != noone) covered_by_roof = roof.visible && roof.image_alpha > 0;
+			if(stats.Health_points > 0 && Visible == true && !covered_by_roof){
 				var HealthX = (x - oDraw.ViewX) * (global.GuiW / oDraw.ViewW);
 				var HealthY = (y - oDraw.ViewY) * (global.GuiH / oDraw.ViewH);
 				var select_x = (headshot_x - oDraw.ViewX) * (global.GuiW / oDraw.ViewW);
@@ -397,6 +395,19 @@ if(instance_exists(oPlayer) && RespawnMenu == false && PauseMenu == false && !sp
 		
 	
 		#region Draw use button
+		// Auto zatím ovládáme pouze v singleplayeru; nápověda používá skutečně přiřazenou klávesu.
+		if (!IS_NET && global.draw_hud && !instance_exists(oInventory)
+		&& (global.local_player.moving_state == STATES_PLAYER.none_state || global.local_player.moving_state == STATES_PLAYER.car_state)) {
+			var driving_car = global.local_player.moving_state == STATES_PLAYER.car_state;
+			var nearby_car = driving_car ? global.local_player.car_object : instance_nearest(global.local_player.x, global.local_player.y, oCars);
+			if (instance_exists(nearby_car) && point_distance(global.local_player.x, global.local_player.y, nearby_car.x, nearby_car.y) <= 160) {
+				// Převod středu auta ze souřadnic místnosti do GUI.
+				var car_gui_x = (nearby_car.x - ViewX) * (global.GuiW / ViewW);
+				var car_gui_y = (nearby_car.y - ViewY) * (global.GuiH / ViewH);
+				var car_prompt = (driving_car ? "Exit - [" : "[") + keycode_to_string(global.KeyBinds[| KEY.Interact]) + "]";
+				draw_text_outlined(round(car_gui_x - string_width(car_prompt) * .5), round(car_gui_y), car_prompt, c_white, c_black, 1);
+			}
+		}
 		if(!instance_exists(oInventory) && global.draw_hud){
 			if(!IS_NET && instance_exists(oRespawnPoint)){
 				var respawn_point = instance_nearest(global.local_player.x, global.local_player.y, oRespawnPoint);
@@ -677,8 +688,15 @@ if(instance_exists(oPlayer) && RespawnMenu == false && PauseMenu == false && !sp
 	
 		#region Player
 		with(oPlayer){
+			// Skrytá nebo mrtvá postava nesmí prozradit polohu žádným barem ani značkou.
+			if (!Visible || !visible || image_alpha <= 0 || stats.Health_points <= 0) continue;
 			var xx = (x - oDraw.ViewX) * (global.GuiW / oDraw.ViewW);
 			var yy = (y - oDraw.ViewY) * (global.GuiH / oDraw.ViewH);
+			var show_world_bars = true;
+			if(!is_local){
+				var roof = collision_point(x, y, oRoof, true, false);
+				if(roof != noone) show_world_bars = !roof.visible || roof.image_alpha == 0;
+			}
 			
 			draw_set_font(set_font("Console"));
 			var default_yy = yy;
@@ -690,13 +708,13 @@ if(instance_exists(oPlayer) && RespawnMenu == false && PauseMenu == false && !sp
 				draw_sprite_ext(spr_CommandPoint, 0, cx, cy, 0.5 * global.gui_scale, 0.5 * global.gui_scale, 0, c_white, command[2]);	
 			}
 
-			if (defusing_time > 0 && (!is_local || global.draw_hud)) {
+			if (show_world_bars && defusing_time > 0 && (!is_local || global.draw_hud)) {
 				var defuse_bar_x = xx - sprite_width / 2;
 				draw_health_bar_fill(defuse_bar_x, default_yy, defusing_time / max(1, defusing_max), global.gui_scale, c_navy);
 				default_yy -= bar_spacing;
 			}
 			
-			if(Reloading == true && (!is_local || global.draw_hud)){
+			if(show_world_bars && Reloading == true && (!is_local || global.draw_hud)){
 				var reload_item_id = is_remote ? network_weapon_id : wpn_id;
 				var player_reload_duration = max(1, global.ItemIndex[# reload_item_id, ITEMSTATS.ReloadSpeed]);
 				var reload_progress = clamp(ReloadTime / player_reload_duration, 0, 1);
@@ -704,13 +722,13 @@ if(instance_exists(oPlayer) && RespawnMenu == false && PauseMenu == false && !sp
 				default_yy -= bar_spacing;
 			}
 
-			if (planting && (!is_local || global.draw_hud)) {
+			if (show_world_bars && planting && (!is_local || global.draw_hud)) {
 				var planting_bar_x = xx - sprite_width/2;
 				draw_health_bar_fill(planting_bar_x, default_yy, planting_value / max(1, planting_max), global.gui_scale, c_orange);
 				default_yy -= bar_spacing;
 			}
 
-			if (Healing && (!is_local || global.draw_hud)) {
+			if (show_world_bars && Healing && (!is_local || global.draw_hud)) {
 				var healing_duration = max(1, global.ItemIndex[# ITEM.HealingKit, ITEMSTATS.ReloadSpeed]);
 				draw_health_bar_fill(xx - sprite_width/2, default_yy, HealingTime / healing_duration, global.gui_scale, c_purple);
 				default_yy -= bar_spacing;
@@ -1188,7 +1206,7 @@ if (IS_NET && !oNetworkManager.is_server) {
 		&& server_silence_time >= oNetworkManager.server_response_warning_threshold);
 	if (host_not_responding) {
 		draw_set_font(set_font("Title"));
-		var server_warning = "Host not responding";
+		var server_warning = tr("Host_not_responding");
 		var server_warning_x = round(global.GuiW * 0.5 - string_width(server_warning) * 0.5);
 		var server_warning_y = round(global.GuiH * 0.5);
 		draw_text_outlined(server_warning_x, server_warning_y, server_warning, c_red, c_black, 1);

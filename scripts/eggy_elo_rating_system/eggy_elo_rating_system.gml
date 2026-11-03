@@ -541,6 +541,7 @@ function round_end(round_result, winning_team = -1){
 			}
 		}
 
+		server_send_interest_hostages();
 		server_round_end_broadcast(winning_team);
 		server_broadcast_match_state();
 		camera_set_view_angle(CAM, 0);

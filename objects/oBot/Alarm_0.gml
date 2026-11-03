@@ -1,12 +1,14 @@
 /// @description Post-create event
+if (network_visual_only) exit;
 if (stats.Team == TEAM.NONE) {
 	alarm[0] = 1;
 	exit;
 }
 has_defuse_kit = stats.Team == TEAM.POLICE && percent_chance(25);
-sprite_index = get_player_team_sprite(stats.Team);
+sprite_index = get_player_team_sprite(stats.Team, IS_NET ? network_id : -1);
 equipment_level = EQUIPMENT_LEVEL.FIRST;
 if(global.ranked_game == false){
+	ShieldID = choose(ITEM.None, ITEM.kevlar_shield, ITEM.military_shield);
 	ArmourID = choose(ITEM.None, ITEM.KevlarVest, ITEM.MilitaryVest);
 	HelmetID = choose(ITEM.None, ITEM.KevlarHelm, ITEM.MilitaryHelm);
 }else{
@@ -22,30 +24,26 @@ if(global.ranked_game == false){
 		Grenades = [1, 1, 1, 1]; //HEGrenades, FlashGrenades, smokes, molotovs
 		// First round equipment
 		equipment_level = EQUIPMENT_LEVEL.FIRST;
-		/*WeaponID[0] = choose(ITEM.None, ITEM.MAC11);
-		WeaponID[1] = choose(ITEM.Glock, ITEM.DesertEagle, ITEM.usp, ITEM.p250, ITEM.tec9*/
 		ArmourID = percent_chance(75) ? ITEM.None : ITEM.KevlarVest;
 		HelmetID = ITEM.None;
+		ShieldID = ITEM.None;
 	}else{
 		if(lost_rounds == 2 || won_rounds >= 3){
 			equipment_level = stats.Team == global.local_player.stats.Team ? EQUIPMENT_LEVEL.LOW : EQUIPMENT_LEVEL.HIGH;
-			// Equipment if player lost two last rounds or won three or more last rounds (1nd best equipment)
-			/*WeaponID[0] = choose(ITEM.SG550, ITEM.AKM, ITEM.SSG08, ITEM.Spas, ITEM.m4a1, ITEM.awm, ITEM.galil, ITEM.MK18, ITEM.famas);
-			WeaponID[1] = choose(ITEM.DesertEagle, ITEM.CZ75, ITEM.tec9);*/
 			ArmourID = ITEM.MilitaryVest;
 			HelmetID = ITEM.MilitaryHelm;
+			ShieldID = choose(ITEM.kevlar_shield, ITEM.military_shield);
 		}else if(lost_rounds >= 4 || won_rounds == 1){
 			equipment_level = stats.Team == global.local_player.stats.Team ? EQUIPMENT_LEVEL.HIGH : EQUIPMENT_LEVEL.LOW;
-			// Equipment if player lost three last rounds or won one last round (3nd best equipment)
-			/*WeaponID[0] = choose(ITEM.None, ITEM.SG550, ITEM.AKM, ITEM.SSG08, ITEM.Spas, ITEM.m4a1, ITEM.awm, ITEM.galil, ITEM.MK18, ITEM.famas);
-			WeaponID[1] = choose(ITEM.Glock, ITEM.usp, ITEM.DesertEagle, ITEM.p250, ITEM.CZ75, ITEM.tec9);*/
 			ArmourID = percent_chance(75) ? ITEM.KevlarVest : ITEM.None;
 			HelmetID = percent_chance(75) ? ITEM.KevlarHelm : ITEM.None;
+			ShieldID = percent_chance(50) ? ITEM.kevlar_shield : ITEM.None;
 		}else{
 			// Equipment if player lost one last round or won last two rounds (2nd best equipment)
 			equipment_level = EQUIPMENT_LEVEL.MED;
 			ArmourID = choose(ITEM.KevlarVest, ITEM.MilitaryVest);
 			HelmetID = choose(ITEM.KevlarHelm, ITEM.MilitaryHelm);
+			ShieldID = choose(ITEM.None, ITEM.kevlar_shield);
 		}
 	}
 	if (equipment_level == EQUIPMENT_LEVEL.FIRST && percent_chance(75)) {
@@ -63,7 +61,7 @@ if(global.ranked_game == false){
 	);
 }
 
-ShieldID = ITEM.None;
+//ShieldID = ITEM.None;
 
 #region Attachments
 for(var weapon_slot = 0; weapon_slot < 2; weapon_slot++){
@@ -109,6 +107,7 @@ Ammo[1] = global.ItemIndex[#WeaponID[1], ITEMSTATS.MaxAmmo];
 ClipAmmo[1] = global.ItemIndex[#WeaponID[1], ITEMSTATS.ClipAmmo];
 MaxAmmo[1] = global.ItemIndex[#WeaponID[1], ITEMSTATS.MaxAmmo];
 ArmourDurability = [global.ItemIndex[#ArmourID, ITEMSTATS.BaseDurability], global.ItemIndex[#HelmetID, ITEMSTATS.BaseDurability], global.ItemIndex[# ShieldID, ITEMSTATS.BaseDurability]];	
+network_ready = true;
 
 
 

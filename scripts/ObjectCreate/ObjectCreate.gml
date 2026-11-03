@@ -16,11 +16,8 @@ function create_fog(xx, yy, radius, dir, spd, rot_spd, num, alpha, fade, time, m
 function point_in_grenade_smoke(pos_x, pos_y){
 	var smoke_count = instance_number(oSmokeTile);
 	for(var i = 0; i < smoke_count; i++){
-		var smoke_tile = instance_find(oSmokeTile, i);
-		var smoke_radius = smoke_tile.sprite_width * abs(smoke_tile.image_xscale) * 0.5;
-		var smoke_dx = pos_x - smoke_tile.x;
-		var smoke_dy = pos_y - smoke_tile.y;
-		if(smoke_dx * smoke_dx + smoke_dy * smoke_dy <= smoke_radius * smoke_radius){
+		var smoke = instance_find(oSmokeTile, i);
+		if(position_meeting(pos_x, pos_y, smoke)){
 			return true;
 		}
 	}
@@ -56,7 +53,7 @@ function create_grenade(PositionX, PositionY, ID, GrenadeSpeed, TargetX, TargetY
 
 	if(IS_NET && instance_exists(oNetworkManager) && oNetworkManager.is_server){
 		GrenadeObject.network_id = compute_grenade_network_id();
-		GrenadeObject.network_owner_pid = 255;
+		GrenadeObject.network_owner_pid = owner_id >= 0 ? owner_id : 65535;
 		GrenadeObject.network_authority = true;
 		GrenadeObject.network_visual_only = false;
 		GrenadeObject.grenade_explosion_broadcasted = false;
@@ -123,6 +120,17 @@ function particle_create(Number, Friction, Angle, Sprite, Speed, AngleRandomness
 	return created_particle;
 }
 
+// Efekt potvrzeného přebití vzdáleného hráče; lokální hráč používá svůj stávající efekt.
+function create_remote_reload_particle(actor, item_id){
+	if (!instance_exists(actor) || !actor.is_remote || actor.stats.Health_points <= 0) return;
+	if (item_id <= ITEM.None || item_id >= ITEM.Total || item_id == ITEM.Javelin) return;
+	if (global.ItemIndex[# item_id, ITEMSTATS.BaseDurability] == 1) return;
+	particle_create(1, 0.75, random(360), spr_AmmoType, random_range(10, 30),
+		random_range(-90, 90),
+		point_direction(actor.x, actor.y, actor.x + lengthdir_x(35, actor.RotationAngle - 90), actor.y + lengthdir_y(40, actor.RotationAngle - 90)),
+		0, true, true, global.ItemIndex[# item_id, ITEMSTATS.AmmoSpriteID], [actor.x, actor.y]);
+}
+
 function create_wall_debris(particle_number, pos_x, pos_y, impact_color, impact_dir, can_stay){
 	if(!global.DrawParticles) return;
 	repeat(particle_number){
@@ -133,6 +141,14 @@ function create_wall_debris(particle_number, pos_x, pos_y, impact_color, impact_
 }
 
 function explosion_create(ShrapnelNumber, pos, ExplosionDamage, Destroy, ObjectType, Id, ShrapnelInaccuracy = 2, ExplosionDistance = max(power(ExplosionDamage / 10, 2), 256), Attribution = undefined, scale = 1){
+	if (IS_NET && !oNetworkManager.is_server) {
+		if (Destroy) instance_destroy(id);
+		return;
+	}
+	if (IS_NET && object_index != oGrenade && object_index != oLandMine) {
+		var projectile_id = variable_instance_exists(id, "bullet_network_id") && image_index == 1 ? bullet_network_id : -1;
+		server_explosion_visual_broadcast(projectile_id, pos[0], pos[1], Id, ExplosionDamage, variable_struct_exists(stats, "Owner_id") ? stats.Owner_id : -1);
+	}
 	
 	Explosion = instance_create_depth(pos[0], pos[1], -99, oExplosion);
 	Explosion.ExplosionPower = min(ExplosionDamage / 10, 2);
@@ -202,6 +218,17 @@ function explosion_create(ShrapnelNumber, pos, ExplosionDamage, Destroy, ObjectT
 }
 
 function landmine_create(PositionX, PositionY, ItemID, ObjectType = id){
+	if (IS_NET && !oNetworkManager.is_server) {
+		with (oNetworkManager) {
+			buffer_seek(send_buffer, buffer_seek_start, 0);
+			buffer_write(send_buffer, buffer_u8, PACKET.GRENADE_SYNC);
+			buffer_write(send_buffer, buffer_u32, send_sequence++);
+			buffer_write(send_buffer, buffer_u8, GRENADE_SYNC_ACTION.REQUEST_MINE);
+			buffer_write(send_buffer, buffer_u16, ItemID);
+			network_send_udp(client_socket, server_ip, server_port, send_buffer, buffer_tell(send_buffer));
+		}
+		return noone;
+	}
 	LandMine = instance_create_layer(PositionX, PositionY, "ItemsO", oLandMine);
 	LandMine.ImageIndex = global.ItemIndex[#ItemID, ITEMSTATS.BulletCasingID];
 	LandMine.image_index = LandMine.ImageIndex;
@@ -209,8 +236,10 @@ function landmine_create(PositionX, PositionY, ItemID, ObjectType = id){
 		Owner_name: ObjectType.stats.Name,
 		Object: ObjectType,
 		Item_id: ItemID,
-		Object_index: ObjectType.object_index
+		Object_index: ObjectType.object_index,
+		Owner_id: IS_NET ? ObjectType.network_id : -1
 	};
+	return LandMine;
 }
 
 

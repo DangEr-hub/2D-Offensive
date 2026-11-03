@@ -1,10 +1,11 @@
 #macro BUY_TIME 60 * game_get_speed(gamespeed_fps)
 #macro ROUND_STARTING_MONEY 100
-#macro DILATATION_TIME 2.5 * game_get_speed(gamespeed_fps)
-#macro ADRENALINE_TIME 3 * game_get_speed(gamespeed_fps)
+#macro DILATATION_TIME 7.5 * game_get_speed(gamespeed_fps)
+#macro ADRENALINE_TIME 5 * game_get_speed(gamespeed_fps)
 #macro STEROID_TIME 5 * game_get_speed(gamespeed_fps)
 #macro ADRENALINE_MOD 1.25
-#macro MAX_LIFES 2
+#macro ROT_SPD 18
+#macro MAX_LIFES 3
 #macro STEROIDS_MOD 1.25
 #macro MENU_COLOR make_color_rgb(0, 76, 76)
 #macro DEFUSE_TIME 5 * game_get_speed(gamespeed_fps)
@@ -14,8 +15,8 @@
 #macro PRONE_SPD .135
 #macro WALK_SPD .5
 #macro RUN_SPD 1.2
-#macro ROUND_LOSS_REWARD 50
-#macro TEAM_KILL_PENALTY 300
+#macro ROUND_LOSS_REWARD 75
+#macro TEAM_KILL_PENALTY 50
 #macro HOSTAGE_RANGE 128
 #macro HITMAP_KEY_BOMB -1000000
 #macro ROUND_LOSS_STREAK_BONUS 75
@@ -34,7 +35,7 @@
 #macro FLASH_LERP 0.0075
 #macro MAX_FOG 20
 #macro BOT_SELECT_RADIUS 512
-#macro MOVE_SPD 800
+#macro MOVE_SPD 450
 #macro BULLET_SPEED 50
 #macro SHADOW_DIST 24
 #macro RD_OFFSET 1.0 // stabilní hráč je považován s RD_ES = 1.0

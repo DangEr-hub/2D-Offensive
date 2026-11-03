@@ -96,6 +96,7 @@ if(emitting_timer > 0){
 			if(!instance_exists(hit_object)) continue;
 			if(hit_object.object_index != oPlayer && hit_object.object_index != oBot) continue;
 			if(hit_object.stats.Health_points <= 0) continue;
+			if(!IS_NET && hit_object.object_index == oPlayer && hit_object.laser_respawn_timer > 0) continue;
 			// Each body hitbox contributes damage, with its own repeat interval.
 			var hit_key = string(hitbox.id);
 			if(ds_map_exists(damage_hits, hit_key)){

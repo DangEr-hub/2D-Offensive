@@ -7,6 +7,11 @@ draw_set_font(set_font("Console"));
 draw_set_valign(fa_middle);
 
 #region Crosshair
+if (spectating && instance_exists(spectate_target) && !PauseMenu && !instance_exists(oChooseTeam)) {
+	var spectate_gui_x = round((spectate_target.crosshair_x - ViewX) * global.GuiW / ViewW);
+	var spectate_gui_y = round((spectate_target.crosshair_y - ViewY) * global.GuiH / ViewH);
+	draw_crosshair(spectate_gui_x, spectate_gui_y, false);
+}
 var show_crosshair = instance_exists(global.local_player)
 	&& !spectating
 	&& RespawnMenu == false

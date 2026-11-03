@@ -46,24 +46,28 @@ void main()
     vec4 col_g = texture2D(gm_BaseTexture, uv);
     vec4 col_b = texture2D(gm_BaseTexture, uv_b);
 
-    // Blur vzorkování
-    for (float d = 0.0; d < Pi; d += Pi / float(Directions)) 
-    {
-        vec2 dir = vec2(cos(d), sin(d)) * radius;
-        for (float i = 1.0 / float(Quality); i <= 1.0; i += 1.0 / float(Quality)) 
+    // Při nulovém bluru by všech 12 vzorků četlo stejné pixely jako výše.
+    if (size.z > 0.0) {
+        // Blur vzorkování
+        for (float d = 0.0; d < Pi; d += Pi / float(Directions))
         {
-            vec2 offset = dir * i;
-            col_r += texture2D(gm_BaseTexture, uv + aberration_offset + offset);
-            col_g += texture2D(gm_BaseTexture, uv + offset);
-            col_b += texture2D(gm_BaseTexture, uv - aberration_offset + offset);
+            vec2 dir = vec2(cos(d), sin(d)) * radius;
+            for (float i = 1.0 / float(Quality); i <= 1.0; i += 1.0 / float(Quality))
+            {
+                vec2 offset = dir * i;
+                col_r += texture2D(gm_BaseTexture, uv + aberration_offset + offset);
+                col_g += texture2D(gm_BaseTexture, uv + offset);
+                col_b += texture2D(gm_BaseTexture, uv - aberration_offset + offset);
+            }
         }
+
+        float blur_factor = float(Quality * Directions) + 1.0;
+        col_r /= blur_factor;
+        col_g /= blur_factor;
+        col_b /= blur_factor;
+
     }
 
-    float blur_factor = float(Quality * Directions) + 1.0;
-    col_r /= blur_factor;
-    col_g /= blur_factor;
-    col_b /= blur_factor;
-	
     // Sloučení barevných složek do finálního barevného výstupu
     vec4 base_col = vec4(col_r.r, col_g.g, col_b.b, col_g.a); // bereme alphu ze zelené složky, protože s tou jsme nijak nehýbali
 

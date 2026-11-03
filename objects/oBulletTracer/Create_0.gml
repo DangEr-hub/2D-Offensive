@@ -18,6 +18,7 @@ stats = {
 	"Owner_visible": false, ///Visibilita hráče
 };
 is_remote = false;
+near_miss_played = false; // Jedna střela přehraje zvuk průletu u lokálního posluchače jen jednou.
 is_local = false;
 last_bullet_x = x;
 last_bullet_y = y;

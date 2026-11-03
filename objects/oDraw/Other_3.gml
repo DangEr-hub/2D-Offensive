@@ -9,7 +9,10 @@ if(player_has_machine_gun()){
 	global.Inventory[# OtherSlot.Primary, INDEX.slot_clip_ammo] = ITEM.None;
 }
 for(var i=0;i<ds_grid_width(global.ItemIndex);i++){
-	if(global.ItemIndex[#i, ITEMSTATS.ShootingMode] != 0){
-		ds_list_destroy(global.ItemIndex[#i, ITEMSTATS.ShootingMode]);	
+	var shooting_modes = global.ItemIndex[#i, ITEMSTATS.ShootingMode];
+	if(shooting_modes != 0 && ds_exists(shooting_modes, ds_type_list)){
+		ds_list_destroy(shooting_modes);
 	}
+	// Globální seznam se uvolní jen jednou, i kdyby existovalo více oDraw.
+	global.ItemIndex[#i, ITEMSTATS.ShootingMode] = 0;
 }

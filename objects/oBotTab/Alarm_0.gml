@@ -4,6 +4,7 @@ if(!instance_exists(target_bot) || !target_bot.Visible){
 }
 
 var bot_name = target_bot.stats.Name;
+var bot_rank = get_rank(target_bot.rank_ep);
 var bot_team = target_bot.stats.Team;
 var team_name = bot_team == TEAM.POLICE ? "Police" : "Terrorist";
 var team_color = bot_team == TEAM.POLICE ? c_blue : c_red;
@@ -50,7 +51,7 @@ with(rank_label){
 	color = c_white;
 	caption = "Rank:";
 	icon_sprite_index = spr_ranks;
-	icon_image_index = get_rank(global.game_struct.Enemy_ep[global.game_struct.Current_game]);
+	icon_image_index = bot_rank;
 	icon_after = true;
 }
 rank_label.sprite_scale = min(1, row_height * .85 / sprite_get_height(spr_ranks));

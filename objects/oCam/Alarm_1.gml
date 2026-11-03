@@ -1,3 +1,4 @@
+if (IS_NET && !oNetworkManager.is_server) exit;
 var player_team = instance_exists(global.local_player)
 	? global.local_player.stats.Team
 	: global.player_stats.Player_team;

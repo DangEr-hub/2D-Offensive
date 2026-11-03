@@ -123,7 +123,7 @@ refresh_weapon_ui = function(){
 			tr("Class") + ": " + weapon_class,
 			tr("Type") + ": " + (global.ItemIndex[# wpn, ITEMSTATS.WeaponType] == WEAPON_TYPE.PRIMARY ? tr("Primary") : (global.ItemIndex[# wpn, ITEMSTATS.WeaponType] == WEAPON_TYPE.SECONDARY ? tr("Secondary") : tr("Tertiary"))),
 			tr("Moving_spread_increase") + ": " + string_format(global.ItemIndex[# wpn, ITEMSTATS.MovingInaccuracyMultiplier] * 100, 0, 1) + " %",
-			tr("Kickback_spread_increase") + ": " + string_format(global.ItemIndex[# wpn, ITEMSTATS.KickBackInaccuracyMultiplier] * 100, 0, 1) + " % " + tr("Per_shot"),
+			tr("Kickback_spread_increase") + ": " + string_format(global.ItemIndex[# wpn, ITEMSTATS.KickBackInaccuracyMultiplier] * 100, 0, 1) + " % " + tr("of_base_inaccuracy") + " " + tr("Per_shot"),
 			tr("Complex_recoil") + ": " + complex_recoil,
 			tr("Caliber") + ": " + string_replace_all(string(global.ItemIndex[# wpn, ITEMSTATS.caliber]), "x", "×") + " (" + string(caliber_type) + ")",
 			tr("Crosshair_vertical_recoil") + ": " + string(global.ItemIndex[# wpn, ITEMSTATS.RecoilY]) + " " + tr("Units_per_shot"),

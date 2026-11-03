@@ -51,9 +51,9 @@ function handle_client_receive(sender_ip, sender_port) {
 			
 			case PACKET.OBJECT_SYNC: handle_object_sync_client(); break;
 			
-			case PACKET.HIT: handle_hit_client(); break;
+			case PACKET.HIT: handle_hit_client(sequence); break;
 			
-			case PACKET.WEAPON_SYNC: handle_weapon_update_client(); break;
+            case PACKET.WEAPON_SYNC: handle_weapon_update_client(sequence); break;
 			
 			case PACKET.INIT: handle_init_sync_client(); break;
 			
@@ -69,7 +69,7 @@ function handle_client_receive(sender_ip, sender_port) {
 			
 			case PACKET.BIRD_SYNC: handle_bird_sync_client(); break;
 
-			case PACKET.GRENADE_SYNC: handle_grenade_sync_client(); break;
+			case PACKET.GRENADE_SYNC: handle_grenade_sync_client(sequence); break;
 
 			case PACKET.AIRPLANE_SYNC: handle_airplane_sync_client(); break;
 
@@ -77,11 +77,11 @@ function handle_client_receive(sender_ip, sender_port) {
 
 			case PACKET.ROUND_END: handle_round_end_client(sequence); break;
 
-			case PACKET.BOMB_SYNC: handle_bomb_sync_client(); break;
+			case PACKET.BOMB_SYNC: handle_bomb_sync_client(sequence); break;
 
 			case PACKET.ITEM_USE_SYNC: handle_item_use_update_client(); break;
 
-			case PACKET.HOSTAGE_SYNC: handle_hostage_sync_client(); break;
+			case PACKET.HOSTAGE_SYNC: handle_hostage_sync_client(sequence); break;
 
 			case PACKET.ITEM_ACTION_SYNC: handle_item_action_client(); break;
 
@@ -91,6 +91,7 @@ function handle_client_receive(sender_ip, sender_port) {
 			case PACKET.LASER_SYNC: handle_laser_sync_client(sequence); break;
 			case PACKET.BUY_ITEM: handle_buy_result_client(); break;
 			case PACKET.MATCH_STATE: handle_match_state_client(sequence); break;
+			case PACKET.BOT_SYNC: handle_bot_sync_client(sequence); break;
 			
         }
     }
@@ -152,6 +153,22 @@ function handle_laser_sync_client(packet_sequence) {
 	}
 }
 
+// Opačný směr SUDO_SYNC nese pouze požadavek; oprávnění a provedení kontroluje server.
+function send_sudo_command_client(command_name, command_value, target_pid){
+	with (oNetworkManager) {
+		if (!is_connected || is_server || !global.sudo) return false;
+		buffer_seek(send_buffer, buffer_seek_start, 0);
+		buffer_write(send_buffer, buffer_u8, PACKET.SUDO_SYNC);
+		buffer_write(send_buffer, buffer_u32, send_sequence++);
+		buffer_write(send_buffer, buffer_string, command_name);
+		buffer_write(send_buffer, buffer_f32, command_value);
+		buffer_write(send_buffer, buffer_u8, target_pid);
+		network_send_udp(client_socket, server_ip, server_port, send_buffer, buffer_tell(send_buffer));
+		return true;
+	}
+	return false;
+}
+
 function handle_sudo_sync_client(){
 	with(oNetworkManager){
 		var plr_id = buffer_read(receive_buffer, buffer_u8);
@@ -197,7 +214,7 @@ function handle_machine_gun_sync_client() {
 
 		if (action != MACHINE_GUN_SYNC_ACTION.STATE) return;
 		var gun_angle = buffer_read(receive_buffer, buffer_f16);
-		var operator_pid = buffer_read(receive_buffer, buffer_s16);
+		var operator_pid = buffer_read(receive_buffer, buffer_s32);
 		var ammo = buffer_read(receive_buffer, buffer_u16);
 		var clip_ammo = buffer_read(receive_buffer, buffer_u16);
 		var scope = buffer_read(receive_buffer, buffer_u8);
@@ -208,10 +225,13 @@ function handle_machine_gun_sync_client() {
 		var previous_pid = gun.operator_pid;
 		var previous_operator = gun.stats.Object;
 		if (!instance_exists(previous_operator) && previous_pid >= 0) {
-			previous_operator = find_instance_by_network_id(oPlayer, previous_pid);
+			previous_operator = find_network_actor(previous_pid);
 		}
 		if (instance_exists(previous_operator) && previous_operator.network_id != operator_pid) {
-			if (previous_operator.network_id == my_pid) {
+			if (previous_operator.object_index == oBot) {
+				previous_operator.machine_gun_object = noone;
+				previous_operator.State = STATES.Idle;
+			} else if (previous_operator.network_id == my_pid) {
 				dismount_local_player_from_machine_gun(previous_operator, gun);
 			} else {
 				previous_operator.moving_state = STATES_PLAYER.none_state;
@@ -231,11 +251,14 @@ function handle_machine_gun_sync_client() {
 		gun.stats.Slot_suppressor = suppressor;
 
 		if (operator_pid < 0) return;
-		var player = find_instance_by_network_id(oPlayer, operator_pid);
+		var player = find_network_actor(operator_pid);
 		if (!instance_exists(player)) return;
 
 		gun.stats.Object = player;
-		if (operator_pid == my_pid) {
+		if (player.object_index == oBot) {
+			player.machine_gun_object = gun;
+			player.State = STATES.MACHINE_GUN;
+		} else if (operator_pid == my_pid) {
 			mount_local_player_to_machine_gun(player, gun);
 		} else {
 			var mount_pos = local_to_world(0, 96, gun.image_angle, gun);
@@ -254,35 +277,71 @@ function handle_machine_gun_sync_client() {
 	}
 }
 
-function handle_hostage_sync_client() {
+function handle_hostage_sync_client(packet_sequence) {
 	with (oNetworkManager) {
 		var action = buffer_read(receive_buffer, buffer_u8);
-		var hostage_x = buffer_read(receive_buffer, buffer_f16);
-		var hostage_y = buffer_read(receive_buffer, buffer_f16);
-		var hostage = instance_nearest(hostage_x, hostage_y, oHostage);
+		var point_x = buffer_read(receive_buffer, buffer_f32);
+		var point_y = buffer_read(receive_buffer, buffer_f32);
+		var interest_point = noone;
+		with (oInterestPoint) {
+			if (abs(x - point_x) < .01 && abs(y - point_y) < .01) interest_point = id;
+		}
+		if (!instance_exists(interest_point)) return;
+		var state_key = "interest:" + string(point_x) + ":" + string(point_y);
+		var previous_sequence = ds_map_find_value(receive_sequences, state_key);
+		if (!is_undefined(previous_sequence) && packet_sequence <= previous_sequence) return;
+		ds_map_set(receive_sequences, state_key, packet_sequence);
+		with (interest_point) update_interest();
+		var hostage = interest_point.interest_hostage;
+		if (hostage != noone) instance_activate_object(hostage);
 
+		if (action == HOSTAGE_SYNC_ACTION.STATE) {
+			var hostage_alive = buffer_read(receive_buffer, buffer_bool);
+			if (!hostage_alive) {
+				if (instance_exists(hostage)) instance_destroy(hostage);
+				interest_point.interest_hostage = noone;
+				return;
+			}
+			if (!instance_exists(hostage)) {
+				hostage = instance_create_layer(point_x, point_y, "LivingO", oHostage);
+				hostage.interest_point = interest_point;
+				interest_point.interest_hostage = hostage;
+			}
+			hostage.network_target_x = buffer_read(receive_buffer, buffer_f32);
+			hostage.network_target_y = buffer_read(receive_buffer, buffer_f32);
+			hostage.network_target_angle = buffer_read(receive_buffer, buffer_f16);
+			hostage.stats.Health_points = buffer_read(receive_buffer, buffer_f32);
+			hostage.stats.Damage_health_points = hostage.stats.Health_points;
+			hostage.rescue_completed = buffer_read(receive_buffer, buffer_bool);
+			var rescuer_pid = buffer_read(receive_buffer, buffer_u8);
+			if (!hostage.rescuing || rescuer_pid == 255 || hostage.rescue_completed || round_resolved) {
+				hostage.x = hostage.network_target_x;
+				hostage.y = hostage.network_target_y;
+				hostage.RotationAngle = hostage.network_target_angle;
+				hostage.image_angle = hostage.RotationAngle;
+			}
+			hostage.rescuing_player = rescuer_pid == 255 ? noone : find_instance_by_network_id(oPlayer, rescuer_pid);
+			hostage.rescuing = instance_exists(hostage.rescuing_player);
+			return;
+		}
 		switch (action) {
 			case HOSTAGE_SYNC_ACTION.TAKEN:
 				var rescuer_pid = buffer_read(receive_buffer, buffer_u8);
 				var rescuer = find_instance_by_network_id(oPlayer, rescuer_pid);
-
 				if (instance_exists(hostage) && instance_exists(rescuer)) {
 					hostage.rescuing = true;
 					hostage.rescuing_player = rescuer;
 				}
 			break;
-
 			case HOSTAGE_SYNC_ACTION.DAMAGE:
 				var hostage_hp = buffer_read(receive_buffer, buffer_u8);
 				var damage = buffer_read(receive_buffer, buffer_u8);
 				var body_part = buffer_read(receive_buffer, buffer_u8);
 				var impact_x = buffer_read(receive_buffer, buffer_f16);
 				var impact_y = buffer_read(receive_buffer, buffer_f16);
-
 				if (instance_exists(hostage)) {
 					hostage.stats.Health_points = hostage_hp;
 					hostage.HPTimer = .5 * game_get_speed(gamespeed_fps);
-
 					var blood_color = body_part <= HITBOX.HeadProne ? c_maroon : c_red;
 					create_blood(max(1, round(damage / 5)), impact_x, impact_y, blood_color, max(1, round(damage / 2)));
 					damage_indicator("-" + string(damage), impact_x, impact_y, c_white, spr_Icons, ICON.health);
@@ -413,10 +472,10 @@ function handle_item_action_client() {
 	}
 }
 
-function handle_bomb_sync_client() {
+function handle_bomb_sync_client(packet_sequence) {
 	with (oNetworkManager) {
 		var action = buffer_read(receive_buffer, buffer_u8);
-		if (action != BOMB_SYNC_ACTION.PLANTED) return;
+		if (action != BOMB_SYNC_ACTION.PLANTED || round_resolved || packet_sequence <= last_tick_sequence || packet_sequence <= last_match_state_sequence) return;
 
 		var planter_pid = buffer_read(receive_buffer, buffer_u8);
 		var plant_x = buffer_read(receive_buffer, buffer_f16);
@@ -436,7 +495,7 @@ function handle_bomb_sync_client() {
 		global.bomb_planter_pid = planter_pid;
 
 		var local_player = find_instance_by_network_id(oPlayer, my_pid);
-		if (instance_exists(local_player)) {
+		if (instance_exists(local_player) && local_player.network_id == planter_pid) {
 			with (local_player) {
 				if (planter_pid == network_id
 				&& planting_slot >= 0
@@ -539,6 +598,7 @@ function send_bird_death_request(net_id, damage) {
 }
 
 function handle_bird_sync_client() {
+	instance_activate_object(oBird);
     with (oNetworkManager) {
         var action = buffer_read(receive_buffer, buffer_u8);
 
@@ -552,13 +612,17 @@ function handle_bird_sync_client() {
 				var spd = buffer_read(receive_buffer, buffer_f16);
 				var timer = buffer_read(receive_buffer, buffer_s16);
 
-                var bird_inst = instance_create_depth(x_pos, y_pos, -100, oBird);
+                var bird_inst = find_instance_by_network_id(oBird, net_id);
+				if (!instance_exists(bird_inst)) bird_inst = instance_create_depth(x_pos, y_pos, -100, oBird);
+				bird_inst.network_target_x = x_pos;
+				bird_inst.network_target_y = y_pos;
                 bird_inst.network_id = net_id;
 				bird_inst.is_local = false;
 				bird_inst.state = bird_state;
 				bird_inst.direction = dir;
 				bird_inst.image_angle = dir;
 				bird_inst.speed = spd;
+				if (bird_state == 1) bird_inst.base_spd_fly = spd / max(global.time_step, 0.001);
 				bird_inst.alarm[0] = timer;
 				
                 if(bird_state == 1){
@@ -601,6 +665,7 @@ function handle_bird_sync_client() {
 					bird_inst.direction = dir;
 					bird_inst.image_angle = dir;
 					bird_inst.speed = spd;
+					if (bird_state == 1) bird_inst.base_spd_fly = spd / max(global.time_step, 0.001);
 					bird_inst.state = bird_state;
 					bird_inst.alarm[0] = timer;
 					bird_inst.image_index = 0;
@@ -645,11 +710,12 @@ function handle_bird_sync_client() {
 
 	            bird_inst = find_instance_by_network_id(oBird, net_id);
 	            if (instance_exists(bird_inst)) {
-					bird_inst.x = bird_x;
-					bird_inst.y = bird_y;
+					bird_inst.network_target_x = bird_x;
+					bird_inst.network_target_y = bird_y;
 					bird_inst.direction = dir;
 					bird_inst.image_angle = dir;
 					bird_inst.speed = spd;
+					if (bird_state == 1) bird_inst.base_spd_fly = spd / max(global.time_step, 0.001);
 					bird_inst.state = bird_state;
 					bird_inst.alarm[0] = timer;
 	                bird_inst.move_timer = move_timer;
@@ -807,7 +873,7 @@ function handle_airplane_sync_client() {
 
 function handle_player_death_client(packet_sequence) {
     with (oNetworkManager) {
-        var attacker_pid = buffer_read(receive_buffer, buffer_u8);
+        var attacker_pid = buffer_read(receive_buffer, buffer_u16);
         var victim_pid = buffer_read(receive_buffer, buffer_u8);
         var weapon_id = buffer_read(receive_buffer, buffer_u16);
         var attacker_name = buffer_read(receive_buffer, buffer_string);
@@ -944,6 +1010,20 @@ function handle_player_respawn_client(packet_sequence) {
                 death_from_server = false;
                 death_attacker_pid = -1;
 				death_handled = false;
+				Reloading = false;
+				ReloadTime = 0;
+				ReloadTimer = -1;
+				remote_reload_active = false;
+				equip_timer = -1;
+				equip_time = 0;
+				equip_time_max = -1;
+				WeaponNumber = WeaponID == OtherSlot.Shield ? 3 : clamp(WeaponID - OtherSlot.Primary, 0, 2);
+				shooting = false;
+				shooting_reset_timer = -1;
+				burst_fire = false;
+				ShootTimer = -1;
+				CanShoot = true;
+				network_bit_state &= ~PLAYER_FLAGS.RELOADING;
                 visible = true;
                 KilledByName = "No one";
 				KilledByWeapon = "Nothing";
@@ -957,7 +1037,7 @@ function handle_player_respawn_client(packet_sequence) {
 				y = respawn_pos_y;
                 target_x = respawn_pos_x;
                 target_y = respawn_pos_y;
-				depth = 100;
+				depth = layer_get_depth("LivingO");
             }
 		}
 	}
@@ -1094,13 +1174,18 @@ function handle_init_sync_client() {
             var move_x = buffer_read(receive_buffer, buffer_f16);
             var move_y = buffer_read(receive_buffer, buffer_f16);
 
-            var bird_inst = instance_create_depth(bird_x, bird_y, -100, oBird);
+            instance_activate_object(oBird);
+			var bird_inst = find_instance_by_network_id(oBird, bird_id);
+			if (!instance_exists(bird_inst)) bird_inst = instance_create_depth(bird_x, bird_y, -100, oBird);
+			bird_inst.network_target_x = bird_x;
+			bird_inst.network_target_y = bird_y;
             bird_inst.network_id = bird_id;
 			bird_inst.is_local = false;
 			bird_inst.state = bird_state;
 			bird_inst.direction = bird_dir;
 			bird_inst.image_angle = bird_dir;
 			bird_inst.speed = bird_spd;
+			if (bird_state == 1) bird_inst.base_spd_fly = bird_spd / max(global.time_step, 0.001);
 			bird_inst.alarm[0] = timer;
             bird_inst.move_timer = move_timer;
             bird_inst.move_pos[0] = move_x;
@@ -1160,6 +1245,7 @@ function handle_init_sync_client() {
 			var weapon_ammo = buffer_read(receive_buffer, buffer_u16);
 			var weapon_clip_ammo = buffer_read(receive_buffer, buffer_u16);
 			var item_use_id = buffer_read(receive_buffer, buffer_u16);
+			var reload_count = buffer_read(receive_buffer, buffer_u32);
 
             if (pid == my_pid) continue;
 
@@ -1183,6 +1269,8 @@ function handle_init_sync_client() {
 			ds_map_set(player_data, "weapon_ammo", weapon_ammo);
 			ds_map_set(player_data, "weapon_clip_ammo", weapon_clip_ammo);
 			ds_map_set(player_data, "item_use_id", item_use_id);
+			var previous_reload_count = ds_map_find_value(player_data, "reload_effect_count");
+			ds_map_set(player_data, "reload_effect_count", max(is_undefined(previous_reload_count) ? 0 : previous_reload_count, reload_count));
 
             var p = find_instance_by_network_id(oPlayer, pid);
             if (instance_exists(p)) {
@@ -1260,38 +1348,47 @@ function send_request_init() {
     }
 }
 
-function handle_hit_client() {
+function handle_hit_client(packet_sequence) {
 	with (oNetworkManager) {
-		var attacker_pid = buffer_read(receive_buffer, buffer_u8);
-		var victim_pid   = buffer_read(receive_buffer, buffer_u8);
-		var damage       = buffer_read(receive_buffer, buffer_f16);
-		var weapon_id    = buffer_read(receive_buffer, buffer_u16);
-		var hitbox_type    = buffer_read(receive_buffer, buffer_u8);
-		var impact_x     = buffer_read(receive_buffer, buffer_f16);
-		var impact_y     = buffer_read(receive_buffer, buffer_f16);
-		var hit_spd_mod  = buffer_read(receive_buffer, buffer_f16);
+		var attacker_pid = buffer_read(receive_buffer, buffer_u16);
+		var victim_pid = buffer_read(receive_buffer, buffer_u16);
+		var damage = buffer_read(receive_buffer, buffer_f16);
+		var weapon_id = buffer_read(receive_buffer, buffer_u16);
+		var hitbox_type = buffer_read(receive_buffer, buffer_u8);
+		var impact_x = buffer_read(receive_buffer, buffer_f16);
+		var impact_y = buffer_read(receive_buffer, buffer_f16);
+		var hit_spd_mod = buffer_read(receive_buffer, buffer_f16);
 		var aimpunch_modifier = buffer_read(receive_buffer, buffer_f16);
 		var armour_dur = buffer_read(receive_buffer, buffer_f16);
 		var helmet_dur = buffer_read(receive_buffer, buffer_f16);
 		var shield_dur = buffer_read(receive_buffer, buffer_f16);
-
-		var victim = find_instance_by_network_id(oPlayer, victim_pid);
-		if (attacker_pid == my_pid && victim_pid != my_pid && damage > 0 && instance_exists(oCrosshair)) {
-			oCrosshair.HitMarker = hitbox_type <= HITBOX.HeadProne ? 4 : 0;
-		}
-
-		if (attacker_pid == my_pid && victim_pid != my_pid) {
-			if (instance_exists(victim)) {
-				hit_remote_object(damage, victim, hitbox_type, [impact_x, impact_y], hit_spd_mod, aimpunch_modifier, [armour_dur, helmet_dur, shield_dur], attacker_pid, weapon_id);
+		var hp_after = buffer_read(receive_buffer, buffer_f32);
+		if (attacker_pid == my_pid && victim_pid != my_pid && damage > 0 && instance_exists(oCrosshair)) oCrosshair.HitMarker = hitbox_type <= HITBOX.HeadProne ? 4 : 0;
+		var victim = find_network_actor(victim_pid);
+		if (!instance_exists(victim)) return;
+		var sequence_key = "hit:" + string(victim_pid);
+		var previous_sequence = ds_map_find_value(receive_sequences, sequence_key);
+		if (!is_undefined(previous_sequence) && packet_sequence <= previous_sequence) return;
+		ds_map_set(receive_sequences, sequence_key, packet_sequence);
+		var previous_hp = victim.stats.Health_points;
+		var victim_bot = victim.object_index == oBot;
+		var previous_durability = victim_bot ? [victim.ArmourDurability[0], victim.ArmourDurability[1], victim.ArmourDurability[2]] : [];
+		hit_remote_object(damage, victim, hitbox_type, [impact_x, impact_y], hit_spd_mod, aimpunch_modifier, [armour_dur, helmet_dur, shield_dur], attacker_pid, weapon_id);
+		if (victim_bot) {
+			if (packet_sequence > victim.network_group_sequences[2]) {
+				victim.network_group_sequences[2] = packet_sequence;
+				victim.stats.Health_points = hp_after;
 			} else {
-				var attacker = find_instance_by_network_id(oPlayer, my_pid);
-				hitmap_record_given(attacker, victim_pid, "Player " + string(victim_pid), damage);
+				victim.stats.Health_points = previous_hp;
+				victim.ArmourDurability = previous_durability;
 			}
-			return;
-		}
-
-		if (instance_exists(victim)) {
-			hit_remote_object(damage, victim, hitbox_type, [impact_x, impact_y], hit_spd_mod, aimpunch_modifier, [armour_dur, helmet_dur, shield_dur], attacker_pid, weapon_id);
+			if (victim.stats.Health_points <= 0) {
+				ds_map_set(bot_remove_sequences, victim_pid, packet_sequence);
+				client_remove_bot(victim, true);
+			}
+		} else {
+			// Opožděný HIT nesmí znovu odečíst HP z novějšího heartbeat stavu.
+			victim.stats.Health_points = packet_sequence > max(last_tick_sequence, player_life_sequence[victim_pid]) ? hp_after : previous_hp;
 		}
 	}
 }
@@ -1370,6 +1467,8 @@ function handle_tick_update_client(packet_sequence) {
             var x_pos = buffer_read(receive_buffer, buffer_f16);
             var y_pos = buffer_read(receive_buffer, buffer_f16);
             var direction_facing = buffer_read(receive_buffer, buffer_f16);
+			var aim_dx = buffer_read(receive_buffer, buffer_f16);
+			var aim_dy = buffer_read(receive_buffer, buffer_f16);
 			var bit_states = buffer_read(receive_buffer, buffer_u16);
 			var moving_state_id = buffer_read(receive_buffer, buffer_u8);
 			var team_id = buffer_read(receive_buffer, buffer_u8);
@@ -1388,11 +1487,18 @@ function handle_tick_update_client(packet_sequence) {
 					if (local_player.stats.Health_points > 0 && hp <= 0 && !local_player.death_handled) {
 						local_player.death_from_server = true;
 					}
+					global.GodMode = bit_state_has(bit_states, PLAYER_FLAGS.GODMODE);
+					var local_team_changed = local_player.stats.Team != team_id;
 					local_player.stats.Team = team_id;
 					global.player_stats.Player_team = team_id;
 					if (team_id != TEAM.NONE) {
 						global.game_struct.Rounds_win = team_round_wins[team_id];
 						global.game_struct.Rounds_lost = team_round_wins[team_id == TEAM.POLICE ? TEAM.TERRORIST : TEAM.POLICE];
+					}
+					// Výsledek kola mohl dorazit dřív než potvrzení nového týmu.
+					if (local_team_changed && round_resolved && instance_exists(oGameController)) {
+						oGameController.player_win = last_round_winner == team_id;
+						if (instance_exists(oDraw) && oDraw.RespawnMenu && !instance_exists(oChooseTeam)) reset_gui();
 					}
 					if (hp > local_player.stats.Health_points) {
 						local_player.stats.Damage_health_points = hp;
@@ -1423,7 +1529,9 @@ function handle_tick_update_client(packet_sequence) {
                 with (player) {
                     target_x = x_pos;
                     target_y = y_pos;
-                    target_direction = direction_facing;    
+                    target_direction = direction_facing;
+					network_aim_dx = aim_dx;
+					network_aim_dy = aim_dy;
                     network_bit_state = bit_states;
 					network_moving_state = moving_state_id;
 					network_throw_grenade = (bit_states & PLAYER_FLAGS.THROWING_GRENADE) != 0;
@@ -1451,6 +1559,8 @@ function handle_tick_update_client(packet_sequence) {
 		global.bomb_planter_pid = buffer_read(receive_buffer, buffer_s16);
 		var tick_bomb_x = buffer_read(receive_buffer, buffer_f16);
 		var tick_bomb_y = buffer_read(receive_buffer, buffer_f16);
+		if (round_resolved) global.bomb_planted = false;
+		if (!global.bomb_planted) with (oBomb) instance_destroy();
 		if (global.bomb_planted && !instance_exists(oBomb) && layer_exists("ItemsO")) {
 			instance_create_layer(tick_bomb_x, tick_bomb_y, "ItemsO", oBomb);
 		}
@@ -1526,7 +1636,7 @@ function handle_equipment_update_client() {
     }
 }
 
-function handle_weapon_update_client() {
+function handle_weapon_update_client(packet_sequence) {
     with (oNetworkManager) {
         var player_count = buffer_read(receive_buffer, buffer_u8);
         
@@ -1539,6 +1649,8 @@ function handle_weapon_update_client() {
             var weapon_suppressor = buffer_read(receive_buffer, buffer_u8);
             var weapon_ammo = buffer_read(receive_buffer, buffer_u16);
             var weapon_clip_ammo = buffer_read(receive_buffer, buffer_u16);
+			var reload_count = buffer_read(receive_buffer, buffer_u32);
+			var reload_item = buffer_read(receive_buffer, buffer_u16);
             
             // Přeskoč local player (víme weapon)
             if (pid == my_pid) {continue;}
@@ -1551,6 +1663,13 @@ function handle_weapon_update_client() {
                 player_data = ds_map_create();
                 ds_map_add(player_states, pid, player_data);
             }
+			var previous_reload_count = ds_map_find_value(player_data, "reload_effect_count");
+			if (is_undefined(previous_reload_count)) previous_reload_count = 0;
+			if (reload_count > previous_reload_count) {
+				ds_map_set(player_data, "reload_effect_count", reload_count);
+				// Opožděné dokončení z minulého života nesmí vykreslit zásobník po respawnu.
+				if (packet_sequence > player_life_sequence[pid]) create_remote_reload_particle(existing_player, reload_item);
+			}
             ds_map_set(player_data, "weapon_id", weapon_id);
             ds_map_set(player_data, "weapon_scope", weapon_scope);
             ds_map_set(player_data, "weapon_barrel", weapon_barrel);
@@ -1669,6 +1788,8 @@ function send_tick_update_client() {
             buffer_write(other.send_buffer, buffer_f16, x);
             buffer_write(other.send_buffer, buffer_f16, y);
             buffer_write(other.send_buffer, buffer_f16, RotationAngle);
+			buffer_write(other.send_buffer, buffer_f16, crosshair_x - x);
+			buffer_write(other.send_buffer, buffer_f16, crosshair_y - y);
 			
 			var bit_states = 0;
 			if(global.GodMode == true){bit_states |= PLAYER_FLAGS.GODMODE;}
@@ -1792,6 +1913,8 @@ function handle_server_disconnect() {
 		server_disconnect_handled = true;
 		pending_buy_item = ITEM.None;
         show_debug_message("Disconnected from server");
+		with (oBot) { if (network_visual_only) instance_destroy(); }
+		ds_map_clear(bot_registry);
 
 		client_drop_cached_remote_weapon(0);
 		client_remove_remote_player(0);

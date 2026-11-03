@@ -3,7 +3,7 @@ if(!instance_exists(global.local_player) || global.local_player.stats.Health_poi
 	exit;
 }
 
-if(!instance_exists(oGameController) || !oGameController.round_ended){
+if(!IS_NET && (!instance_exists(oGameController) || !oGameController.round_ended)){
 	var living_teammate_found = false;
 	for(var bot_index = 0; bot_index < array_length(candidate_bots); bot_index++){
 		var candidate_bot = candidate_bots[bot_index];
@@ -37,7 +37,7 @@ if(mouse_check_button_pressed(mb_left) && device_mouse_y_to_gui(0) < global.GuiH
 	select_next_bot();
 }
 
-if(instance_exists(oGameController) && oGameController.round_ended) exit;
+if(IS_NET || (instance_exists(oGameController) && oGameController.round_ended)) exit;
 if(global.player_stats.Lifes <= 0) exit;
 if(!keyboard_check_pressed(global.KeyBinds[| KEY.TakeBot])) exit;
 

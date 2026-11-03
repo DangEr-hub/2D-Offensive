@@ -101,7 +101,7 @@ function award_damage_assists(victim, killer_key){
 
 		var assister = noone;
 		if(IS_NET){
-			assister = find_instance_by_network_id(oPlayer, attacker_key);
+			assister = find_network_actor(attacker_key);
 		}else{
 			if(instance_exists(global.local_player) && attacker_key == global.local_player.network_id){
 				assister = global.local_player;
@@ -341,11 +341,12 @@ function add_body_blood(hit_object, hit_damage, body_part, impact_x, impact_y) {
 
 function send_hit(attacking_item, hit_object, BodyPart, impact_pos, equip_dur) {
     if (!IS_NET) { return;}
-    if (hit_object.object_index != oPlayer) {return;} ///zatím jen hráče
+    if (hit_object.object_index != oPlayer && hit_object.object_index != oBot) return;
 
     var attacker_pid = attacking_item.stats.Owner_id;
     var victim_pid = hit_object.network_id;
-    if (attacker_pid < 0 || victim_pid < 0) {return;}
+    if (victim_pid < 0 || (attacker_pid < 0 && !oNetworkManager.is_server)) return;
+	if (!oNetworkManager.is_server && attacker_pid != oNetworkManager.my_pid) return;
 
     var damage = hit_object.attack_damage;
     var weapon_id = attacking_item.stats.Item_id;
@@ -364,8 +365,8 @@ function send_hit(attacking_item, hit_object, BodyPart, impact_pos, equip_dur) {
                 buffer_seek(send_buffer, buffer_seek_start, 0);
                 buffer_write(send_buffer, buffer_u8, PACKET.HIT);
                 buffer_write(send_buffer, buffer_u32, send_sequence++);
-                buffer_write(send_buffer, buffer_u8, attacker_pid);
-                buffer_write(send_buffer, buffer_u8, victim_pid);
+                buffer_write(send_buffer, buffer_u16, attacker_pid);
+                buffer_write(send_buffer, buffer_u16, victim_pid);
                 buffer_write(send_buffer, buffer_f16, damage);
                 buffer_write(send_buffer, buffer_s32, projectile_id);
                 buffer_write(send_buffer, buffer_u16, weapon_id);
@@ -384,6 +385,12 @@ function send_hit(attacking_item, hit_object, BodyPart, impact_pos, equip_dur) {
                 network_send_udp(client_socket, server_ip, server_port, send_buffer, buffer_tell(send_buffer));
         }
     }
+}
+
+// Compare the source of the attack with the defender's facing, including 0/360.
+function shield_blocks_hit(hit_object, source_x, source_y){
+	var danger_dir = point_direction(hit_object.x, hit_object.y, source_x, source_y);
+	return abs(angle_difference(danger_dir, hit_object.RotationAngle)) < 60;
 }
 
 function hit_living_object(hit_object, BodyPart, attacking_item, ArmourID, HelmetID, ShieldID, impact_x, impact_y){
@@ -405,18 +412,23 @@ function hit_living_object(hit_object, BodyPart, attacking_item, ArmourID, Helme
 	var data = -1;
 	var hp = hit_object.stats.Health_points;
 	var attacker = attacking_item.stats.Object;
+	if (global.ItemIndex[# attacking_item.stats.Item_id, ITEMSTATS.WeaponTypeClass] == WEAPON_CLASS.KNIFE
+	&& instance_exists(attacker)) {
+		attacking_item.stats.Starting_x = attacker.x;
+		attacking_item.stats.Starting_y = attacker.y;
+	}
 	var is_bomb_damage = attacking_item.stats.Item_id == ITEM.Bomb;
 
 	if (IS_NET && is_hostage && (!instance_exists(oNetworkManager) || !oNetworkManager.is_server)) {
 		return;
 	}
 
-	if(IS_NET && is_player && !oNetworkManager.is_server && hit_object.is_remote){
+	if(IS_NET && (is_player || is_bot) && !oNetworkManager.is_server){
 		send_hit(attacking_item, hit_object, BodyPart, [impact_x, impact_y], [0, 0, 0]);
 		return;
 	}
 
-	if(IS_NET && is_player && oNetworkManager.is_server){
+	if(IS_NET && (is_player || is_bot) && oNetworkManager.is_server){
 		// An environmental laser has no player owner to pass through send_hit.
 		if(attacking_item.object_index == oLaserEmitter){
 			server_process_hit(attacking_item.stats.Owner_id, hit_object.network_id,
@@ -530,7 +542,18 @@ function hit_living_object(hit_object, BodyPart, attacking_item, ArmourID, Helme
 		hit_object.aimpunch_speed_multiplier = 1 - aim_punch_modifier;
 		
 		var shield_modifier = 1;
-		if(hit_object.shield_equip == true && shield_durability > 0){
+		var shield_source_x = attacking_item.stats.Starting_x;
+		var shield_source_y = attacking_item.stats.Starting_y;
+		// At close range the muzzle can already be behind the defender's shield.
+		var shield_attack_type = global.ItemIndex[# attacking_item.stats.Item_id, ITEMSTATS.Type];
+		if (instance_exists(attacker) && (shield_attack_type == "Weapon"
+		|| global.ItemIndex[# attacking_item.stats.Item_id, ITEMSTATS.WeaponTypeClass] == WEAPON_CLASS.KNIFE)) {
+			shield_source_x = attacker.x;
+			shield_source_y = attacker.y;
+		}
+		var shield_blocks = hit_object.shield_equip && shield_durability > 0
+			&& shield_blocks_hit(hit_object, shield_source_x, shield_source_y);
+		if(shield_blocks){
 			shield_modifier = global.ItemIndex[# shield_id, ITEMSTATS.Defense];
 			play_sound(hit_object.x, hit_object.y, snd_BulletMetal, hit_object);
 		}
@@ -629,7 +652,7 @@ function hit_living_object(hit_object, BodyPart, attacking_item, ArmourID, Helme
 
 			if (!IS_NET) {
 				if(!is_hostage && instance_exists(attacker) && attacker.object_index == oPlayer && attacker.is_local){
-					if (attacker.stats.Team == hit_object.stats.Team) {
+					if (attacker.stats.Team == hit_object.stats.Team && attacker_key != victim_key) { /// Nesmi dostat penalizaci za zabiti sebe
 						global.player_stats.Money = max(0, global.player_stats.Money - TEAM_KILL_PENALTY);
 					} else {
 						global.player_stats.Money += reward;
@@ -709,8 +732,12 @@ function hit_living_object(hit_object, BodyPart, attacking_item, ArmourID, Helme
 		            global.player_stats.Hit_shots++;
 		            oGameController.hit_shots++;
 		            if (BodyPart <= HITBOX.HeadProne) {
-		                global.player_stats.Headshots++;
-		                oGameController.headshots++;
+						if(hit_object.stats.Health_points <= hit_object.attack_damage){	
+							global.player_stats.Headshots ++;
+							oGameController.headshots ++;
+						}
+						global.player_stats.Headshot_hits ++;
+						oGameController.headshot_hits ++;
 		            }
 		        } else if (oNetworkManager.is_server && attacker_pid >= 0) {
 		            // MULTIPLAYER HOST
@@ -738,7 +765,7 @@ function hit_living_object(hit_object, BodyPart, attacking_item, ArmourID, Helme
 
 		
 		
-		hit_effects(BodyPart, armour_id, helmet_id, shield_id, armour_durability, helmet_durability, shield_durability, impact_x, impact_y, attacking_item.stats.Object, hit_object, is_player);
+		hit_effects(BodyPart, armour_id, helmet_id, shield_id, armour_durability, helmet_durability, shield_durability, impact_x, impact_y, attacking_item.stats.Object, hit_object, is_player, shield_blocks);
 
 		if (IS_NET && is_hostage && oNetworkManager.is_server) {
 			server_hostage_damage_broadcast(hit_object, hit_object.attack_damage, BodyPart, impact_x, impact_y);
@@ -775,7 +802,7 @@ function apply_stealth_damage(hit_object){
 	}
 }
 
-function hit_effects(BodyPart, armour_id, helmet_id, shield_id, armour_durability, helmet_durability, shield_durability, impact_x, impact_y, attacking_object, hit_object, is_player) { 
+function hit_effects(BodyPart, armour_id, helmet_id, shield_id, armour_durability, helmet_durability, shield_durability, impact_x, impact_y, attacking_object, hit_object, is_player, shield_blocks = false) {
 	
 	var randomDirection = random(360);
 	
@@ -783,16 +810,18 @@ function hit_effects(BodyPart, armour_id, helmet_id, shield_id, armour_durabilit
 		randomDirection = random_range(attacking_object.RotationAngle - 180 - 90, attacking_object.RotationAngle - 180 + 90);
 	}
 	
-	var dmg_loss = hit_object.attack_damage / 50 / global.ItemIndex[# shield_id, ITEMSTATS.Defense];
-    if (is_player) {
-        if (hit_object.is_local && hit_object.shield_equip == true) {
-            global.Inventory[# OtherSlot.Shield, INDEX.slot_durability] = max(global.Inventory[# OtherSlot.Shield, INDEX.slot_durability] - dmg_loss, 0);
-        } else {
-            hit_object.network_shield_dur = max(hit_object.network_shield_dur - dmg_loss, 0);
-        }
-    } else {
-        hit_object.ArmourDurability[2] = max(hit_object.ArmourDurability[2] - dmg_loss, 0);
-    }
+	if (shield_blocks && shield_durability > 0) {
+		var dmg_loss = hit_object.attack_damage / 50 / global.ItemIndex[# shield_id, ITEMSTATS.Defense];
+	    if (is_player) {
+	        if (hit_object.is_local && hit_object.shield_equip == true) {
+	            global.Inventory[# OtherSlot.Shield, INDEX.slot_durability] = max(global.Inventory[# OtherSlot.Shield, INDEX.slot_durability] - dmg_loss, 0);
+	        } else {
+	            hit_object.network_shield_dur = max(hit_object.network_shield_dur - dmg_loss, 0);
+	        }
+	    } else {
+	        hit_object.ArmourDurability[2] = max(hit_object.ArmourDurability[2] - dmg_loss, 0);
+	    }
+	}
 
     // DAMAGE TO BODY
     if (BodyPart > HITBOX.HeadProne) {

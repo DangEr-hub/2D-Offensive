@@ -5,8 +5,17 @@ if (alpha_timer > -1) {
     image_alpha = max(image_alpha, min_alpha);
 }
 
+if (network_visual_only) {
+	if (explode) {
+		image_timer = min(explosion_timer, image_timer + global.time_step);
+		image_index = lerp(ImageIndex, ImageIndex + 3, image_timer / explosion_timer);
+	}
+	exit;
+}
+
 if (!explode) {
     explode = should_explode(oPlayer, stats.Object) || should_explode(oBot, stats.Object) || should_explode(oGrenade, stats.Object);
+	if (explode && IS_NET) server_send_mine_state(id);
 }
 
 if(explode == true){
@@ -16,6 +25,7 @@ if(explode == true){
 	    image_index = lerp(ImageIndex, ImageIndex + 3, progress);
 	}else{
 	    image_index = ImageIndex + 3;
+		if (IS_NET) server_grenade_explosion_broadcast(id);
 		explosion_create(
 			global.ItemIndex[#stats.Item_id, ITEMSTATS.AmmoSpriteID],
 			[x, y],

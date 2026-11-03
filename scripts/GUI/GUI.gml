@@ -59,13 +59,13 @@ function pause(ObjectType){
 		}
 	}
 	if(instance_exists(oWeaponAttachments)){
-		global.local_player.player_can_shoot = true;
+		global.local_player.player_can_shoot = global.local_player.moving_state != STATES_PLAYER.car_state;
 		with(oWeaponAttachments){
 			zui_destroy();
 		}
 	}
 	if(instance_exists(oBuyMenu)){
-		global.local_player.player_can_shoot = true;
+		global.local_player.player_can_shoot = global.local_player.moving_state != STATES_PLAYER.car_state;
 		with(oBuyMenuDescription){
 			zui_destroy();
 		}
@@ -80,19 +80,27 @@ function pause(ObjectType){
 			window_id = id;
 		}
 	}
+	if (instance_exists(global.local_player)) global.local_player.player_can_shoot = false;
 	camera_set_view_angle(CAM, 0);
 	ObjectType.alarm[0] = 1;
 }
 
 function unpause(ObjectType){
+	// Pauza zavírá pouze ovládání; smrt ani respawn ho nesmí znovu povolit.
+	if (instance_exists(global.local_player)) {
+		global.local_player.player_can_shoot = global.local_player.stats.Health_points > 0
+			&& !ObjectType.RespawnMenu && !ObjectType.GameEndMenu
+			&& global.local_player.moving_state != STATES_PLAYER.car_state;
+	}
 	with(zui_main()){
 		zui_destroy();
 	}
 	with(ObjectType){
 		PopupWindow = "";
 		Alpha = 0;
-		BackGround = -1;
 		if(sprite_exists(BackGround) && BackGround > -1){sprite_delete(BackGround);}
+		BackGround = -1;
+		alarm[0] = -1;
 		instance_activate_all();
 	}
 }
@@ -188,11 +196,27 @@ function open_ingame_settings(){
 }
 
 function reset_gui(){
+	// Respawn / konec kola má přednost před pauzou i jejím případným potvrzovacím popupem.
+	if (instance_exists(oDraw) && oDraw.RespawnMenu && oDraw.PauseMenu) {
+		oDraw.PauseMenu = false;
+		unpause(oDraw);
+	}
 	var restore_statistics_table = instance_exists(oStatisticsTable)
 		&& keyboard_check(global.KeyBinds[| KEY.Scoreboard]);
-	var restore_terminal = instance_exists(oTerminal);
+	var restore_terminal = instance_exists(oTerminal)
+		&& !(instance_exists(oDraw) && (oDraw.PauseMenu || oDraw.RespawnMenu || oDraw.GameEndMenu));
+	if (instance_exists(oDraw) && (oDraw.RespawnMenu || oDraw.GameEndMenu)) {
+		oDraw.DrawInfo = false;
+		oDraw.show_weapon_attachments = false;
+		item_description_destroy();
+		with (oInventory) instance_destroy();
+		with (oSlot) instance_destroy();
+		with (oBuyMenuDescription) zui_destroy();
+		with (oBuyMenu) zui_destroy();
+		with (oWeaponAttachments) zui_destroy();
+	}
 	statistics_table_close();
-	if(restore_terminal){
+	if(instance_exists(oTerminal)){
 		with(oTerminal){
 			zui_destroy();
 		}
@@ -257,23 +281,23 @@ function reset_gui(){
 				alarm[0] = 1;
 			}
 			
-			if(oDraw.DrawInfo == true){
+			if(DrawInfo && !PauseMenu && !RespawnMenu && !GameEndMenu){
 				instance_destroy(objZUIMain);
 				with(zui_main()){
 					var Id = global.Inventory[#oDraw.var_slot, INDEX.slot_id];
-					if(global.ItemIndex[#Id, ItemStat.Type] == "Armour" || global.ItemIndex[#Id, ItemStat.Type] == "Helmet" || global.ItemIndex[#Id, ItemStat.Type] == "Shield"){
+					if(global.ItemIndex[#Id, ITEMSTATS.Type] == "Armour" || global.ItemIndex[#Id, ITEMSTATS.Type] == "Helmet" || global.ItemIndex[#Id, ITEMSTATS.Type] == "Shield"){
 						with(zui_create(zui_get_width() * .5, zui_get_width() * .1, oArmourDescription)){
 							alpha = global.gui_alpha * 3;
 						}
-					}else if(global.ItemIndex[#Id, ItemStat.Type] == "Item"){
+					}else if(global.ItemIndex[#Id, ITEMSTATS.Type] == "Item"){
 						with(zui_create(zui_get_width() * .5, zui_get_width() * .1, oItemDescription)){
 							alpha = global.gui_alpha * 3;
 						}
-					}else if(global.ItemIndex[#Id, ItemStat.Type] == "Weapon"){
+					}else if(global.ItemIndex[#Id, ITEMSTATS.Type] == "Weapon"){
 						with(zui_create(zui_get_width() * .5, zui_get_width() * .1, oWeaponDescription)){
 							alpha = global.gui_alpha * 3;
 						}
-					}else if(global.ItemIndex[#Id, ItemStat.Type] == "Grenade" || global.ItemIndex[#Id, ItemStat.Type] == "Landmine" || global.ItemIndex[#Id, ItemStat.Type] == "Bomb"){
+					}else if(global.ItemIndex[#Id, ITEMSTATS.Type] == "Grenade" || global.ItemIndex[#Id, ITEMSTATS.Type] == "Landmine" || global.ItemIndex[#Id, ITEMSTATS.Type] == "Bomb"){
 						with(zui_create(zui_get_width() * .5, zui_get_width() * .1, oUsableItemDescription)){
 							alpha = global.gui_alpha * 3;
 						}

@@ -1,4 +1,16 @@
 if(is_local == true){
+	// Po případném odstrčení během Stepu ponecháme řidiče přesně ve středu auta.
+	if (moving_state == STATES_PLAYER.car_state && instance_exists(car_object)) {
+		x = car_object.x;
+		y = car_object.y;
+	}
+	// Stav budovy vychází z konečné pozice hráče, i po odstrčení nebo respawnu.
+	current_building_id = -1;
+	var player_roof = roof_at_position(x, y);
+	if(player_roof != noone){
+		current_building_id = player_roof.building_id;
+	}
+
 	var knife_offset_x = 40;
 	var knife_offset_y = -5;
 

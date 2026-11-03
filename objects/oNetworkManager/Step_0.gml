@@ -1,4 +1,15 @@
 /* oNetworkManager - Step */
+// Historie projektilů žije 5 sekund; stačí ji uklízet 2× za sekundu na obou stranách.
+if (is_connected) {
+	// Ptáci mají společný síťový životní cyklus i mimo kameru; jinak se zastaví i jejich úklid.
+	instance_activate_object(oBird);
+	projectile_cleanup_timer += delta_time / 1000000;
+	if (projectile_cleanup_timer >= 0.5) {
+		cleanup_network_projectiles();
+		if (is_server) server_send_interest_hostages("", true);
+		projectile_cleanup_timer = 0;
+	}
+}
 if (room == rm_ServerTest && instance_exists(global.local_player) && global.local_player.object_index == oPlayer) {
 	item_use_resync_timer += delta_time / 1000000;
 	var current_item_use_id = global.Inventory[# global.local_player.item_use_position, INDEX.slot_id];
@@ -30,6 +41,8 @@ if (is_server) {
 	match_state_sync_timer += delta_time / 1000000;
 	if (match_state_sync_timer >= 5) {
 		server_broadcast_match_state();
+		server_send_grenade_snapshots();
+		server_send_interest_hostages();
 		match_state_sync_timer = 0;
 	}
 
@@ -59,6 +72,8 @@ if (is_server) {
                 ds_map_set(data, "x", x);
                 ds_map_set(data, "y", y);
                 ds_map_set(data, "dir", RotationAngle);
+				ds_map_set(data, "aim_dx", crosshair_x - x);
+				ds_map_set(data, "aim_dy", crosshair_y - y);
 				ds_map_set(data, "hp", stats.Health_points);
 				
 				var bit_states = 0;
@@ -93,8 +108,8 @@ if (is_server) {
             }
             ds_map_set(data, "timestamp", current_time);
         }
+		server_sync_bots();
         send_tick_broadcast();
-        server_cleanup_projectiles();
 		
 		/// Player equipments update
 		if(equipment_sync){

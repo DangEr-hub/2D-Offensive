@@ -1,5 +1,12 @@
+if (!variable_instance_exists(id, "network_replica")) network_replica = false;
+if (!variable_instance_exists(id, "network_id")) network_id = -1;
+network_visual_only = IS_NET && !oNetworkManager.is_server;
+network_authority = !network_visual_only;
+grenade_explosion_broadcasted = false;
+network_owner_pid = 65535;
+if (network_visual_only && !network_replica) { instance_destroy(); exit; }
 Visible = true;
-min_alpha = .05;
+min_alpha = .1;
 alpha_color = [c_red, c_aqua, c_yellow];
 image_speed = 0;
 alpha_timer = 1 * game_get_speed(gamespeed_fps);

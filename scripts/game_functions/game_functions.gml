@@ -378,7 +378,7 @@ function create_haze_effect(pos_x, pos_y, haze_timer, haze_follow_object, haze_t
 }
 
 function buy_item(ItemID){
-	if(global.player_stats.Money >= global.ItemIndex[#ItemID, ITEMSTATS.Cost] && !is_inventory_full(ItemID) && global.ItemIndex[#ItemID, ITEMSTATS.is_locked] == false){
+	if(global.player_stats.Money >= global.ItemIndex[#ItemID, ITEMSTATS.Cost] && !is_inventory_full(ItemID) && (IS_NET || global.ItemIndex[#ItemID, ITEMSTATS.is_locked] == false)){
 		if(IS_NET && instance_exists(oNetworkManager) && !oNetworkManager.is_server){
 			if(oNetworkManager.pending_buy_item != ITEM.None) return;
 			oNetworkManager.pending_buy_item = ItemID;
@@ -455,12 +455,15 @@ function create_bullet_tracer(pos, shot_pos, BulletImage, item_dir_spd_dist, Bul
 			bullet_y = pos[1] + 
 			lengthdir_y(item_dir_spd_dist[3], point_direction(pos[0], pos[1], random_x, random_y));	
 		}
-	   var proj_id = send_projectile_spawn(
+	   var proj_id = -1;
+	   if (!explosion) {
+		proj_id = send_projectile_spawn(
 		   [pos[0], pos[1]], 
 		   [item_dir_spd_dist[1], item_dir_spd_dist[2], BulletImage, item_dir_spd_dist[3]], 
 		   [bullet_x, bullet_y], 
-		   BulletDamage, item_dir_spd_dist[0], name_vis[1], name_vis[0]
+		   BulletDamage, item_dir_spd_dist[0], name_vis[1], name_vis[0], BulletObject, BNE
 	   );
+	   }
 	    if (IS_NET && !explosion && proj_id < 0) {
 		    instance_destroy(bullet_tracer);
 		    return noone;
@@ -468,7 +471,7 @@ function create_bullet_tracer(pos, shot_pos, BulletImage, item_dir_spd_dist, Bul
 	    bullet_tracer.bullet_network_id = proj_id;
 		
 		if(IS_NET){
-			bullet_tracer.stats.Owner_id = oNetworkManager.my_pid;
+			bullet_tracer.stats.Owner_id = instance_exists(BulletObject) ? BulletObject.network_id : -1;
 		}
 	}else{
 	    bullet_tracer.bullet_network_id = proj_own[0];
@@ -483,11 +486,12 @@ function create_bullet_tracer(pos, shot_pos, BulletImage, item_dir_spd_dist, Bul
 	bullet_tracer.stats.Object = BulletObject;
 	bullet_tracer.stats.Item_id = item_dir_spd_dist[0];
 	bullet_tracer.stats.Object_index = ObjectIndex;
+	if (ObjectIndex == -1 && instance_exists(BulletObject)) bullet_tracer.stats.Object_index = BulletObject.object_index;
 	bullet_tracer.stats.Distance = item_dir_spd_dist[3];
 	bullet_tracer.stats.Nearest_enemy = BNE;
 	bullet_tracer.stats.Object_x = BOPosition[0];
 	bullet_tracer.stats.Object_y = BOPosition[1]; 
-	bullet_tracer.is_local  = local_remote[0];
+	bullet_tracer.is_local  = local_remote[0] || (IS_NET && BulletImage == 1);
 	bullet_tracer.is_remote = local_remote[1];		   
 	bullet_tracer.stats.Owner_name = name_vis[0];
 	bullet_tracer.stats.Owner_visible = name_vis[1];
@@ -532,7 +536,7 @@ function create_bullet_tracer(pos, shot_pos, BulletImage, item_dir_spd_dist, Bul
 			}
 		
 		}else if(instance_emitter.object_index == oBot){
-			has_suppressor = instance_emitter.has_suppressor;	
+			has_suppressor = has_attachment(ITEM.suppressor, ATTACHMENTS.suppressor, instance_emitter, instance_emitter.WeaponPositionID);
 		}
 
 		if(has_suppressor){
@@ -645,8 +649,9 @@ function create_bullet(BulletX, BulletY, BulletDamage, BulletStartingX, BulletSt
 	Bullet.stats.Owner_name = ObjectName;
 	Bullet.stats.Owner_id = owner_id;
 	Bullet.bullet_network_id = projectile_id;
-	Bullet.image_xscale = 0.9 * (1 + damage/100);
-	Bullet.image_yscale = Bullet.image_xscale;
+	// Scale instance ponecháme na 1, aby kolizní maska měla stále 1 × 1 pixel.
+	Bullet.image_xscale = 1;
+	Bullet.image_yscale = 1;
 	return Bullet;
 }
 function get_wall_impact_color(wall_inst, pos_x, pos_y){
@@ -816,11 +821,11 @@ function ds_list_to_array(list) {
     return array;
 }
 
-function approach(argument0, argument1, argument2) {
-	if (argument0 < argument1){
-	    return min(argument0 + argument2,argument1); 
+function approach(value, target, spd) {
+	if (value < target){
+	    return min(value + spd,target); 
 	}else{
-	    return max(argument0 - argument2,argument1);
+	    return max(value - spd,target);
 	}
 }
 
@@ -1147,7 +1152,6 @@ function inaccuracy_formula(WID, ObjectType){
 				moving_state_inaccuracy * run_modifier * walk_modifier * global.ItemIndex[# suppressor_item, ITEMSTATS.KickBackPower] * 
 				max(ScopeTimerInaccuracy, 1)), 175);
 				
-				show_debug_message(total_inaccuracy);
 				return total_inaccuracy;
 			}
 		}else if(ObjectType.object_index == oBot){
@@ -1215,6 +1219,8 @@ function play_sound(PositionX, PositionY, Sound, inst_id = id, falloff_ref_dist 
 	}
 
 	var player_instance = global.local_player;
+	// Neslyšitelný zvuk vůbec nezabere audio kanál ani další výpočty.
+	if (point_distance(PositionX, PositionY, listener_instance.x, listener_instance.y) >= falloff_max_dist) return -1;
 	var sound_gain = clamp(player_instance.muffled_sounds, 0, 1);
 	var sound_pitch = max(1 / 256, player_instance.muffled_sounds * global.time_step);
 	var sound_x = get_spatial_audio_x(PositionX, listener_instance);

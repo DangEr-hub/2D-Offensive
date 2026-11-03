@@ -47,42 +47,7 @@ close_team_menu = function() {
 select_team = function(selected_team) {
 	if (chosen_team != TEAM.NONE || !instance_exists(global.local_player)) return;
 	chosen_team = selected_team;
-	if (IS_NET) {
-		if (oNetworkManager.is_server) {
-			server_set_player_team(oNetworkManager.my_pid, selected_team);
-		} else {
-			send_team_select_client(selected_team);
-		}
-	} else {
-		var previous_team = global.local_player.stats.Team;
-		global.player_stats.Player_team = selected_team;
-		global.local_player.stats.Team = selected_team;
-		if (previous_team != TEAM.NONE && previous_team != selected_team) {
-			var previous_wins = global.game_struct.Rounds_win;
-			global.game_struct.Rounds_win = global.game_struct.Rounds_lost;
-			global.game_struct.Rounds_lost = previous_wins;
-		}
-		if (room == rm_Desert && previous_team == TEAM.NONE) {
-			with (oBot) {
-				stats.Team = stats.Team == TEAM.NONE ? selected_team
-					: (selected_team == TEAM.POLICE ? TEAM.TERRORIST : TEAM.POLICE);
-				sprite_index = get_player_team_sprite(stats.Team);
-				has_defuse_kit = stats.Team == TEAM.POLICE && has_defuse_kit;
-			}
-		}
-		initialize_bot_database(global.MapID);
-		if (selected_team == TEAM.POLICE && instance_exists(oGameController) && !instance_exists(oBomb)) {
-			global.bomb_time = 500 * game_get_speed(gamespeed_fps);
-			var bomb_areas = global.MapProperties[# global.MapID, MAP_STAT.BombAreas];
-			var area_keys = ds_map_keys_to_array(bomb_areas);
-			if (array_length(area_keys) > 0) {
-				var area = bomb_areas[? area_keys[irandom(array_length(area_keys) - 1)]];
-				var bomb = instance_create_layer(random_range(area[0], area[2]), random_range(area[1], area[3]), "ItemsO", oBomb);
-				bomb.image_angle = irandom(359);
-			}
-		}
-		save_game();
-	}
+	change_player_team(selected_team);
 };
 
 with (zui_create(0, 0, objUIWindowCaption, depth - 1)) {

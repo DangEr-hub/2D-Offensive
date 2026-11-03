@@ -63,7 +63,7 @@ function create_buy_item(_x, _y, _item, _clickable){
         sprite_height_size = other.button_height;
     }
 
-    if(global.ItemIndex[#_item, ITEMSTATS.is_locked]){
+    if(!IS_NET && global.ItemIndex[#_item, ITEMSTATS.is_locked]){
         with(zui_create(_x, _y + oBuyMenu.button_height/2, objUIImage)){
             zui_set_size(45 * global.gui_scale, 45 * global.gui_scale);
             zui_set_depth(-1000);

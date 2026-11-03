@@ -86,8 +86,8 @@ if (has_bomb_authority && global.bomb_planted) {
 			instance_destroy();
 		}
 	} else {
-		if(PauseMenu == false && (RespawnMenu == false || instance_exists(oSpectateControl)) && GameEndMenu == false){
-		global.bomb_timer = max(0, global.bomb_timer - 1);
+		if(IS_NET || (PauseMenu == false && (RespawnMenu == false || instance_exists(oSpectateControl)) && GameEndMenu == false)){
+		global.bomb_timer = max(0, global.bomb_timer - (IS_NET ? delta_time * game_get_speed(gamespeed_fps) / 1000000 : 1));
 		}
 	}
 
@@ -295,7 +295,8 @@ if(instance_exists(global.local_player)){
 		}
 
 		if(keyboard_check_pressed(vk_escape) && !instance_exists(oSpectateControl)){
-			if(global.local_player.player_can_shoot == false){
+			if(!PauseMenu && global.local_player.player_can_shoot == false
+			&& global.local_player.moving_state != STATES_PLAYER.car_state){
 				global.local_player.player_can_shoot = true;
 			}
 

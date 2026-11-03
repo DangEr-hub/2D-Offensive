@@ -1,5 +1,9 @@
 /// @description Insert description here
 // You can write your code in this editor
+if(weather_rain && instance_exists(global.local_player) && global.local_player.current_building_id != -1){
+	instance_destroy();
+	exit;
+}
 if(Breakable == false){
 	speed *= fric;
 
@@ -145,7 +149,8 @@ if (sprite_index == spr_RainSplash){
 			image_index += .1;
 			image_blend = c_white;
             if (image_index >= 4 || image_alpha <= 0){
-				part_particles_create(global.ParticleSystem, x, y, oParticleSystem.rain_particle, 5);
+				var rain_system = weather_rain ? oParticleSystem.weather_particle_system : global.ParticleSystem;
+				part_particles_create(rain_system, x, y, oParticleSystem.rain_particle, 5);
                 instance_destroy();
 			}
         break;

@@ -5,7 +5,7 @@ LightObject.y = y;
 LightObject.angle = image_angle;
 
 if(global.DrawParticles && instance_exists(oParticleSystem) && (image_index == 0 || image_index == 3)){
-	var rand_a = random_range(-15, 15);
+	var rand_a = random_range(-10, 10);
 	part_type_direction(oParticleSystem.bullet_trail_particle, image_angle + rand_a - 180, image_angle + rand_a - 180, 0, 0);
 	part_type_orientation(oParticleSystem.bullet_trail_particle, image_angle + rand_a, image_angle + rand_a, 0, 0, false);
 	part_particles_create(global.ParticleSystem, x, y, oParticleSystem.bullet_trail_particle, 15);
@@ -98,7 +98,7 @@ if(is_local){
 			if(instance_exists(stats.Nearest_enemy) && stats.Nearest_enemy != noone){
 			NearestTargetX = stats.Shot_x;
 			NearestTargetY = stats.Shot_y;
-				if(distance_to_object(stats.Nearest_enemy) <= MaxDistanceToTarget && stats.Nearest_enemy.Visible == true){
+				if(distance_to_object(stats.Nearest_enemy) <= MaxDistanceToTarget && (IS_NET || stats.Nearest_enemy.Visible)){
 					NearestTargetX = stats.Nearest_enemy.x;
 					NearestTargetY = stats.Nearest_enemy.y;
 				}
@@ -126,7 +126,7 @@ if(is_local){
 			explosion_create(
 				20, 
 				[NearestTargetX, NearestTargetY],
-				global.ItemIndex[# stats.Item_id, ITEMSTATS.Damage] * global.ItemIndex[# other.stats.Item_id, ITEMSTATS.damage_drop](PointDistance), 
+				global.ItemIndex[# stats.Item_id, ITEMSTATS.Damage] * global.ItemIndex[# stats.Item_id, ITEMSTATS.damage_drop](PointDistance),
 				false, 
 				stats.Object, 
 				stats.Item_id,

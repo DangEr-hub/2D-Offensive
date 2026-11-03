@@ -105,6 +105,7 @@ function get_bot_database_stats(team, team_position) {
 }
 
 function spawn_bots(map_index, spawn_friendly = false) {
+	if (IS_NET && !oNetworkManager.is_server) return false;
     var area_stat = spawn_friendly ? MAP_STAT.FriendAreas : MAP_STAT.EnemyAreas;
     var maximum_stat = spawn_friendly ? MAP_STAT.MaxFriends : MAP_STAT.MaxEnemies;
     var spawn_areas = global.MapProperties[# map_index, area_stat];
@@ -181,6 +182,43 @@ function spawn_bots(map_index, spawn_friendly = false) {
     }
 
 	return true;
+}
+
+function spawn_bomb_police(plant_x, plant_y) {
+	if (IS_NET && !oNetworkManager.is_server) return;
+	var bomb_areas = global.MapProperties[# global.MapID, MAP_STAT.BombAreas];
+	if (!ds_exists(bomb_areas, ds_type_map)) return;
+
+	var area_key = ds_map_find_first(bomb_areas);
+	while (!is_undefined(area_key)) {
+		var area = bomb_areas[? area_key];
+		if (is_array(area) && array_length(area) >= 4
+		&& point_in_rectangle(plant_x, plant_y, area[0], area[1], area[2], area[3])) {
+			var min_x = max(24, min(area[0], area[2]) + 24);
+			var max_x = min(room_width - 24, max(area[0], area[2]) - 24);
+			var min_y = max(24, min(area[1], area[3]) + 24);
+			var max_y = min(room_height - 24, max(area[1], area[3]) - 24);
+			if (min_x > max_x || min_y > max_y) return;
+
+			repeat (irandom_range(5, 7)) {
+				repeat (80) {
+					var spawn_x = random_range(min_x, max_x);
+					var spawn_y = random_range(min_y, max_y);
+					if (point_distance(spawn_x, spawn_y, plant_x, plant_y) < 96
+					|| collision_circle(spawn_x, spawn_y, 24, oParentTile, false, false) != noone
+					|| collision_circle(spawn_x, spawn_y, 32, oPlayer, false, false) != noone
+					|| collision_circle(spawn_x, spawn_y, 32, oBot, false, false) != noone) continue;
+
+					var bot = instance_create_layer(spawn_x, spawn_y, "LivingO", oBot);
+					bot.stats.Team = TEAM.POLICE;
+					bot.sprite_index = get_player_team_sprite(TEAM.POLICE);
+					break;
+				}
+			}
+			return;
+		}
+		area_key = ds_map_find_next(bomb_areas, area_key);
+	}
 }
 
 function draw_spawn_areas(map_index, draw_friendly = false) {

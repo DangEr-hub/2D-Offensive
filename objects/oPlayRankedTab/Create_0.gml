@@ -99,10 +99,31 @@ ip_label_text = "IP address: ";
 ip_label_width = string_width(tr("IP_address") + ": ");
 ip_input_width = 128 * global.gui_scale;
 ip_input_height = 32;
-join_row_width = ip_label_width + network_control_gap + ip_input_width + network_control_gap + network_button_width;
+port_label_width = string_width(tr("Port") + ": ");
+port_input_width = 72 * global.gui_scale;
+join_row_width = ip_label_width + ip_input_width + port_label_width + port_input_width
+	+ network_button_width + network_control_gap * 4;
 join_row_x = network_center_x - join_row_width * .5;
 ip_input_x = join_row_x + ip_label_width + network_control_gap;
-join_button_x = ip_input_x + ip_input_width + network_control_gap;
+port_label_x = ip_input_x + ip_input_width + network_control_gap;
+port_input_x = port_label_x + port_label_width + network_control_gap;
+join_button_x = port_input_x + port_input_width + network_control_gap;
+
+// Obě síťová tlačítka používají stejnou kontrolu i stejné pole portu.
+read_network_port = function(){
+	var port_text = string_trim(port_input.text);
+	if (port_text == "" || string_digits(port_text) != port_text) {
+		port_error_label.caption = tr("Port_range_error");
+		return -1;
+	}
+	var network_port = real(port_text);
+	if (network_port < 49152 || network_port > 65535) {
+		port_error_label.caption = tr("Port_range_error");
+		return -1;
+	}
+	port_error_label.caption = "";
+	return network_port;
+};
 
 with (zui_create(network_center_x - network_button_width * .5, host_button_y, objUIButton)) {
 	zui_set_anchor(0, 0);
@@ -110,12 +131,17 @@ with (zui_create(network_center_x - network_button_width * .5, host_button_y, ob
 
 	caption = "Host server";
 	callback = function(){
+		var network_port = oPlayRankedTab.read_network_port();
+		if (network_port < 0) return;
+		global.saved_server_port = network_port;
+		save_game();
 		global.ranked_game = true;
 		/* Creating server - Menu button */
 		if (!IS_NET) {
 		    instance_create_layer(100, 100, "OtherO", oNetworkManager);
 		}
     
+		oNetworkManager.server_port = network_port;
 		// Start server
 		if (start_server()) {
 		    show_debug_message("Server started successfully!");
@@ -139,12 +165,32 @@ with (ip_address_input) {
 	max_string_length = 15;
 }
 
+with (zui_create(port_label_x, join_row_y + network_button_height * .5, objUILabel)) {
+	color = c_white;
+	caption = "Port: ";
+}
+port_input = zui_create(port_input_x, join_row_y + (network_button_height - ip_input_height) * .5, objUITextInput);
+with (port_input) {
+	zui_set_anchor(0, 0);
+	zui_set_size(other.port_input_width, other.ip_input_height);
+	init_text = string(global.saved_server_port);
+	max_string_length = 5;
+	numbers_only = true;
+}
+port_error_label = zui_create(join_row_x, join_row_y + max(network_button_height, ip_input_height) + network_control_gap, objUILabel);
+with (port_error_label) {
+	color = c_red;
+	caption = "";
+}
+
 with (zui_create(join_button_x, join_row_y, objUIButton)) {
 	zui_set_anchor(0, 0);
 	zui_set_size(other.network_button_width, other.network_button_height);
 
 	caption = "Join server";
 	callback = function(){
+		var network_port = oPlayRankedTab.read_network_port();
+		if (network_port < 0) return;
 		global.ranked_game = true;
 		/* Joining the game - Menu button */
 		if (!IS_NET) {
@@ -156,11 +202,11 @@ with (zui_create(join_button_x, join_row_y, objUIButton)) {
 			ip_address = "127.0.0.1";
 		}
 		global.saved_server_ip = ip_address;
+		global.saved_server_port = network_port;
 		save_game();
-		var port = 50000;  
     
 		// Connect to server
-		if (connect_to_server(ip_address, port)) {
+		if (connect_to_server(ip_address, network_port)) {
 		    show_debug_message("Connecting to server...");
 		} else {
 		    show_debug_message("Failed to connect to server!");

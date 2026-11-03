@@ -25,7 +25,7 @@ function console_preset(argument0) {
 	console_add(c, "room restart" + sudo_text);
 	console_add(c, "godmode {0,1} " + string(global.GodMode) + sudo_text);
 	console_add(c, "give item <item id>" + sudo_text);
-	console_add(c, "change team {0,1} (restart) " + string(global.player_stats.Player_team) + sudo_text);
+	console_add(c, "change team {0=police,1=terrorist} " + string(global.player_stats.Player_team - 1) + sudo_text);
 	console_add(c, "set money <amount> [player id]" + sudo_text);
 	console_add(c, "set lifes <amount> (singleplayer)" + sudo_text);
 	console_add(c, "set dynamic crosshair {0,1} " + string(global.cs_conf.dynamic));

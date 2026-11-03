@@ -48,6 +48,23 @@ function console_command_requires_sudo(command){
 	return false;
 }
 
+// Tyto příkazy mění společný svět nebo serverová data hráče. Vizuální nastavení zůstává lokální.
+function console_command_is_networked(command_name){
+	switch (command_name) {
+		case "godmode":
+		case "set buy time":
+		case "set money":
+		case "set inaccuracy modifier":
+		case "give item":
+		case "set weather":
+		case "set time":
+		case "set time speed":
+		case "set enemy movement":
+			return true;
+	}
+	return false;
+}
+
 function console_command_word_count(words, start_index, last_index){
 	var first_word = words[start_index];
 	if(first_word == "sudo" || first_word == "godmode") return 1;
@@ -400,10 +417,25 @@ function console_submit(Console) {
 	        if global.console[? "preset"] 
 	        {
 			var requires_sudo = console_command_requires_sudo(c[0]);
-			if(sudo_prefix && !console_has_authority()){
+			if(sudo_prefix && !console_has_authority() && !console_sudo_enabled()){
 				console_write_debug("[CONSOLE] Only singleplayer or the server host can use sudo.");
 			}else if(requires_sudo && !console_sudo_enabled() && !sudo_prefix){
 				console_write_debug("[CONSOLE] This command requires sudo.");
+			}else if (IS_NET && console_command_is_networked(c[0])) {
+				var can_target_player = c[0] == "set money" || c[0] == "set inaccuracy modifier";
+				if (no >= 1 && no <= (can_target_player ? 2 : 1)
+				&& string_digits(c[1]) != "" && (no < 2 || string_digits(c[2]) != "")) {
+					var command_target_pid = no == 2 ? round(real(c[2])) : oNetworkManager.my_pid;
+					if (command_target_pid >= 0 && command_target_pid <= 255) {
+						var command_sent = oNetworkManager.is_server
+							? server_apply_console_command(c[0], real(c[1]), command_target_pid)
+							: send_sudo_command_client(c[0], real(c[1]), command_target_pid);
+						console_write_debug(command_sent ? "[CONSOLE] " + c[0] + (oNetworkManager.is_server ? " applied." : " sent to server.")
+							: "[CONSOLE] Command could not be applied.");
+					}
+				} else {
+					console_write_debug("[CONSOLE] Invalid command arguments.");
+				}
 			}else{
 	            switch(c[0]) 
 	            {
@@ -486,10 +518,7 @@ function console_submit(Console) {
 						if(no == 1 && string_digits(c[1]) != ""){
 							var requested_team = round(real(c[1])) + 1;
 							if(requested_team == TEAM.POLICE || requested_team == TEAM.TERRORIST){
-							if (!IS_NET) {
-								global.player_stats.Player_team = requested_team;
-								room_restart();
-							}
+								change_player_team(requested_team);
 							}
 						}
 					break;

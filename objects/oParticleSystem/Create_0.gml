@@ -160,7 +160,10 @@ part_type_orientation(firefly_particle, 0, 359, 0, 0, false);
 part_type_life(firefly_particle, 90, 270);
 
 //snow_particle
-weather_emitter = part_emitter_create(global.ParticleSystem);
+weather_particle_system = part_system_create();
+part_system_depth(weather_particle_system, -10000);
+part_system_automatic_update(weather_particle_system, false);
+weather_emitter = part_emitter_create(weather_particle_system);
 snow_particle = part_type_create();
 part_type_sprite(snow_particle, spr_SnowFlake, 0, 0, 0);
 part_type_direction(snow_particle, 230, 330, 0, 1);

@@ -1,4 +1,5 @@
 event_inherited();
+if (MuzzleFlashLight != undefined) MuzzleFlashLight.Destroy();
 if(surface_exists(body_surface)){
 	surface_free(body_surface);
 }

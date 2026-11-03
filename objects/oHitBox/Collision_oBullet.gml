@@ -1,7 +1,11 @@
-var server_hostage_projectile = MainObject.object_index == oHostage
-	&& IS_NET
+// The owner may only be deactivated outside the camera; keep its hitbox alive.
+if (!instance_exists(MainObject)) exit;
+
+var server_hostage_projectile = IS_NET
 	&& instance_exists(oNetworkManager)
-	&& oNetworkManager.is_server;
+	&& oNetworkManager.is_server
+	&& (MainObject.object_index == oHostage || MainObject.object_index == oBot
+		|| other.stats.Object_index == oBot);
 
 if(other.is_remote == false || server_hostage_projectile){
 	if(other.stats.Object != MainObject || other.stats.Tracer_image == 2){

@@ -1,23 +1,28 @@
 function keycode_to_string(keycode){
     switch(keycode){
         // Modifikátory
-        case vk_shift:     return "Shift";
-        case vk_control:   return "Ctrl";
-        case vk_lcontrol:  return "Left Ctrl";
-        case vk_alt:       return "Alt";
+        case vk_shift:     return tr("Key_Shift");
+        case vk_control:   return tr("Key_Ctrl");
+        case vk_lcontrol:  return tr("Key_Left_Ctrl");
+        case vk_rcontrol:  return tr("Key_Right_Ctrl");
+        case vk_lshift:    return tr("Key_Left_Shift");
+        case vk_rshift:    return tr("Key_Right_Shift");
+        case vk_lalt:      return tr("Key_Left_Alt");
+        case vk_ralt:      return tr("Key_Right_Alt");
+        case vk_alt:       return tr("Key_Alt");
 
         // Speciální
-        case vk_space:     return "Space";
-        case vk_escape:    return "Esc";
-        case vk_enter:     return "Enter";
-        case vk_tab:       return "Tab";
-        case vk_backspace: return "Backspace";
+        case vk_space:     return tr("Key_Space");
+        case vk_escape:    return tr("Key_Esc");
+        case vk_enter:     return tr("Key_Enter");
+        case vk_tab:       return tr("Key_Tab");
+        case vk_backspace: return tr("Key_Backspace");
 
         // Šipky
-        case vk_up:        return "Up";
-        case vk_down:      return "Down";
-        case vk_left:      return "Left";
-        case vk_right:     return "Right";
+        case vk_up:        return tr("Key_Up");
+        case vk_down:      return tr("Key_Down");
+        case vk_left:      return tr("Key_Left");
+        case vk_right:     return tr("Key_Right");
 
         // Funkční klávesy
         case vk_f1:  return "F1";
@@ -34,9 +39,9 @@ function keycode_to_string(keycode){
         case vk_f12: return "F12";
 
         // Myš
-        case mb_left:      return "LMB";
-        case mb_right:     return "RMB";
-        case mb_middle:    return "MMB";
+        case mb_left:      return tr("Key_LMB");
+        case mb_right:     return tr("Key_RMB");
+        case mb_middle:    return tr("Key_MMB");
 
         // Konzole
         case 192:          return ";";
@@ -70,6 +75,6 @@ function keycode_to_string(keycode){
                 return chr(keycode);
             }
 
-            return "Unknown";
+            return tr("Key_Unknown");
     }
 }

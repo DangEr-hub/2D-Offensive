@@ -1,4 +1,8 @@
 event_inherited();
+if (IS_NET && instance_exists(global.local_player)
+&& global.local_player.stats.Health_points <= 0 && !instance_exists(oSpectateControl)) {
+	instance_create_layer(global.local_player.x, global.local_player.y, "OtherO", oSpectateControl);
+}
 draw_set_font(set_font("GUI_small"));
 round_end_width_tab = 512 * global.gui_scale;
 round_end_height_tab = max(512 * global.gui_scale, 704);
@@ -65,7 +69,8 @@ rank_callbacks = [
 
 #region Callbacks
 
-popup_respawn_callback_positive = function(){	
+popup_respawn_callback_positive = function(){
+	if (IS_NET && !oNetworkManager.round_resolved && global.local_player.stats.Health_points <= 0) return;
 	if(!instance_exists(oNetworkManager)){
 		if(instance_exists(oGameController) && (!oGameController.round_ended || instance_exists(oSpectateControl))){
 			oGameController.next_round_requested = true;
@@ -87,16 +92,36 @@ popup_respawn_callback_positive = function(){
 };
 
 respawn_callback = function(){
+	if (IS_NET && !oNetworkManager.round_resolved && global.local_player.stats.Health_points <= 0) {
+		with(oSpectateControl) begin_spectate();
+		return;
+	}
 	if(can_respawn && instance_exists(oGameController) && !oGameController.round_ended){
 		if(!instance_exists(global.local_player)) return;
 		with(global.local_player){
 			x = global.player_stats.Respawn_point[0];
 			y = global.player_stats.Respawn_point[1];
+			current_building_id = -1;
+			var respawn_roof = roof_at_position(x, y);
+			if(respawn_roof != noone){
+				current_building_id = respawn_roof.building_id;
+				with(oRoof){
+					if(building_id == other.current_building_id){
+						target_alpha = 0;
+						image_alpha = 0;
+					}
+				}
+			}
 			stats.Health_points = stats.Max_health_points;
 			stats.Damage_health_points = stats.Max_health_points;
 			stats.Stamina_points = global.player_stats.Max_stamina;
 			stats.Damage_stamina_points = global.player_stats.Max_stamina;
+			HPTimer = -1;
+			HPHealingTimer = -1;
+			StaminaTimer = -1;
+			StaminaHealingTimer = -1;
 			death_handled = false;
+			laser_respawn_timer = round(game_get_speed(gamespeed_fps) * 1.5);
 			visible = true;
 			Visible = true;
 			depth -= 1;
@@ -117,6 +142,7 @@ respawn_callback = function(){
 			WY = 8;
 			if(instance_exists(Knife)) Knife.visible = true;
 			Reloading = false;
+			ReloadTime = 0;
 			ReloadTimer = -1;
 			equip_timer = -1;
 			shooting = false;
@@ -256,7 +282,9 @@ with(zui_create(zui_get_width() * .5, button_start_y + button_spacing*2, objUIBu
 }
 
 spectate_button = noone;
-if(spectate_respawn && array_length(oSpectateControl.candidate_bots) > 0){
+if (instance_exists(oSpectateControl)) oSpectateControl.refresh_candidates();
+if((spectate_respawn || (IS_NET && oNetworkManager.round_resolved && instance_exists(oSpectateControl)))
+&& array_length(oSpectateControl.candidate_bots) > 0){
 	spectate_button = zui_create(zui_get_width() * .5, button_start_y, objUIButton, -999);
 	with(spectate_button){
 		zui_set_anchor(0.5, 0);
@@ -282,7 +310,7 @@ with(zui_create(zui_get_width() * .5, button_start_y + button_spacing*4, objUIBu
 	zui_set_anchor(0.5, 0);
 	zui_set_width(other.button_width);
 	zui_set_height(other.button_height);
-	caption = other.can_respawn ? "Respawn" : "Next round";
+	caption = IS_NET && !oNetworkManager.round_resolved && global.local_player.stats.Health_points <= 0 ? "Spectate" : (other.can_respawn ? "Respawn" : "Next round");
 	callback = other.respawn_callback;
 }
 

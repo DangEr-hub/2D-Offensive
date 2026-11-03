@@ -1,12 +1,18 @@
-part_pos = [local_to_world(32, 139), local_to_world(32, 116)];
-speed = base_spd * global.time_step;
+var move_frame_step = network_visual_only ? min(delta_time * game_get_speed(gamespeed_fps) / 1000000, 3) : 1;
+speed = base_spd * global.time_step * move_frame_step;
 
 if (network_visual_only) {
-	x = lerp(x, network_target_x, INTERPOLATION_SPD);
-	y = lerp(y, network_target_y, INTERPOLATION_SPD);
+	var correction_blend = 1 - power(1 - INTERPOLATION_SPD, move_frame_step);
+	x = lerp(x, network_target_x, correction_blend);
+	y = lerp(y, network_target_y, correction_blend);
+	// Cíl letí stejnou rychlostí mezi pakety; vestavěný speed posune samotné letadlo právě jednou.
+	network_target_x += lengthdir_x(speed, network_target_direction);
+	network_target_y += lengthdir_y(speed, network_target_direction);
 	direction = network_target_direction;
-	image_angle = lerp(image_angle, network_target_direction, INTERPOLATION_SPD);
+	image_angle += angle_difference(network_target_direction, image_angle) * correction_blend;
 }
+
+part_pos = [local_to_world(32, 139), local_to_world(32, 116)];
 
 if (audio_emitter_exists(Emitter)) {
 	var listener_target = get_audio_listener_target();

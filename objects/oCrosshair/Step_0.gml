@@ -264,5 +264,9 @@ aim_x = clamp(x + scope_sway_x + (scoped_aim ? x_offset : 0), oDraw.ViewX, oDraw
 aim_y = clamp(y + scope_sway_y + (scoped_aim ? y_offset : 0), oDraw.ViewY, oDraw.ViewY + oDraw.ViewH);
 visual_x = aim_x + (scoped_aim ? 0 : x_offset);
 visual_y = aim_y + (scoped_aim ? 0 : y_offset);
+if (instance_exists(global.local_player)) {
+	global.local_player.crosshair_x = visual_x;
+	global.local_player.crosshair_y = visual_y;
+}
 crosshair_x = (visual_x - oDraw.ViewX) * (global.GuiW / oDraw.ViewW);
 crosshair_y = (visual_y - oDraw.ViewY) * (global.GuiH / oDraw.ViewH);

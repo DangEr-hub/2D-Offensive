@@ -1,4 +1,5 @@
 if(IS_NET && network_authority && instance_exists(oNetworkManager) && network_id >= 0){
+	if (!grenade_explosion_broadcasted) server_remove_grenade(id);
 	if(ds_exists(oNetworkManager.grenade_registry, ds_type_map) && ds_map_exists(oNetworkManager.grenade_registry, network_id)){
 		ds_map_delete(oNetworkManager.grenade_registry, network_id);
 	}

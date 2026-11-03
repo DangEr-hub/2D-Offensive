@@ -10,7 +10,9 @@ enum PLAYER_FLAGS {
 	DEFUSING = 128,
 	HEALING = 256,
 	WALKING = 512,
-	RUNNING = 1024
+	RUNNING = 1024,
+	LAYING_MINE = 2048,
+	EQUIPPING = 4096
 }
 
 enum DEFUSE_TARGET {
@@ -22,7 +24,7 @@ enum DEFUSE_TARGET {
 network_set_config(network_config_use_non_blocking_socket, true);
 persistent = true;
 network_type = network_socket_udp;
-server_port = 50000;
+server_port = global.saved_server_port;
 server_ip = variable_global_exists("saved_server_ip") ? global.saved_server_ip : "127.0.0.1";
 max_clients = 4;
 server_max_damage_per_hit = 500;
@@ -60,6 +62,13 @@ player_states = ds_map_create();
 projectiles_seen = ds_map_create(); // key = proj_id, val = true
 player_stats = ds_map_create();
 item_registry = ds_map_create();
+bot_registry = ds_map_create();
+bot_remove_sequences = ds_map_create();
+next_bot_id = 256;
+bot_roster = [];
+bot_roster_sequence = -1;
+bot_refresh_at = 0;
+bot_request_at = 0;
 bird_registry = ds_map_create();
 grenade_registry = ds_map_create();
 airplane_registry = ds_map_create();
@@ -103,7 +112,8 @@ enum PACKET {
 	LASER_SYNC,
 	BUY_ITEM,
 	MATCH_STATE,
-	TEAM_SELECT
+	TEAM_SELECT,
+	BOT_SYNC
 }
 
 enum MACHINE_GUN_SYNC_ACTION {
@@ -120,14 +130,20 @@ enum BOMB_SYNC_ACTION {
 
 enum HOSTAGE_SYNC_ACTION {
 	TAKEN,
-	DAMAGE
+	DAMAGE,
+	STATE
 }
 
 enum GRENADE_SYNC_ACTION {
 	REQUEST_SPAWN,
 	SPAWN,
 	EXPLODE,
-	MOLOTOV_STATE
+	MOLOTOV_STATE,
+	MINE_STATE,
+	REQUEST_MINE,
+	REMOVE,
+	PROJECTILE_EXPLODE,
+	ROSTER
 }
 
 enum AIRPLANE_SYNC_ACTION {
@@ -145,6 +161,7 @@ send_rate = 1/30; // Send updates 30 times per second
 send_timer = 0;
 accum_server = 0;   //  TICK_UPDATE serveru
 hb_client    = 0;   // heartbeat of client
+projectile_cleanup_timer = 0;
 last_item_use_id = -1;
 item_use_resync_timer = 0;
 item_use_resync_interval = 2;

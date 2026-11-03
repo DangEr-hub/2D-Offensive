@@ -48,6 +48,8 @@ function find_laser_emitter_at(pos_x, pos_y) {
 }
 
 function hit_remote_object(damage, object, BodyPart, impact_pos, hit_spd_mod, aimpunch_modifier, equip_dur, attacker_pid, attacker_item_id = ITEM.None){
+	var previous_hp = object.stats.Health_points;
+	var is_bot = object.object_index == oBot;
 	if(attacker_item_id != ITEM.None
 	&& global.ItemIndex[# attacker_item_id, ITEMSTATS.Type] == "Weapon"
 	&& global.ItemIndex[# attacker_item_id, ITEMSTATS.WeaponTypeClass] != WEAPON_CLASS.KNIFE){
@@ -65,6 +67,12 @@ function hit_remote_object(damage, object, BodyPart, impact_pos, hit_spd_mod, ai
 	var helmet_id = global.Inventory[# OtherSlot.Helmet, INDEX.slot_id];
 	var shield_id = global.Inventory[# OtherSlot.Shield, INDEX.slot_id];
 	var update_local_inventory = true;
+	if (is_bot) {
+		armour_id = object.ArmourID;
+		helmet_id = object.HelmetID;
+		shield_id = object.ShieldID;
+		update_local_inventory = false;
+	}
 	
 	if(IS_NET && object.object_index == oPlayer){
 		update_local_inventory = (object.network_id == oNetworkManager.my_pid);
@@ -77,17 +85,25 @@ function hit_remote_object(damage, object, BodyPart, impact_pos, hit_spd_mod, ai
 	}
 
 	damage_indicator("-" + string(damage), impact_pos[0], impact_pos[1], c_white, spr_Icons, ICON.health);
-	var blood_attacker = find_instance_by_network_id(oPlayer, attacker_pid);
+	var blood_attacker = find_network_actor(attacker_pid);
 	var blood_spray_dir = instance_exists(blood_attacker) && attacker_item_id != ITEM.Bomb && attacker_item_id != ITEM.laser
 		? ((point_direction(blood_attacker.x, blood_attacker.y, impact_pos[0], impact_pos[1]) + 180) mod 360)
 		: -1;
 	create_blood(round(damage / 5), impact_pos[0], impact_pos[1], blood_color, round(damage / 2), blood_spray_dir);
+	if (is_bot && instance_exists(global.local_player) && point_distance(object.x, object.y, global.local_player.x, global.local_player.y) <= 192) {
+		create_blood_gui(object.x, object.y, damage, blood_color, blood_spray_dir);
+	}
+	// Authoritative durability already includes blocking; do not subtract it again.
+	var previous_shield_dur = is_bot ? object.ArmourDurability[2]
+		: (update_local_inventory ? global.Inventory[# OtherSlot.Shield, INDEX.slot_durability] : object.network_shield_dur);
+	if (equip_dur[2] < previous_shield_dur) play_sound(object.x, object.y, snd_BulletMetal, object);
 	hit_effects(BodyPart, armour_id, helmet_id, shield_id,
-	equip_dur[0], equip_dur[1], equip_dur[2], impact_pos[0], impact_pos[1], blood_attacker, object, true); //true - serverově to je zatím vždy hráč
+	equip_dur[0], equip_dur[1], equip_dur[2], impact_pos[0], impact_pos[1], blood_attacker, object, !is_bot);
 	statistics_hit("Health", damage, object);
+	if (is_bot) object.ArmourDurability = [equip_dur[0], equip_dur[1], equip_dur[2]];
 
-	if(IS_NET && object.object_index == oPlayer){
-		with(object){
+	if(IS_NET && (object.object_index == oPlayer || is_bot)){
+		if (!is_bot) with(object){
 			network_armour_dur = equip_dur[0];
 			network_helmet_dur = equip_dur[1];
 			network_shield_dur = equip_dur[2];
@@ -97,10 +113,9 @@ function hit_remote_object(damage, object, BodyPart, impact_pos, hit_spd_mod, ai
 		var attacker_name = "Player " + string(attacker_pid);
 		var hitmap_attacker_key = attacker_pid;
 		var hitmap_attacker = attacker;
-		if(instance_exists(attacker)){
-			attacker_name = attacker.stats.Name;
-		}
-		if ((attacker_pid == -1 || attacker_pid == 255) && attacker_item_id == ITEM.laser) {
+		var actor_stats = network_actor_stats(attacker_pid);
+		if (!is_undefined(actor_stats)) attacker_name = actor_stats.Name;
+		if ((attacker_pid == -1 || attacker_pid == 65535) && attacker_item_id == ITEM.laser) {
 			attacker_name = "Laser";
 		}
 		if (attacker_item_id == ITEM.Bomb) {
@@ -109,10 +124,12 @@ function hit_remote_object(damage, object, BodyPart, impact_pos, hit_spd_mod, ai
 			hitmap_attacker = noone;
 		}
 
-		var should_record_hitmap = oNetworkManager.is_server || object.is_local || (instance_exists(attacker) && attacker.is_local);
+		var should_record_hitmap = oNetworkManager.is_server
+			|| (!is_bot && object.is_local)
+			|| (instance_exists(attacker) && attacker.object_index == oPlayer && attacker.is_local);
 
 		if(should_record_hitmap){
-			var effective_damage = min(damage, max(object.stats.Health_points, 0));
+			var effective_damage = min(damage, max(previous_hp, 0));
 			hitmap_record_hit(object, hitmap_attacker, hitmap_attacker_key, attacker_name, object.network_id, object.stats.Name, effective_damage);
 		}
 	}
@@ -129,6 +146,11 @@ function hit_remote_object(damage, object, BodyPart, impact_pos, hit_spd_mod, ai
 			AimPunchMultiplier = aimpunch_modifier;
 			aimpunch_speed_multiplier = hit_spd_mod;
 		}
+	}
+	if (is_bot && oNetworkManager.is_server && instance_exists(blood_attacker)
+	&& blood_attacker.stats.Team != object.stats.Team) {
+		object.ChasingObject = blood_attacker;
+		with (object) ChasingObjectSpot(chasing_time);
 	}
 }
 
@@ -206,8 +228,16 @@ function sent_server_udp(server_socket, socket_key, send_buffer){
 }
 
 function create_local_player(pid) {
-    var player = instance_create_layer(200, 200, "LivingO", oPlayer,
-		{network_id: pid, is_local: true, is_remote: false});
+    // Hráč vložený do místnosti už má výbavu a vlastní GUI; nevytváříme druhého.
+    var player = get_local_player();
+    if (instance_exists(player)) {
+        player.network_id = pid;
+        player.is_remote = false;
+    } else {
+        player = instance_create_layer(200, 200, "LivingO", oPlayer,
+			{network_id: pid, is_local: true, is_remote: false});
+    }
+    global.local_player = player;
     
     // Store player data
     with (oNetworkManager) {
@@ -381,6 +411,62 @@ function dismount_local_player_from_machine_gun(_player, _gun) {
 	_player.moving_state = STATES_PLAYER.none_state;
 	_gun.stats.Object = noone;
 	return true;
+}
+
+// Shared by the team menu and the console command. Multiplayer uses TEAM_SELECT.
+function change_player_team(selected_team) {
+	if (!instance_exists(global.local_player)
+	|| (selected_team != TEAM.POLICE && selected_team != TEAM.TERRORIST)) return false;
+	if (IS_NET) {
+		if (oNetworkManager.is_server) {
+			return server_set_player_team(oNetworkManager.my_pid, selected_team);
+		}
+		send_team_select_client(selected_team);
+		return true;
+	}
+
+	var previous_team = global.local_player.stats.Team;
+	if (previous_team == selected_team) return true;
+	global.player_stats.Player_team = selected_team;
+	global.local_player.stats.Team = selected_team;
+	if (previous_team == TEAM.POLICE && selected_team == TEAM.TERRORIST) {
+		// Policejní cíl nesmí blokovat položení vlastní bomby po změně týmu.
+		instance_activate_object(oBomb);
+		with (oBomb) instance_destroy(); // Clean Up resetuje příznak i časovač položené bomby.
+		global.bomb_time = 5 * game_get_speed(gamespeed_fps);
+	}
+	if (previous_team != TEAM.NONE) {
+		var previous_wins = global.game_struct.Rounds_win;
+		global.game_struct.Rounds_win = global.game_struct.Rounds_lost;
+		global.game_struct.Rounds_lost = previous_wins;
+	}
+	if (room == rm_Desert && previous_team == TEAM.NONE) {
+		with (oBot) {
+			stats.Team = stats.Team == TEAM.NONE ? selected_team
+				: (selected_team == TEAM.POLICE ? TEAM.TERRORIST : TEAM.POLICE);
+			sprite_index = get_player_team_sprite(stats.Team);
+			has_defuse_kit = stats.Team == TEAM.POLICE && has_defuse_kit;
+		}
+	}
+	initialize_bot_database(global.MapID);
+	instance_activate_object(oInterestPoint);
+	with (oInterestPoint) update_interest();
+	create_police_objective_bomb();
+	save_game();
+	return true;
+}
+
+// Singleplayer police can win by defusing this bomb or rescuing a hostage.
+function create_police_objective_bomb() {
+	if (IS_NET || global.player_stats.Player_team != TEAM.POLICE
+	|| !instance_exists(oGameController) || instance_exists(oBomb)) return;
+	var bomb_areas = global.MapProperties[# global.MapID, MAP_STAT.BombAreas];
+	var area_keys = ds_map_keys_to_array(bomb_areas);
+	if (array_length(area_keys) == 0) return;
+	var area = bomb_areas[? area_keys[irandom(array_length(area_keys) - 1)]];
+	global.bomb_time = 600 * game_get_speed(gamespeed_fps);
+	var bomb = instance_create_layer(random_range(area[0], area[2]), random_range(area[1], area[3]), "ItemsO", oBomb);
+	bomb.image_angle = irandom(359);
 }
 
 function find_nearest_available_hostage(xpos, ypos) {

@@ -26,12 +26,16 @@ ds_list_destroy(hazeAreas);
 //surface_free(hazeSurf);
 
 if surface_exists(post_surface) surface_free(post_surface);
+if surface_exists(aimpunch_surface) surface_free(aimpunch_surface);
+if surface_exists(aimpunch_temp_surface) surface_free(aimpunch_temp_surface);
 if surface_exists(haze_point_surface) surface_free(haze_point_surface);
 if surface_exists(haze_final_surface) surface_free(haze_final_surface);
 if surface_exists(nightvision_surface) surface_free(nightvision_surface);
 if surface_exists(bloom_surface1) surface_free(bloom_surface1);
 if surface_exists(bloom_surface2) surface_free(bloom_surface2);
 if surface_exists(final_surface) surface_free(final_surface);
+if surface_exists(zoomSurface) surface_free(zoomSurface);
+if surface_exists(BlackoutSurface) surface_free(BlackoutSurface);
 
 
 if(sprite_exists(BackGround) && BackGround > -1){sprite_delete(BackGround);}

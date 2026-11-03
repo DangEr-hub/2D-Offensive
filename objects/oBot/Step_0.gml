@@ -38,6 +38,9 @@ if(instance_exists(Weapon)){
 #endregion
 
 #region Death
+if (network_visual_only) { client_step_bot(id); exit; }
+if (IS_NET && !network_ready && stats.Health_points > 0) exit;
+if (IS_NET && oNetworkManager.round_resolved && stats.Health_points > 0) { XSpeed = 0; YSpeed = 0; VelocityX = 0; VelocityY = 0; exit; }
 if(stats.Health_points <= 0){
 	var drop_weapon_slot = WeaponPositionID;
 	if(State == STATES.MACHINE_GUN || instance_exists(machine_gun_object)){
@@ -66,7 +69,7 @@ if(stats.Health_points <= 0){
 	instance_destroy(ArmHB);
 	instance_destroy(LegHB);
 	instance_destroy(Legs);
-	drop_experience(1, xp_value, x, y, sprite_width/4);
+	if (!IS_NET) drop_experience(1, xp_value, x, y, sprite_width/4);
 	if(WeaponID[drop_weapon_slot] != ITEM.None && percent_chance(5)){
 		ItemDrop(
 			WeaponID[drop_weapon_slot], 
@@ -213,105 +216,13 @@ if(State == STATES.MACHINE_GUN){
 	}
 }
 
-if(State == STATES.MACHINE_GUN){ Visible = true; }
 #endregion
 
-#region Texture
-var bot_is_prone = State == STATES.Prone;
-if(instance_exists(LegHB)){
-	LegHB.visible = bot_is_prone;
-}
-if(instance_exists(Legs)){
-	Legs.visible = !bot_is_prone;
-}
-
-if(bot_is_prone){
-	var prone_weapon_index = global.ItemIndex[# WeaponID[WeaponPositionID], ITEMSTATS.AmmoSpriteID] + 1;
-	Weapon.image_index = WeaponID[WeaponPositionID] != ITEM.None ? prone_weapon_index : 0;
-	HeadHB.image_index = HITBOX.HeadProne;
-	BodyHB.image_index = HITBOX.BodyProne;
-
-	if(FlashedTimer > FlashedTime * .25){
-		image_index = TEXTURES.flashed_prone;
-		ArmHB.image_index = HITBOX.ArmProneFlashed;
-	}else if(Reloading && ReloadTime >= global.ItemIndex[# WeaponID[WeaponPositionID], ITEMSTATS.ReloadSpeed] * .9){
-		image_index = TEXTURES.reload_prone;
-		ArmHB.image_index = HITBOX.ArmProneReloading;
-	}else{
-		image_index = TEXTURES.prone;
-		ArmHB.image_index = HITBOX.ArmProne;
-	}
-	LegHB.image_index = HITBOX.LegProne;
-}else{
-if(EquippedGrenadeTimer == -1 && EquippedLandMineTimer == -1 && trigger_texture_timer > -1){
-	
-	#region Weapon texture
-	
-	var weapon_index = global.ItemIndex[# WeaponID[WeaponPositionID], ITEMSTATS.AmmoSpriteID] + 1;		
-	Weapon.image_index = WeaponID[WeaponPositionID] != ITEM.None ? weapon_index : 0;		
-	#endregion
-	
-	#region Enemy texture
-	switch(global.ItemIndex[#WeaponID[WeaponPositionID], ITEMSTATS.WeaponTypeClass]){
-		case WEAPON_CLASS.ASSAULT_RIFLE:
-		case WEAPON_CLASS.SUBMACHINE_GUN:
-		case WEAPON_CLASS.SNIPER_RIFLE:
-		case WEAPON_CLASS.SHOTGUN:
-		case WEAPON_CLASS.MISSILE:
-			apply_weapon_texture(TEXTURES.assault_rifle, HITBOX.BodyAR, HITBOX.ArmAR);
-		break;
-	
-		case WEAPON_CLASS.PISTOL:
-			apply_weapon_texture(TEXTURES.pistol, HITBOX.BodyPistol, HITBOX.ArmPistol);
-		break;
-
-		case WEAPON_CLASS.MACHINE_GUN:
-			HeadHB.image_index = HITBOX.Head;
-			BodyHB.image_index = HITBOX.BodyAR;
-			if(FlashedTimer <= FlashedTime * .25){
-				image_index = TEXTURES.no_weapon;
-				ArmHB.image_index = HITBOX.ArmNoWeapon;
-			}else{
-				image_index = TEXTURES.flashed_no_weapon;
-				ArmHB.image_index = HITBOX.ArmFlashedNoWeapon;
-			}
-			WeaponDistance = 150;
-		break;
-
-		default:
-			BodyHB.image_index = HITBOX.BodyNoWeapon;
-			if(FlashedTimer <= FlashedTime * .25){
-				image_index = TEXTURES.no_weapon;
-				ArmHB.image_index = HITBOX.ArmNoWeapon;
-			}else{
-				image_index = TEXTURES.flashed_no_weapon;
-				ArmHB.image_index = HITBOX.ArmFlashedNoWeapon;
-			}
-		break;
-	}
-	#endregion
-}
-if!(EquippedGrenadeTimer == -1){
-	
-	#region Grenade texture
-	image_index = TEXTURES.reload;
-	BodyHB.image_index = HITBOX.BodyThrowReload;
-	ArmHB.image_index = HITBOX.ArmThrowReload;
-	#endregion
-	
-}else if!(EquippedLandMineTimer == -1){
-	#region Landmine texture
-	image_index = TEXTURES.no_weapon;
-	BodyHB.image_index = HITBOX.BodyNoWeapon;
-	ArmHB.image_index = HITBOX.ArmNoWeapon;
-		#endregion
-	}
-}
+#region Armour durability
+if (ArmourDurability[0] <= 0) ArmourID = ITEM.None;
+if (ArmourDurability[1] <= 0) HelmetID = ITEM.None;
+if (ArmourDurability[2] <= 0) ShieldID = ITEM.None;
 #endregion
-	
-if(global.ItemIndex[# WeaponID[WeaponPositionID], ITEMSTATS.WeaponTypeClass] != WEAPON_CLASS.MACHINE_GUN){
-	WeaponDistance = get_weapon_muzzle_distance(Weapon.sprite_index, Weapon.image_index) * Weapon.image_xscale;
-}
 
 #region Healing kit
 if(healing == true){
@@ -428,7 +339,10 @@ if(State == STATES.Prone){
 	if(prone_check_timer <= 0){
 		prone_check_timer = prone_check_time;
 		can_prone = global.EnemyCanMove
-			&& (State != STATES.Idle || State != STATES.Death || State != STATES.FleeDanger || State != STATES.MoveFlashed  || State != STATES.MoveAway  || State != STATES.MoveAwayFromGrenade  || State != STATES.MoveInSmoke)
+			&& State != STATES.Shielding
+			&& State != STATES.MACHINE_GUN
+			&& State != STATES.FleeDanger
+			&& !Flashed
 			&& bot_target_is_enemy(ChasingObject)
 			&& !healing
 			&& !Reloading
@@ -449,6 +363,42 @@ if(State == STATES.Prone){
 		}
 	}
 }
+#endregion
+
+#region Shielding
+if (State == STATES.Shielding) {
+	shielding_timer -= global.time_step;
+	if (shielding_timer <= 0 || ShieldID == ITEM.None || ArmourDurability[2] <= 0
+	|| !bot_target_is_enemy(ChasingObject) || healing || Reloading) {
+		set_state(bot_target_is_enemy(ChasingObject) ? shielding_previous_state : STATES.Idle);
+	}
+} else {
+	if (shielding_timer != -1) {
+		shielding_timer = -1;
+		shielding_check_timer = shielding_check_time;
+	}
+	shielding_check_timer = max(0, shielding_check_timer - global.time_step);
+	if (shielding_check_timer == 0) {
+		shielding_check_timer = shielding_check_time;
+		var can_shield = ShieldID != ITEM.None && ArmourDurability[2] > 0
+			&& bot_target_is_enemy(ChasingObject) && chasing_available
+			&& State != STATES.Prone && State != STATES.MACHINE_GUN && State != STATES.FleeDanger
+			&& State != STATES.ThrowGrenade && State != STATES.LayDownLandMine
+			&& State != STATES.MoveAwayFromGrenade && State != STATES.MoveInSmoke
+			&& State != STATES.MoveCommand && !Flashed && !healing && !Reloading
+			&& EquippedGrenadeTimer == -1 && EquippedLandMineTimer == -1;
+		if (can_shield && percent_chance(50 * rank_boost)) {
+			shielding_previous_state = State;
+			shielding_timer = random_range(10, 15) * game_get_speed(gamespeed_fps);
+			MoveTime = 0;
+			mv_timer = 0;
+			XSpeed = 0;
+			YSpeed = 0;
+			set_state(STATES.Shielding);
+		}
+	}
+}
+shield_equip = State == STATES.Shielding && ShieldID != ITEM.None && ArmourDurability[2] > 0;
 #endregion
 
 #region States 
@@ -567,6 +517,10 @@ if(State == STATES.FleeDanger && global.EnemyCanMove == true){
 			MoveTime = 0;
 		break;
 
+		case STATES.Shielding:
+			if (ReactionTimer <= 0 && percent_chance(10 * rank_boost)) MoveIdle();
+		break;
+
 		case STATES.MACHINE_GUN:
 			MoveTime = 0;
 		break;
@@ -620,6 +574,14 @@ if(State == STATES.MoveCommand){
 #endregion
 	
 #region Shooting state and crosshair
+// Invalidate cached sight immediately when an obstacle covers the current target.
+if (chasing_available && instance_exists(ChasingObject)
+&& collision_line(x, y, ChasingObject.x, ChasingObject.y, oParentTile, true, false) != noone
+&& tile_blocks_target_view(x, y, ChasingObject.x, ChasingObject.y, ChasingObject, true, id)) {
+	chasing_available = false;
+	FacingX = last_seen_x + random_range(-128, 128) * clamp(rank_less, .5, 1.5);
+	FacingY = last_seen_y + random_range(-128, 128) * clamp(rank_less, .5, 1.5);
+}
 if (ChasingObject != noone && !bot_target_is_enemy(ChasingObject)) {
 	ChasingObject = noone;
 	ChasingObjectSpotted = false;
@@ -632,6 +594,7 @@ if(bot_target_is_enemy(ChasingObject) && ChasingObjectSpotted){
 	var cs_max_spread = 48 * rank_less;
 	var target_smoked = point_in_grenade_smoke(ChasingObject.x, ChasingObject.y);
 	var target_visible = chasing_available && !target_smoked;
+	if (!target_visible) cs_spread = max(cs_spread, 128 * clamp(rank_less, .5, 1.5));
 	if(cs_focus_target != ChasingObject || (cs_last_step_time >= 0 && current_time - cs_last_step_time > 250)){
 		cs_focus_target = ChasingObject;
 		cs_spread = cs_max_spread;
@@ -717,7 +680,7 @@ Weapon.x = x;
 Weapon.y = y;
 
 if (mv_timer > 0) { mv_timer -= global.time_step; }
-if (HPTimer > 0) { HPTimer -= global.time_step; }
+if (HPTimer > 0) { HPTimer = max(0, HPTimer - global.time_step); }
 if (trigger_texture_timer > 0) { trigger_texture_timer -= global.time_step; }
 if (check_danger_timer > 0) { check_danger_timer -= global.time_step; }
 if (FlashedTimer > 0 || Reloading) { trigger_texture_timer = trigger_texture_time; }
@@ -763,8 +726,8 @@ if(chasing_available && instance_exists(ChasingObject)
 
 #region Health timer
 if(HPTimer == 0){
-	var Health = stats.Health_points - attack_damage;
-	if(stats.Damage_health_points > Health){
+	var target_hp = stats.Health_points;
+	if(stats.Damage_health_points > target_hp){
 	    stats.Damage_health_points -= stats.Max_health_points/100;
 	}else{
 	    HPTimer = -1;
@@ -805,12 +768,15 @@ if(ArmourDurability[0] <= 0){
 if(ArmourDurability[1] <= 0){
 	HelmetID = ITEM.None;	
 }
+if(ArmourDurability[2] <= 0){
+	ShieldID = ITEM.None;
+}
 
 #endregion
 	
 #region Movement
 
-if(mv_timer <= 0 && State != STATES.MoveCommand && State != STATES.FleeDanger && State != STATES.Prone && State != STATES.MACHINE_GUN){
+if(mv_timer <= 0 && State != STATES.MoveCommand && State != STATES.FleeDanger && State != STATES.Prone && State != STATES.MACHINE_GUN && State != STATES.Shielding){
 	var rand = random(100);    
 	if(ChasingObjectSpotted == true && Flashed == false){
 		if(ReactionTimer <= 0){
@@ -920,6 +886,7 @@ if(mv_timer <= 0 && State != STATES.MoveCommand && State != STATES.FleeDanger &&
 	mv_timer = max(1, MoveTime) + movement_pause;
 }
 #endregion
+
 
 #region Smoke
 hidden = point_in_grenade_smoke(x, y);
@@ -1049,10 +1016,7 @@ if(Reloading && reload_timer <= 0){
 	if(global.ItemIndex[#WeaponID[WeaponPositionID], ITEMSTATS.BaseDurability] != 1){
 		
 		#region Normal reloading
-		if(WeaponID[WeaponPositionID] != ITEM.Spas && WeaponID[WeaponPositionID] != ITEM.Javelin){
-			particle_create(1, 0.75, random(360), spr_AmmoType, random_range(10, 30),
-			random_range(-90, 90), point_direction(x, y, x + lengthdir_x(35, RotationAngle - 90), y + lengthdir_y(40, RotationAngle - 90)), 0, true, true, global.ItemIndex[#WeaponID[WeaponPositionID], ITEMSTATS.AmmoSpriteID], [x, y]);		
-		}
+		bot_reload_particles();
 		if (Ammo[WeaponPositionID] < MaxAmmo[WeaponPositionID] && ClipAmmo[WeaponPositionID] > 0) {
 			if (ClipAmmo[WeaponPositionID] > AmmoNeeded) {
 				ClipAmmo[WeaponPositionID] -= AmmoNeeded;
@@ -1131,15 +1095,7 @@ if(Flashed == true && State != STATES.FleeDanger){
 	set_state(STATES.MoveFlashed);
 }
 
-// Hear the target
-if(instance_exists(ChasingObject) && ChasingObject.stats.Team != stats.Team && distance_to_object(ChasingObject) <= ChasingDistance){
-	var velocity = sqrt(power(ChasingObject.XSpeed, 2) + power(ChasingObject.YSpeed, 2)) * game_get_speed(gamespeed_fps);
-	if(ChasingObject.Moving == true && !ChasingObject.walking && velocity >= MOVE_SPD/3 && percent_chance(1 * rank_boost)){
-		if(ChasingObjectSpotted == false){
-			ChasingObjectSpot(chasing_time);
-		}
-	}
-}
+// Footstep detection runs in alarm[6], alongside the visibility check.
 #endregion
 
 #region Throw grenade or lay land mine
@@ -1203,15 +1159,17 @@ YSpeed = clamp(YSpeed, -movement_speed_limit, movement_speed_limit);
 var relative_direction = angle_difference(RotationAngle, enemy_aimpunch_direction);
 var direction_sign = sign(relative_direction);
 var rotation_adjustment = lerp(enemy_aimpunch * direction_sign, 0, .1);
-var RotationSpeed = State == STATES.Prone ? 9 : 15;
-if(instance_exists(Weapon)){
+var RotationSpeed = State == STATES.Prone ? ROT_SPD * .5 : ROT_SPD;
+if(instance_exists(Weapon) && global.EnemyCanMove == true){
 	var weapon_position_offset = State == STATES.Prone ? 64 : 0;
 	if(chasing_available || ChasingObjectSpotted == true){
 		var pointdir = point_direction(x,y,FacingX, FacingY);
 		Weapon.KickBackEffect = max(0, Weapon.KickBackEffect - 1);
 		Weapon.x = x + lengthdir_x(weapon_position_offset, RotationAngle);
 		Weapon.y = y + lengthdir_y(weapon_position_offset, RotationAngle);
-		RotationAngle += (sin(degtorad(pointdir - RotationAngle)) * RotationSpeed + min(KickBackAngle, 90) + rotation_adjustment) * global.time_step;
+		if (!Flashed) {
+			RotationAngle += (sin(degtorad(pointdir - RotationAngle)) * RotationSpeed + min(KickBackAngle, 90) + rotation_adjustment) * global.time_step;
+		}
 		Weapon.image_angle = RotationAngle + KickBackAngle * .5;
 		Weapon.RotationAngle = Weapon.image_angle;
 	}else{
@@ -1219,10 +1177,15 @@ if(instance_exists(Weapon)){
 		Weapon.KickBackEffect = max(0, Weapon.KickBackEffect - 1);
 		Weapon.x = x + lengthdir_x(weapon_position_offset, RotationAngle);
 		Weapon.y = y + lengthdir_y(weapon_position_offset, RotationAngle);
-		RotationAngle += (sin(degtorad(pointdir - RotationAngle)) * RotationSpeed + min(KickBackAngle, 90) + rotation_adjustment) * global.time_step;
+		if (!Flashed) {
+			RotationAngle += (sin(degtorad(pointdir - RotationAngle)) * RotationSpeed + min(KickBackAngle, 90) + rotation_adjustment) * global.time_step;
+		}
 		Weapon.image_angle = RotationAngle + KickBackAngle * .5;
 		Weapon.RotationAngle = Weapon.image_angle;
 	}
 	RotationAngle = (RotationAngle % 360 + 360) % 360;
 }
 #endregion
+
+bot_update_texture();
+bot_update_shield();

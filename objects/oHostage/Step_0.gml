@@ -61,12 +61,6 @@ if (HPTimer > 0) {
 }
 
 if (stats.Health_points <= 0) {
-	if (instance_exists(oGameController)) {
-		with (oGameController) {
-			hostage_rescued = false;
-		}
-	}
-
 	if (instance_exists(Legs)) instance_destroy(Legs);
 	if (instance_exists(HeadHB)) instance_destroy(HeadHB);
 	if (instance_exists(BodyHB)) instance_destroy(BodyHB);
@@ -82,32 +76,116 @@ if (stats.Health_points <= 0) {
 	exit;
 }
 
-if (rescuing) {
-	if (!instance_exists(rescuing_player)) {
-		rescuing_player = instance_nearest(x, y, oPlayer);
+// Smrt neukončuje kolo; po jeho ukončení se už nerozbíhá následování ani záchrana.
+if (IS_NET && (oNetworkManager.round_resolved || oDraw.bomb_detonation_pending)) {
+	Legs.image_speed = 0;
+	exit;
+}
+var has_movement_authority = !IS_NET || oNetworkManager.is_server;
+if (!has_movement_authority) {
+	// Klient nehledá vlastní cestu; pouze vyhlazuje stav přijatý od serveru.
+	var old_x = x;
+	var old_y = y;
+	var network_blend = 1 - power(0.001, min(delta_time / 1000000, 0.05));
+	x = lerp(x, network_target_x, network_blend);
+	y = lerp(y, network_target_y, network_blend);
+	var angle_delta = ((network_target_angle - RotationAngle + 540) mod 360) - 180;
+	RotationAngle = (RotationAngle + angle_delta * network_blend + 360) mod 360;
+	image_angle = RotationAngle;
+	moved = point_distance(old_x, old_y, x, y) > 0.01;
+} else if (rescuing) {
+	if (!instance_exists(rescuing_player)
+	|| rescuing_player.stats.Team != TEAM.POLICE
+	|| rescuing_player.stats.Health_points <= 0) {
+		rescuing = false;
+		rescuing_player = noone;
+		if (IS_NET) server_send_interest_hostages();
 	}
 
 	if (instance_exists(rescuing_player)) {
 		var distance_to_player = point_distance(x, y, rescuing_player.x, rescuing_player.y);
 		if (distance_to_player > follow_distance + 0.5) {
-			var old_x = x;
-			var old_y = y;
-
-			mp_potential_step_object(
-				rescuing_player.x,
-				rescuing_player.y,
-				follow_speed * global.time_step,
-				oParentTile
-			);
-
-			moved = abs(x - old_x) > 0.001 || abs(y - old_y) > 0.001;
-			if (moved) {
-				RotationAngle = point_direction(old_x, old_y, x, y);
-				image_angle = RotationAngle;
+			if (follow_grid == -1) {
+				follow_grid = mp_grid_create(0, 0, ceil(room_width / 32), ceil(room_height / 32), 32, 32);
+				follow_path = path_add();
 			}
+			if (current_time >= follow_repath_at) {
+				follow_repath_at = current_time + 500;
+				mp_grid_clear_all(follow_grid);
+				// Rezerva pokryje masku rukojmího při libovolném natočení.
+				var mask_x = max(abs(sprite_get_bbox_left(mask_index) - sprite_get_xoffset(mask_index)),
+					abs(sprite_get_bbox_right(mask_index) - sprite_get_xoffset(mask_index)));
+				var mask_y = max(abs(sprite_get_bbox_top(mask_index) - sprite_get_yoffset(mask_index)),
+					abs(sprite_get_bbox_bottom(mask_index) - sprite_get_yoffset(mask_index)));
+				var clearance = ceil(point_distance(0, 0, mask_x, mask_y)) + 1;
+				var grid_id = follow_grid;
+				with (oParentTile) {
+					// Blokujeme středy buněk uvnitř rozšířeného obdélníku překážky.
+					var cell_left = ceil((bbox_left - clearance - 16) / 32);
+					var cell_top = ceil((bbox_top - clearance - 16) / 32);
+					var cell_right = floor((bbox_right + clearance - 16) / 32);
+					var cell_bottom = floor((bbox_bottom + clearance - 16) / 32);
+					if (cell_left <= cell_right && cell_top <= cell_bottom) {
+						mp_grid_add_rectangle(grid_id, cell_left * 32, cell_top * 32,
+							cell_right * 32 + 31, cell_bottom * 32 + 31);
+					}
+				}
+				// Z aktuální pozice smíme vyjít i těsně u zdi; skutečný pohyb stále kontroluje masku.
+				mp_grid_clear_cell(follow_grid, floor(x / 32), floor(y / 32));
+				var goal_x = rescuing_player.x;
+				var goal_y = rescuing_player.y;
+				var best_goal_distance = infinity;
+				// Hráč může stát těsně u překážky; cíl hledáme i v jeho nejbližším okolí.
+				for (var cell_x = max(0, floor(goal_x / 32) - 2); cell_x <= min(ceil(room_width / 32) - 1, floor(rescuing_player.x / 32) + 2); cell_x++) {
+					for (var cell_y = max(0, floor(rescuing_player.y / 32) - 2); cell_y <= min(ceil(room_height / 32) - 1, floor(rescuing_player.y / 32) + 2); cell_y++) {
+						if (mp_grid_get_cell(follow_grid, cell_x, cell_y) != 0) continue;
+						var candidate_x = cell_x * 32 + 16;
+						var candidate_y = cell_y * 32 + 16;
+						var candidate_distance = point_distance(candidate_x, candidate_y, rescuing_player.x, rescuing_player.y);
+						if (candidate_distance < best_goal_distance) {
+							best_goal_distance = candidate_distance;
+							goal_x = candidate_x;
+							goal_y = candidate_y;
+						}
+					}
+				}
+				path_clear_points(follow_path);
+				if (best_goal_distance < infinity) mp_grid_path(follow_grid, follow_path, x, y, goal_x, goal_y, false);
+				follow_point = 1;
+			}
+
+			if (follow_point < path_get_number(follow_path)) {
+				var target_x = path_get_point_x(follow_path, follow_point);
+				var target_y = path_get_point_y(follow_path, follow_point);
+				var target_angle = point_direction(x, y, target_x, target_y);
+				// Nejkratší úhlová cesta přes 0/360 stupňů; maximálně 6 stupňů za běžný Step.
+				var angle_delta = ((target_angle - RotationAngle + 540) mod 360) - 180;
+				RotationAngle = (RotationAngle + clamp(angle_delta, -6 * global.time_step, 6 * global.time_step) + 360) mod 360;
+				image_angle = RotationAngle;
+				var move_distance = min(follow_speed * global.time_step, point_distance(x, y, target_x, target_y));
+				var move_steps = max(1, ceil(move_distance));
+				var move_x = lengthdir_x(move_distance / move_steps, target_angle);
+				var move_y = lengthdir_y(move_distance / move_steps, target_angle);
+				repeat (move_steps) {
+					if (place_meeting(x + move_x, y + move_y, oParentTile)) break;
+					x += move_x;
+					y += move_y;
+					moved = true;
+				}
+				if (point_distance(x, y, target_x, target_y) < 0.1) follow_point++;
+			}
+		} else {
+			// Po novém rozběhnutí nebudeme pokračovat po staré cestě.
+			if (follow_path != -1) path_clear_points(follow_path);
+			follow_repath_at = 0;
 		}
 	}
+} else {
+	if (follow_path != -1) path_clear_points(follow_path);
+	follow_repath_at = 0;
 }
+
+Legs.image_speed = moved ? (Legs.spd * global.time_step) : 0;
 
 var has_rescue_authority = !IS_NET
 	|| (instance_exists(oNetworkManager) && oNetworkManager.is_server);
@@ -131,6 +209,7 @@ if (rescuing && !rescue_completed && has_rescue_authority) {
 
 		if (touches_area) {
 			rescue_completed = true;
+			if (IS_NET) server_send_interest_hostages();
 
 			if (instance_exists(oGameController)) {
 				oGameController.hostage_rescued = true;
@@ -154,8 +233,4 @@ if (rescuing && !rescue_completed && has_rescue_authority) {
 			break;
 		}
 	}
-}
-
-if (instance_exists(Legs)) {
-	Legs.image_speed = moved ? global.time_step : 0;
 }

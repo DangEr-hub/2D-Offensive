@@ -1,5 +1,7 @@
 /* oNetworkManager clean up event */
 global.sudo = false;
+ds_map_destroy(bot_registry);
+ds_map_destroy(bot_remove_sequences);
 
 if(ds_exists(player_stats, ds_type_map)){
 	var stat_keys = ds_map_keys_to_array(player_stats);

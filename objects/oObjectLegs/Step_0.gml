@@ -1,5 +1,7 @@
 //Faces same angle as player
 if(instance_exists(Object)){
+	// Respawn mění depth těla, nohy musí zůstat vždy za ním.
+	if (Object.object_index == oPlayer) depth = Object.depth + 2;
 	var movement_amount = min(point_distance(x, y, Object.x, Object.y), 8);
 	x = Object.x;
 	y = Object.y;
@@ -21,6 +23,12 @@ if(instance_exists(Object)){
 		Visible = false;
 		image_speed = 0;
 		image_index = first_frame;
+		footstep_progress = 0;
+		exit;
+	}
+
+	if (IS_NET && oNetworkManager.round_resolved) {
+		image_speed = 0;
 		footstep_progress = 0;
 		exit;
 	}
@@ -53,7 +61,7 @@ if(instance_exists(Object)){
 		Object.FootSteps = 0;
 	}
 
-	//Stops the animation if the player stops moving
+	//Stops the animation if the main object stops moving
 	if(image_speed <= 0){
 		image_index = first_frame;
 		footstep_progress = 0;

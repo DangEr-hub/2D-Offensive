@@ -39,11 +39,12 @@ if(global.draw_other_models || global.draw_bullet_impact){
 				draw_set_color(c_white);
 			}
 			if(global.draw_bullet_impact){
-				var layers = water_impact ? 1 : clamp(2 + floor(stats.Damage / 50), 3, 10);
+				var layers = water_impact ? 1 : clamp(2 + floor(stats.Damage / 25), 3, 10);
 
 				for (var i = 0; i < layers; i++) {
-				    var layer_scale = image_xscale * (1 - i * 0.20);
-				    var layer_color = water_impact ? c_aqua : merge_color(impact_col, c_black, i * 0.2);
+				    // Velikost dopadu měníme pouze při kreslení, nikoliv při kolizi
+				    var layer_scale = 0.9 * (1 + stats.Damage / 100) * (1 - i * 0.20);
+				    var layer_color = water_impact ? c_aqua : merge_color(impact_col, c_black, min(i * 0.2, 1));
 					var displacement = random_range(-2, 2);
 					var angle = random(360);
 

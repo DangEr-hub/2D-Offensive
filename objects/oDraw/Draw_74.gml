@@ -8,6 +8,9 @@ if(instance_exists(oPlayer)){
 	    if(!surface_exists(nightvision_surface)){
 	        nightvision_surface = surface_create(global.GuiW, global.GuiH);
 	    }
+	} else {
+		if (surface_exists(nightvision_surface)) surface_free(nightvision_surface);
+		nightvision_surface = -1;
 	}
 	aberration_level = global.aberration_level;
 	saturation_level = global.saturation_level;
@@ -41,33 +44,51 @@ if(instance_exists(oPlayer)){
 		var shader_bloom_saturation = global.bloom_shader ? bloom_saturation : 1;
 		var shader_bloom_neighbor_strength = global.bloom_shader ? bloom_neighbor_strength : 0;
 
-		if(!surface_exists(bloom_surface1)){
-			bloom_surface1 = surface_create(global.GuiW, global.GuiH);
-		}else if(surface_get_width(bloom_surface1) != global.GuiW || surface_get_height(bloom_surface1) != global.GuiH){
-			surface_resize(bloom_surface1, global.GuiW, global.GuiH);
+		var bloom_width = max(1, ceil(global.GuiW * 0.5));
+		var bloom_height = max(1, ceil(global.GuiH * 0.5));
+
+		if (global.bloom_shader) {
+			if (!surface_exists(bloom_surface1)) {
+				bloom_surface1 = surface_create(bloom_width, bloom_height);
+			} else if (surface_get_width(bloom_surface1) != bloom_width || surface_get_height(bloom_surface1) != bloom_height) {
+				surface_resize(bloom_surface1, bloom_width, bloom_height);
+			}
+		} else {
+			if (surface_exists(bloom_surface1)) surface_free(bloom_surface1);
+			bloom_surface1 = -1;
 		}
 
-		if(!surface_exists(bloom_surface2)){
-			bloom_surface2 = surface_create(global.GuiW, global.GuiH);
-		}else if(surface_get_width(bloom_surface2) != global.GuiW || surface_get_height(bloom_surface2) != global.GuiH){
-			surface_resize(bloom_surface2, global.GuiW, global.GuiH);
+		if (global.bloom_shader) {
+			if (!surface_exists(bloom_surface2)) {
+				bloom_surface2 = surface_create(bloom_width, bloom_height);
+			} else if (surface_get_width(bloom_surface2) != bloom_width || surface_get_height(bloom_surface2) != bloom_height) {
+				surface_resize(bloom_surface2, bloom_width, bloom_height);
+			}
+		} else {
+			if (surface_exists(bloom_surface2)) surface_free(bloom_surface2);
+			bloom_surface2 = -1;
 		}
-	
-		surface_set_target(bloom_surface1);
-		draw_clear_alpha(c_black, 0);
-		surface_reset_target();
-		surface_set_target(bloom_surface2);
-		draw_clear_alpha(c_black, 0);
-		surface_reset_target();
+
+		if (global.bloom_shader) {
+			surface_set_target(bloom_surface1);
+			draw_clear_alpha(c_black, 0);
+			surface_reset_target();
+		}
+		if (global.bloom_shader) {
+			surface_set_target(bloom_surface2);
+			draw_clear_alpha(c_black, 0);
+			surface_reset_target();
+		}
 
 		if(global.bloom_shader == true){
 			
 			// Bloom luminescence
+			gpu_set_texfilter(true);
 			shader_set(shader_bloom_lum);
 			shader_set_uniform_f(u_bloom_threshold, bloom_threshold);
 			shader_set_uniform_f(u_bloom_range, bloom_range);
 			surface_set_target(bloom_surface1);
-			draw_surface(application_surface, 0, 0);
+			draw_surface_stretched(application_surface, 0, 0, bloom_width, bloom_height);
 			surface_reset_target();
 			shader_reset();
 
@@ -77,6 +98,7 @@ if(instance_exists(oPlayer)){
 			shader_set_uniform_f(u_blur_steps, blur_steps);
 			shader_set_uniform_f(u_sigma, sigma);	
 			shader_set_uniform_f(u_blur_vector, 1, 0);	
+			// Keep the blur radius in screen pixels after downsampling.
 			shader_set_uniform_f(u_texel_size, 1 / global.GuiW, 1 / global.GuiH);
 
 			surface_set_target(bloom_surface2);
@@ -94,13 +116,20 @@ if(instance_exists(oPlayer)){
 
 		var scene_surface = application_surface;
 		if(global.local_player.AimPunchTimer > -1){
-			// Bloom už má hotový výsledek v bloom_surface1; druhou surface použijeme pro rozmazání scény.
-			if(!surface_exists(post_surface)){
-				post_surface = surface_create(global.GuiW, global.GuiH);
-			}else if(surface_get_width(post_surface) != global.GuiW || surface_get_height(post_surface) != global.GuiH){
-				surface_resize(post_surface, global.GuiW, global.GuiH);
+			// Blur běží na čtvrtině pixelů; UV poloměr dál vychází z plného rozlišení.
+			if (!surface_exists(aimpunch_surface)) {
+				aimpunch_surface = surface_create(bloom_width, bloom_height);
+			} else if (surface_get_width(aimpunch_surface) != bloom_width || surface_get_height(aimpunch_surface) != bloom_height) {
+				surface_resize(aimpunch_surface, bloom_width, bloom_height);
+			}
+			if(!surface_exists(aimpunch_temp_surface)){
+				aimpunch_temp_surface = surface_create(bloom_width, bloom_height);
+			}else if(surface_get_width(aimpunch_temp_surface) != bloom_width || surface_get_height(aimpunch_temp_surface) != bloom_height){
+				surface_resize(aimpunch_temp_surface, bloom_width, bloom_height);
 			}
 
+			var blur_texfilter = gpu_get_texfilter();
+			gpu_set_texfilter(true);
 			var blur_draw_color = draw_get_color();
 			var blur_draw_alpha = draw_get_alpha();
 			draw_set_color(c_white);
@@ -110,9 +139,9 @@ if(instance_exists(oPlayer)){
 
 			shader_set(shd_Blur1Pass);
 			shader_set_uniform_f(usize, global.GuiW, global.GuiH, 3);
-			surface_set_target(bloom_surface2);
+			surface_set_target(aimpunch_surface);
 			draw_clear_alpha(c_black, 0);
-			draw_surface_stretched(application_surface, 0, 0, global.GuiW, global.GuiH);
+			draw_surface_stretched(application_surface, 0, 0, bloom_width, bloom_height);
 			surface_reset_target();
 			shader_reset();
 
@@ -120,22 +149,24 @@ if(instance_exists(oPlayer)){
 			shader_set_uniform_f(shader_get_uniform(shd_Blur2Pass, "texel_size"), 1 / global.GuiW, 1 / global.GuiH);
 			shader_set_uniform_f(shader_get_uniform(shd_Blur2Pass, "blur_radius"), max(1.5 * global.local_player.AimPunchMultiplier, .25));
 			shader_set_uniform_f(shader_get_uniform(shd_Blur2Pass, "blur_vector"), 1, 0);
-			surface_set_target(post_surface);
+			surface_set_target(aimpunch_temp_surface);
 			draw_clear_alpha(c_black, 0);
-			draw_surface(bloom_surface2, 0, 0);
+			draw_surface(aimpunch_surface, 0, 0);
 			surface_reset_target();
 
 			shader_set_uniform_f(shader_get_uniform(shd_Blur2Pass, "blur_vector"), 0, 1);
-			surface_set_target(bloom_surface2);
+			surface_set_target(aimpunch_surface);
 			draw_clear_alpha(c_black, 0);
-			draw_surface(post_surface, 0, 0);
+			draw_surface(aimpunch_temp_surface, 0, 0);
 			surface_reset_target();
 			shader_reset();
 			gpu_set_blendmode(bm_normal);
+			gpu_set_texfilter(blur_texfilter);
 			draw_set_color(blur_draw_color);
 			draw_set_alpha(blur_draw_alpha);
-			scene_surface = bloom_surface2;
+			scene_surface = aimpunch_surface;
 		}
+		// Scratch surfaces ponecháme do Clean Up, aby každá další rána znovu nealokovala VRAM.
 
 		// This shader also handles vignette, aberration, blur and saturation.
 		shader_set(shader_bloom_blend);
@@ -152,7 +183,8 @@ if(instance_exists(oPlayer)){
 		shader_set_uniform_f(u_bloom_neighbor_radius, bloom_neighbor_radius);
 		shader_set_uniform_f(u_bloom_blend_threshold, bloom_threshold);
 		shader_set_uniform_f(u_bloom_blend_range, bloom_range);
-		texture_set_stage(u_bloom_texture, surface_get_texture(bloom_surface1));
+		texture_set_stage(u_bloom_texture, surface_get_texture(global.bloom_shader ? bloom_surface1 : application_surface));
+		gpu_set_texfilter_ext(u_bloom_texture, true);
 
 
 		// Vykreslení night vision surface
@@ -203,12 +235,17 @@ if(instance_exists(oPlayer)){
 
 				surface_set_target(post_surface);
 				draw_clear_alpha(c_black, 0);
+				var scene_texfilter = gpu_get_texfilter();
+				if (scene_surface == aimpunch_surface) gpu_set_texfilter(true);
 				draw_surface_stretched(scene_surface, 0, 0, global.GuiW, global.GuiH);
+				gpu_set_texfilter(scene_texfilter);
 				shader_reset();
 				if(global.bloom_shader){
 					gpu_set_blendmode(bm_add);
 					draw_set_alpha(bloom_intensity);
+					gpu_set_texfilter(true);
 					draw_surface_stretched(bloom_surface1, 0, 0, global.GuiW, global.GuiH);
+					gpu_set_texfilter(false);
 					draw_set_alpha(1);
 					gpu_set_blendmode(bm_normal);
 				}
@@ -259,14 +296,20 @@ if(instance_exists(oPlayer)){
 		shader_set_uniform_f(u_bloom_neighbor_radius, bloom_neighbor_radius);
 		shader_set_uniform_f(u_bloom_blend_threshold, bloom_threshold);
 		shader_set_uniform_f(u_bloom_blend_range, bloom_range);
-		texture_set_stage(u_bloom_texture, surface_get_texture(bloom_surface1));
+		texture_set_stage(u_bloom_texture, surface_get_texture(global.bloom_shader ? bloom_surface1 : application_surface));
+		gpu_set_texfilter_ext(u_bloom_texture, true);
 
+		var scene_texfilter = gpu_get_texfilter();
+		if (scene_surface == aimpunch_surface) gpu_set_texfilter(true);
 		draw_surface_stretched(scene_surface, 0, 0, global.GuiW, global.GuiH);
+		gpu_set_texfilter(scene_texfilter);
 		shader_reset();
 		if(global.bloom_shader){
 			gpu_set_blendmode(bm_add);
 			draw_set_alpha(bloom_intensity);
+			gpu_set_texfilter(true);
 			draw_surface_stretched(bloom_surface1, 0, 0, global.GuiW, global.GuiH);
+			gpu_set_texfilter(false);
 			draw_set_alpha(1);
 			gpu_set_blendmode(bm_normal);
 		}
@@ -346,14 +389,20 @@ if(instance_exists(oPlayer)){
 				shader_set_uniform_f(u_bloom_neighbor_radius, bloom_neighbor_radius);
 				shader_set_uniform_f(u_bloom_blend_threshold, bloom_threshold);
 				shader_set_uniform_f(u_bloom_blend_range, bloom_range);
-				texture_set_stage(u_bloom_texture, surface_get_texture(bloom_surface1));
+				texture_set_stage(u_bloom_texture, surface_get_texture(global.bloom_shader ? bloom_surface1 : application_surface));
+				gpu_set_texfilter_ext(u_bloom_texture, true);
 
+				var scene_texfilter = gpu_get_texfilter();
+				if (scene_surface == aimpunch_surface) gpu_set_texfilter(true);
 				draw_surface_stretched(scene_surface, 0, 0, global.GuiW, global.GuiH);
+				gpu_set_texfilter(scene_texfilter);
 				shader_reset();
 				if(global.bloom_shader){
 					gpu_set_blendmode(bm_add);
 					draw_set_alpha(bloom_intensity);
+					gpu_set_texfilter(true);
 					draw_surface_stretched(bloom_surface1, 0, 0, global.GuiW, global.GuiH);
+					gpu_set_texfilter(false);
 					draw_set_alpha(1);
 					gpu_set_blendmode(bm_normal);
 				}
@@ -363,4 +412,9 @@ if(instance_exists(oPlayer)){
 		}
 		#endregion
 		
+		if (global.local_player.AimPunchTimer <= -1 && haze_source_surface == -1) {
+			if (surface_exists(post_surface)) surface_free(post_surface);
+			post_surface = -1;
+		}
+
 }

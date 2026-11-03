@@ -14,6 +14,8 @@ if(is_local == true){
 	Knife = instance_create_depth(x + 40, y - 5, depth - 1, oKnife);
 	Knife.stats.Object = id;
 	Knife.stats.Object_index = object_index; 
+	Knife.stats.Owner_id = network_id;
+	Knife.stats.Owner_name = stats.Name;
 }
 
 

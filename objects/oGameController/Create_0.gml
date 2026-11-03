@@ -8,6 +8,7 @@ get_accuracy = function(AllShots, HitShots){
 	return accuracy;
 };
 
+headshot_hits = 0;
 hit_shots = 0;
 all_shots = 0;
 player_win = false;
@@ -27,21 +28,8 @@ bot_spawn_position = [0, 0];
 hostage_rescued = false;
 bomb_defused = false;
 global.bomb_time = 5 * game_get_speed(gamespeed_fps);
-if(!IS_NET){
-	if(global.player_stats.Player_team == TEAM.POLICE && !instance_exists(oBomb)){
-		global.bomb_time = 500 * game_get_speed(gamespeed_fps);
-		var bomb_areas = global.MapProperties[# global.MapID, MAP_STAT.BombAreas];
-		var area_keys = ds_map_keys_to_array(bomb_areas);
-		var area = bomb_areas[? area_keys[irandom(array_length(area_keys) - 1)]];
-		var bomb = instance_create_layer(
-			random_range(area[0], area[2]),
-			random_range(area[1], area[3]),
-			"ItemsO",
-			oBomb
-		);
-		bomb.image_angle = irandom(359);
-	}
-}
+create_police_objective_bomb();
+
 
 
 resolve_round = function(winning_team) {

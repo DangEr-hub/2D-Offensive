@@ -1,4 +1,26 @@
 /* Create event */
+if (!variable_instance_exists(id, "network_replica")) network_replica = false;
+network_visual_only = IS_NET && !oNetworkManager.is_server;
+// Roomové boty vytváří jen server. Klient dostane jejich skutečný stav paketem.
+if (network_visual_only && !network_replica) { instance_destroy(); exit; }
+if (!variable_instance_exists(id, "network_id")) network_id = -1;
+network_ready = false;
+network_sent_groups = array_create(7, undefined);
+network_group_sequences = array_create(7, -1);
+network_motion_sequence = -1;
+network_target_x = x;
+network_target_y = y;
+network_target_angle = 0;
+network_sent_x = -100000;
+network_sent_y = -100000;
+network_sent_angle = 0;
+network_sent_aim_x = 0;
+network_sent_aim_y = 0;
+network_motion_at = 0;
+if (IS_NET) {
+	if (!network_visual_only) network_id = oNetworkManager.next_bot_id++;
+	ds_map_set(oNetworkManager.bot_registry, network_id, id);
+}
 event_inherited();
 br_phase = random(360);
 br_amp = 0.01;
@@ -51,7 +73,7 @@ stats.Money = ROUND_STARTING_MONEY;
 stats.Team = choose(TEAM.TERRORIST, TEAM.POLICE);
 has_defuse_kit = false;
 stats.Room = room;
-WeaponID = [0, 0];
+WeaponID = array_create(3, ITEM.None);
 WeaponDistance = 0;
 Ammo = [0, 0];
 ClipAmmo = [0, 0];
@@ -80,6 +102,10 @@ prone_previous_state = STATES.Idle;
 prone_check_time = 10 * game_get_speed(gamespeed_fps);
 prone_check_timer = irandom_range(1, prone_check_time);
 prone_timer = -1;
+shielding_previous_state = STATES.Idle;
+shielding_check_time = prone_check_time;
+shielding_check_timer = irandom_range(1, shielding_check_time);
+shielding_timer = -1;
 machine_gun_object = noone;
 machine_gun_candidate = noone;
 machine_gun_check_time = .5 * game_get_speed(gamespeed_fps);
@@ -148,6 +174,7 @@ equipment_level = 0;
 alarm[0] = 3;
 var primary_weapons = [ITEM.None];
 var secondary_weapons = [];
+var knifes = [];
 for(var item_id = 1; item_id < ITEM.Total; item_id++){
 	if(global.ItemIndex[# item_id, ITEMSTATS.Type] != "Weapon"
 	|| global.ItemIndex[# item_id, ITEMSTATS.Cost] <= 0){
@@ -158,6 +185,8 @@ for(var item_id = 1; item_id < ITEM.Total; item_id++){
 		array_push(primary_weapons, item_id);
 	}else if(global.ItemIndex[# item_id, ITEMSTATS.WeaponType] == WEAPON_TYPE.SECONDARY){
 		array_push(secondary_weapons, item_id);
+	}else if(global.ItemIndex[# item_id, ITEMSTATS.WeaponType] == WEAPON_TYPE.TERTIARY){
+		array_push(knifes, item_id);
 	}
 }
 
@@ -176,13 +205,20 @@ ClipAmmo[1] = global.ItemIndex[#WeaponID[1], ITEMSTATS.ClipAmmo];
 MaxAmmo[1] = global.ItemIndex[#WeaponID[1], ITEMSTATS.MaxAmmo];
 ArmourDurability = [global.ItemIndex[#ArmourID, ITEMSTATS.BaseDurability], global.ItemIndex[#HelmetID, ITEMSTATS.BaseDurability], global.ItemIndex[# ShieldID, ITEMSTATS.BaseDurability]];		
 
+Weapon[2] = array_length(knifes) > 0
+	? knifes[irandom(array_length(knifes) - 1)]
+	: ITEM.None;
+
+
+
 #region Flashed
 FlashedTimer = -1;
 FlashedTime = 7 * game_get_speed(gamespeed_fps);
 #endregion
 
-rank_boost = get_rank_boost(global.game_struct.Enemy_ep[global.game_struct.Current_game]);
-rank_less = get_rank_less(global.game_struct.Enemy_ep[global.game_struct.Current_game]);
+rank_ep = global.game_struct.Enemy_ep[global.game_struct.Current_game];
+rank_boost = get_rank_boost(rank_ep);
+rank_less = get_rank_less(rank_ep);
 cs_spread = 128 * rank_less;
 chasing_time = round(5 * game_get_speed(gamespeed_fps) * rank_boost);
 chasing_timer = -1;
@@ -220,6 +256,8 @@ for(var i = 0; i < 2; i++){
 Weapon = instance_create_depth(x + WX, y + WY, depth - 1, oWeapon);
 Weapon.Visible = false;
 Weapon.Owner = id;
+Shield = instance_create_depth(x + WX, y + WY, depth - 1, oShield);
+Shield.Visible = false;
 
 
 #region Flashlight
@@ -242,4 +280,10 @@ LegHB.image_index = HITBOX.LegProne;
 LegHB.MainObject = id;
 LegHB.visible = false;
 #endregion
+
+if (network_visual_only) {
+	alarm[0] = -1;
+	alarm[5] = -1;
+	alarm[6] = -1;
+}
 

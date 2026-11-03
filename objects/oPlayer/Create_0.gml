@@ -11,6 +11,15 @@ dilatation_timer = -1;
 adrenaline_timer = -1;
 steroids_timer = -1;
 current_building_id = -1;
+roof_at_position = function(pos_x, pos_y){
+	for(var roof_index = 0; roof_index < instance_number(oRoof); roof_index++){
+		var roof = instance_find(oRoof, roof_index);
+		if(position_meeting(pos_x, pos_y, roof)){
+			return roof;
+		}
+	}
+	return noone;
+};
 command = array_create(4, -1);
 anim_base = TEXTURES.prone;
 equip_time_max = -1;
@@ -102,7 +111,6 @@ Range = 0;
 Reloading = false;
 ReloadTime = 0;
 remote_reload_active = false;
-remote_reload_effect_played = false;
 image_speed = 0;
 moving_timer = -1;
 equip_time = 0;
@@ -142,6 +150,8 @@ CrosshairShake = 0;
 crosshair_position = [mouse_x, mouse_y];
 crosshair_x = x + lengthdir_x(384, RotationAngle);
 crosshair_y = y + lengthdir_y(384, RotationAngle);
+network_aim_dx = crosshair_x - x;
+network_aim_dy = crosshair_y - y;
 #endregion
 
 #region Camera
@@ -153,7 +163,7 @@ ViewShakeValuePower = 0;
 
 #region Movement vars
 SpeedMul = 1;
-RelativeSpeedValue = MOVE_SPD * 0.075;
+RelativeSpeedValue = MOVE_SPD * 0.05;
 RelativeSpeedX = 0;
 RelativeSpeedY = 0;
 last_move_xpos = 0;
@@ -206,6 +216,7 @@ target_direction = 0;
 death_from_server = false;
 death_attacker_pid = -1;
 death_handled = false;
+laser_respawn_timer = 0;
 
 // Network state
 network_bit_state = 0;
@@ -223,6 +234,7 @@ network_barrel = ITEM.None;
 network_scope = ITEM.None;
 network_grip = ITEM.None;
 moving_state = STATES_PLAYER.none_state;
+car_object = noone; // Auto, ve kterém lokální hráč právě sedí.
 network_throw_grenade = false;
 network_item_use_id = ITEM.None;
 network_item_use_restore_id = ITEM.None;
@@ -240,7 +252,7 @@ Weapon = instance_create_depth(x + WX, y + WY, depth - 1, oWeapon);
 Weapon.Owner = id;
 Shield = instance_create_depth(x + WX, y + WY, depth - 1, oShield);
 
-instance_create_depth(x, y, 200, oBombArea);
+instance_create_depth(x, y, 200, oInterestArea);
 
 global.local_player = get_local_player();
 

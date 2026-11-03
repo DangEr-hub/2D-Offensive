@@ -18,7 +18,7 @@ if(wall_collision == noone && instance_exists(stats.Object)){
 	var col = collision_line(stats.Object_x, stats.Object_y, stats.Shot_x, stats.Shot_y, oParentTile, true, false)
 	var hits_machine_gun_operator = col != noone
 		&& shot_hits_machine_gun_operator(col, stats.Object_x, stats.Object_y, stats.Shot_x, stats.Shot_y);
-	if(col != noone && !hits_machine_gun_operator && stats.Item_id != ITEM.basic_machine_gun){
+	if(col != noone && col.object_index != oBarrel && !hits_machine_gun_operator && stats.Item_id != ITEM.basic_machine_gun){
 		if(col.hideable){
 			var hideable_collision = find_collision_point(
 				stats.Object_x,
@@ -52,6 +52,8 @@ if(wall_collision == noone && instance_exists(stats.Object)){
 var bullet_damage = 0;
 if(wall_collision != noone){
 	bullet_damage = stats.Damage * global.ItemIndex[#stats.Item_id, ITEMSTATS.damage_drop](point_distance(stats.Starting_x, stats.Starting_y, wall_collision.xx, wall_collision.yy));
+	// Barel posuzujeme podle průraznosti před tímto nárazem, ne po něm.
+	var penetration_before_impact = stats.Penetration_damage;
 	if(impact_flag == true){
 		var glass_modifier = 1;
 		if(wall_collision.inst_id.transparent){
@@ -94,14 +96,16 @@ if(wall_collision != noone){
 				
 			#region Barrel
 			if(wall_collision.inst_id.object_index == oBarrel){
-				wall_collision.inst_id.stats.Owner_name = stats.Owner_name;
-				wall_collision.inst_id.stats.Object_index = stats.Object_index;
-				wall_collision.inst_id.stats.Object = stats.Object;
-				wall_collision.inst_id.stats.Health_points -= bullet_damage / (stats.Penetration_damage + 1);
+				if(penetration_before_impact <= 0){
+					wall_collision.inst_id.stats.Owner_name = stats.Owner_name;
+					wall_collision.inst_id.stats.Object_index = stats.Object_index;
+					wall_collision.inst_id.stats.Object = stats.Object;
+					wall_collision.inst_id.stats.Health_points -= bullet_damage/10;
+				}
 			}
 			#endregion
 				
-			#region Barrel
+			#region Glass
 			if(wall_collision.inst_id.object_index == oGlass && wall_collision.inst_id.image_index != 1){
 				wall_collision.inst_id.stats.Health_points -= bullet_damage / (stats.Penetration_damage + 1);
 			}

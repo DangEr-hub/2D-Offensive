@@ -1,5 +1,6 @@
 /// @description Movement
 /* End step */
+if (network_visual_only || (IS_NET && oNetworkManager.round_resolved)) exit;
 if(stats.Health_points <= 0){
 	InaccuracyXSpeed = 0;
 	InaccuracyYSpeed = 0;
@@ -15,6 +16,9 @@ if(XSpeed == 0 && YSpeed == 0){
 	}
 	exit;
 }
+var movement_start_x = x;
+var movement_start_y = y;
+
 // --------------------
 // Y AXIS (hybrid move)
 // --------------------
@@ -24,35 +28,23 @@ if(ys != 0){
 	// try full move
 	if(!place_meeting(x, y + ys, oParentTile)){
 		y += ys;
-		HeadHB.y += ys;
-		BodyHB.y += ys;
-		ArmHB.y += ys;
-		Weapon.y += ys;
+
 	}else{
 		repeat(abs(ys)){
 			// slopes only if blocked
 			if(place_meeting(x, y + ystep, oParentTile)){
 				if(!place_meeting(x - 1, y + ystep, oParentTile)){
 					x -= 1;
-					HeadHB.x -= 1;
-					BodyHB.x -= 1;
-					ArmHB.x -= 1;
-					Weapon.x -= 1;
+
 				}else if(!place_meeting(x + 1, y + ystep, oParentTile)){
 					x += 1;
-					HeadHB.x += 1;
-					BodyHB.x += 1;
-					ArmHB.x += 1;
-					Weapon.x += 1;
+
 				}
 			}
 
 			if(!place_meeting(x, y + ystep, oParentTile)){
 				y += ystep;
-				HeadHB.y += ystep;
-				BodyHB.y += ystep;
-				ArmHB.y += ystep;
-				Weapon.y += ystep;
+
 			}else{
 				YSpeed = 0;
 				break;
@@ -71,41 +63,38 @@ if(xs != 0){
 	// try full move
 	if(!place_meeting(x + xs, y, oParentTile)){
 		x += xs;
-		HeadHB.x += xs;
-		BodyHB.x += xs;
-		ArmHB.x += xs;
-		Weapon.x += xs;
+
 	}else{
 		repeat(abs(xs)){
 			// slopes only if blocked
 			if(place_meeting(x + xstep, y, oParentTile)){
 				if(!place_meeting(x + xstep, y - 1, oParentTile)){
 					y -= 1;
-					HeadHB.y -= 1;
-					BodyHB.y -= 1;
-					ArmHB.y -= 1;
-					Weapon.y -= 1;
+
 				}else if(!place_meeting(x + xstep, y + 1, oParentTile)){
 					y += 1;
-					HeadHB.y += 1;
-					BodyHB.y += 1;
-					ArmHB.y += 1;
-					Weapon.y += 1;
+
 				}
 			}
 
 			if(!place_meeting(x + xstep, y, oParentTile)){
 				x += xstep;
-				HeadHB.x += xstep;
-				BodyHB.x += xstep;
-				ArmHB.x += xstep;
-				Weapon.x += xstep;
+
 			}else{
 				XSpeed = 0;
 				break;
 			}
 		}
 	}
+}
+
+// Hitboxes can be deactivated independently near the camera boundary.
+var movement_children = [HeadHB, BodyHB, ArmHB, LegHB, Weapon];
+for (var child_index = 0; child_index < array_length(movement_children); child_index++) {
+	var child_instance = movement_children[child_index];
+	if (!instance_exists(child_instance)) continue;
+	child_instance.x += x - movement_start_x;
+	child_instance.y += y - movement_start_y;
 }
 
 // Match the animation speed to the bot's final movement after collisions.
@@ -131,3 +120,5 @@ if(place_meeting(x + 1, y, oParentTile)){
 	MoveTime = random_range(9, 18);
 	MoveDirection = 90 + random_range(-45, 45);
 }
+
+bot_update_shield();

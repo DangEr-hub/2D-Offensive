@@ -2,6 +2,10 @@ https://pixabay.com/sound-effects/film-special-effects-m249-sound-effects-244559
 
 Pridat fotky
 
+Možnost koupi nože
+
+Boti použivají nůž
+
 Centrifugy na uran
 
 m249, kriss vector
@@ -10,13 +14,8 @@ boti mohou používat mortar
 
 serverová synchronizace kamer, dveři a laseru
 
-laser gun
-
 aug a honey badger
 
-Spectovani nepřatelskych botů při sudu
-
-chyba v armouru při přebijeni v pronu
 
 Dalsi AR: https://pixabay.com/sound-effects/film-special-effects-ar15-168855/
 

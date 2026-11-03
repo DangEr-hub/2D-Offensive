@@ -88,6 +88,8 @@ function handle_server_receive(sender_ip, sender_port) {
 			case PACKET.LASER_SYNC: handle_laser_sync_server(key); break;
 			case PACKET.BUY_ITEM: handle_buy_request_server(key); break;
 			case PACKET.TEAM_SELECT: handle_team_select_server(key); break;
+			case PACKET.SUDO_SYNC: handle_sudo_command_server(key, sequence); break;
+			case PACKET.BOT_SYNC: handle_bot_sync_server(key); break;
 			
 			
 		
@@ -160,6 +162,7 @@ function server_set_client_sudo(plr_id, enabled){
 		var socket_key = ds_map_find_first(clients);
 		while(!is_undefined(socket_key)){
 			if(ds_map_find_value(clients, socket_key) == plr_id){
+				ds_map_set(server_get_player_state(plr_id), "sudo", enabled);
 				buffer_seek(send_buffer, buffer_seek_start, 0);
 				buffer_write(send_buffer, buffer_u8, PACKET.SUDO_SYNC);
 				buffer_write(send_buffer, buffer_u32, send_sequence++);
@@ -172,6 +175,83 @@ function server_set_client_sudo(plr_id, enabled){
 		}
 	}
 	return false;
+}
+
+// Příkaz povolí server podle oprávnění uloženého u odesílatele, ne podle klientského flagu.
+function handle_sudo_command_server(socket_key, packet_sequence){
+	with (oNetworkManager) {
+		var command_name = buffer_read(receive_buffer, buffer_string);
+		var command_value = buffer_read(receive_buffer, buffer_f32);
+		var target_pid = buffer_read(receive_buffer, buffer_u8);
+		var sender_pid = ds_map_find_value(clients, socket_key);
+		var sender_data = server_get_player_state(sender_pid);
+		if (ds_map_find_value(sender_data, "sudo") != true) return;
+		var previous_sequence = ds_map_find_value(sender_data, "sudo_sequence");
+		if (!is_undefined(previous_sequence) && packet_sequence <= previous_sequence) return;
+		ds_map_set(sender_data, "sudo_sequence", packet_sequence);
+		server_apply_console_command(command_name, command_value, target_pid);
+	}
+}
+
+function server_apply_console_command(command_name, command_value, target_pid){
+	if (!IS_NET || !oNetworkManager.is_server || !console_command_is_networked(command_name)) return false;
+	var target_player = find_instance_by_network_id(oPlayer, target_pid);
+	if (!instance_exists(target_player)) return false;
+	var target_data = server_get_player_state(target_pid);
+	switch (command_name) {
+		case "godmode":
+			var enabled = return_logical_value(command_value) == 1;
+			ds_map_set(target_data, "godmode", enabled);
+			var target_state = server_player_state_value(target_pid, "state", 0) & ~PLAYER_FLAGS.GODMODE;
+			if (enabled) target_state |= PLAYER_FLAGS.GODMODE;
+			ds_map_set(target_data, "state", target_state);
+			target_player.network_bit_state = target_state;
+			if (target_pid == oNetworkManager.my_pid) global.GodMode = enabled;
+			break;
+		case "set buy time":
+			oDraw.buy_time = max(command_value * game_get_speed(gamespeed_fps), 0);
+			server_broadcast_match_state();
+			break;
+		case "set money":
+		case "set inaccuracy modifier":
+			var target_stats = ds_map_find_value(oNetworkManager.player_stats, target_pid);
+			if (is_undefined(target_stats)) return false;
+			if (command_name == "set money") {
+				command_value = round(command_value);
+				ds_map_set(target_stats, "Money", command_value);
+				target_player.stats.Money = command_value;
+				if (target_pid == oNetworkManager.my_pid) global.player_stats.Money = command_value;
+			} else {
+				command_value = max(0, command_value);
+				ds_map_set(target_stats, "InaccuracyModifier", command_value);
+				target_player.inaccuracy_modifier = command_value;
+				if (target_pid == oNetworkManager.my_pid) global.PlayerInaccuracy = command_value;
+			}
+			send_stats_broadcast();
+			break;
+		case "give item":
+			var item_id = clamp(round(command_value), ITEM.None + 1, ITEM.Total - 1);
+			ItemDrop(item_id, target_player.x, target_player.y);
+			break;
+		case "set weather":
+			global.Weather = clamp(round(command_value), WEATHER.SUN, WEATHER.SNOW);
+			if (global.Weather != WEATHER.RAIN) audio_stop_sound(snd_Rain);
+			send_weather_broadcast();
+			break;
+		case "set time":
+			if (!instance_exists(oLightRenderer)) return false;
+			var time_minutes = max(0, floor(command_value)) mod (24 * 60);
+			oLightRenderer.CurrentHour = floor(time_minutes / 60);
+			oLightRenderer.CurrentMinute = time_minutes mod 60;
+			break;
+		case "set time speed":
+			global.TimeSpeed = max(1, command_value);
+			break;
+		case "set enemy movement":
+			global.EnemyCanMove = return_logical_value(command_value);
+			break;
+	}
+	return true;
 }
 
 function handle_machine_gun_sync_server(socket_key) {
@@ -299,7 +379,7 @@ function server_machine_gun_state_broadcast(gun, socket_key = "") {
 		buffer_write(send_buffer, buffer_f16, gun.x);
 		buffer_write(send_buffer, buffer_f16, gun.y);
 		buffer_write(send_buffer, buffer_f16, gun.image_angle);
-		buffer_write(send_buffer, buffer_s16, gun.operator_pid);
+		buffer_write(send_buffer, buffer_s32, gun.operator_pid);
 		buffer_write(send_buffer, buffer_u16, max(0, gun.stats.Ammo));
 		buffer_write(send_buffer, buffer_u16, max(0, gun.stats.Clip_ammo));
 		buffer_write(send_buffer, buffer_u8, gun.stats.Slot_scope);
@@ -590,6 +670,7 @@ function server_process_bomb_plant(planter_pid, plant_x, plant_y) {
 	planter.planting = false;
 	planter.planting_value = 0;
 	server_bomb_plant_broadcast(planter_pid, bomb);
+	spawn_bomb_police(plant_x, plant_y);
 	return true;
 }
 
@@ -694,6 +775,8 @@ function server_process_bird_death(bird_inst, damage, make_snd = true){
 }
 
 function server_process_bird_change(bird_inst, action) {
+	// Alarm změnil stav před Stepem; paket musí nést už novou rychlost letu.
+	if (action == 2) bird_inst.speed = bird_inst.state == 1 ? bird_inst.base_spd_fly * global.time_step : 0;
     with (oNetworkManager) {
         if (!is_server) return;
 
@@ -1068,6 +1151,9 @@ function server_set_player_team(pid, selected_team) {
 			global.game_struct.Rounds_win = team_round_wins[selected_team];
 			global.game_struct.Rounds_lost = team_round_wins[selected_team == TEAM.POLICE ? TEAM.TERRORIST : TEAM.POLICE];
 		}
+		server_try_unlock_round();
+		// Změna týmu může vytvořit tým složený jen z mrtvých hráčů.
+		server_check_round_end();
 		return true;
 	}
 }
@@ -1081,9 +1167,9 @@ function handle_team_select_server(socket_key) {
 }
 
 function server_player_display_name(pid) {
-	var player = find_instance_by_network_id(oPlayer, pid);
-	if (instance_exists(player)) {
-		return player.stats.Name;
+	var actor_stats = network_actor_stats(pid);
+	if (!is_undefined(actor_stats)) {
+		return actor_stats.Name;
 	}
 
 	return "Player " + string(pid);
@@ -1200,6 +1286,7 @@ function player_respawn_broadcast(player_pid, hp, respawn_pos_x, respawn_pos_y) 
 }
 
 function process_server_respawn(){
+	if (!oNetworkManager.round_resolved && global.local_player.stats.Health_points <= 0) return;
 	/* Host hráč má PID=0 */
     with (oNetworkManager){
         var player_data = ds_map_find_value(player_states, 0);
@@ -1231,6 +1318,20 @@ function process_server_respawn(){
                 death_from_server = false;
                 death_attacker_pid = -1;
 				death_handled = false;
+				Reloading = false;
+				ReloadTime = 0;
+				ReloadTimer = -1;
+				remote_reload_active = false;
+				equip_timer = -1;
+				equip_time = 0;
+				equip_time_max = -1;
+				WeaponNumber = WeaponID == OtherSlot.Shield ? 3 : clamp(WeaponID - OtherSlot.Primary, 0, 2);
+				shooting = false;
+				shooting_reset_timer = -1;
+				burst_fire = false;
+				ShootTimer = -1;
+				CanShoot = true;
+				network_bit_state &= ~PLAYER_FLAGS.RELOADING;
 				visible = true;
 				KilledByName = "No one";
 				KilledByWeapon = "Nothing";
@@ -1244,7 +1345,7 @@ function process_server_respawn(){
                 y = spawn_y;
                 target_x = spawn_x;
                 target_y = spawn_y;
-                depth = 100;
+                depth = layer_get_depth("LivingO");
             }
         }
 			ds_map_set(player_data, "x", spawn_x);
@@ -1279,6 +1380,8 @@ function handle_ping_server(sender_ip, sender_port) {
 function handle_player_respawn_server(socket_key) {
     with (oNetworkManager) {
         if (!ds_map_exists(clients, socket_key)) return;
+		var requesting_pid = ds_map_find_value(clients, socket_key);
+		if (!round_resolved && server_player_state_value(requesting_pid, "hp", 0) <= 0) return;
 
         var pid_claim = buffer_read(receive_buffer, buffer_u8);
         var pid = ds_map_find_value(clients, socket_key);
@@ -1310,6 +1413,20 @@ function handle_player_respawn_server(socket_key) {
                 death_from_server = false;
                 death_attacker_pid = -1;
 				death_handled = false;
+				Reloading = false;
+				ReloadTime = 0;
+				ReloadTimer = -1;
+				remote_reload_active = false;
+				equip_timer = -1;
+				equip_time = 0;
+				equip_time_max = -1;
+				WeaponNumber = WeaponID == OtherSlot.Shield ? 3 : clamp(WeaponID - OtherSlot.Primary, 0, 2);
+				shooting = false;
+				shooting_reset_timer = -1;
+				burst_fire = false;
+				ShootTimer = -1;
+				CanShoot = true;
+				network_bit_state &= ~PLAYER_FLAGS.RELOADING;
 				visible = true;
                 KilledByName = "No one";
 				KilledByWeapon = "Nothing";
@@ -1323,7 +1440,7 @@ function handle_player_respawn_server(socket_key) {
 				y = spawn_y;
                 target_x = spawn_x;
                 target_y = spawn_y;
-				depth = 100;
+				depth = layer_get_depth("LivingO");
             }
         }
 		ds_map_set(player_data, "x", spawn_x);
@@ -1411,6 +1528,14 @@ function server_complete_reload(player_data, item_id, pid = -1) {
     ds_map_set(player_data, "weapon_clip_ammo", clip_ammo);
     ds_map_set(player_data, "weapon_reloading", false);
     ds_map_set(player_data, "weapon_reload_until", -1);
+	if (pid >= 0 && item_id != ITEM.Javelin && global.ItemIndex[# item_id, ITEMSTATS.BaseDurability] != 1) {
+		var reload_count = ds_map_find_value(player_data, "reload_effect_count");
+		if (is_undefined(reload_count)) reload_count = 0;
+		ds_map_set(player_data, "reload_effect_count", reload_count + 1);
+		ds_map_set(player_data, "reload_effect_item", item_id);
+		oNetworkManager.weapon_sync = true;
+		create_remote_reload_particle(find_instance_by_network_id(oPlayer, pid), item_id);
+	}
 	if (item_id == ITEM.basic_machine_gun && pid >= 0) {
 		server_machine_gun_ammo_changed(pid, ammo, clip_ammo);
 	}
@@ -1464,13 +1589,14 @@ function server_update_reload_state(pid, state_flags) {
 function server_register_projectile(pid, projectile_id, item_id) {
     with (oNetworkManager) {
         if (projectile_id < 0) return false;
-        if (ds_map_exists(projectiles_seen, projectile_id)) return false;
+        if (ds_map_exists(projectiles_seen, projectile_network_key(pid, projectile_id))) return false;
 
-        ds_map_set(projectiles_seen, projectile_id, {
+        ds_map_set(projectiles_seen, projectile_network_key(pid, projectile_id), {
             owner_pid: pid,
             item_id: item_id,
             created_at: current_time,
             hits: 0,
+            victims: [],
             steroids_multiplier: server_player_state_value(pid, "steroids_until", 0) > current_time ? STEROIDS_MOD : 1
         });
 
@@ -1482,7 +1608,7 @@ function server_validate_projectile_spawn(pid, projectile_id, item_id) {
     with (oNetworkManager) {
         if (!server_valid_weapon_id(item_id)) return false;
         if (global.ItemIndex[# item_id, ITEMSTATS.MaxAmmo] == -1) return false;
-        if (ds_map_exists(projectiles_seen, projectile_id)) return false;
+        if (ds_map_exists(projectiles_seen, projectile_network_key(pid, projectile_id))) return false;
 
 		var mounted_gun = find_machine_gun_by_pid(pid);
 		if (item_id == ITEM.basic_machine_gun && !instance_exists(mounted_gun)) return false;
@@ -1553,17 +1679,17 @@ function server_validate_projectile_spawn(pid, projectile_id, item_id) {
     }
 }
 
-function server_validate_hit_projectile(attacker_pid, projectile_id, weapon_id) {
+function server_validate_hit_projectile(attacker_pid, projectile_id, weapon_id, victim_pid = -1) {
     with (oNetworkManager) {
         if (server_valid_weapon_id(weapon_id) && global.ItemIndex[# weapon_id, ITEMSTATS.WeaponTypeClass] == WEAPON_CLASS.KNIFE) {
             return true;
         }
 
-        if (projectile_id < 0 || !ds_map_exists(projectiles_seen, projectile_id)) {
+        if (projectile_id < 0 || !ds_map_exists(projectiles_seen, projectile_network_key(attacker_pid, projectile_id))) {
             return false;
         }
 
-        var projectile_data = ds_map_find_value(projectiles_seen, projectile_id);
+        var projectile_data = ds_map_find_value(projectiles_seen, projectile_network_key(attacker_pid, projectile_id));
         if (!is_struct(projectile_data)) {
             return true;
         }
@@ -1572,12 +1698,16 @@ function server_validate_hit_projectile(attacker_pid, projectile_id, weapon_id) 
         if (server_valid_weapon_id(weapon_id) && projectile_data.item_id != weapon_id) return false;
         if (current_time - projectile_data.created_at > 5000) return false;
 
+        if (victim_pid >= 0) {
+            if (array_contains(projectile_data.victims, victim_pid)) return false;
+            array_push(projectile_data.victims, victim_pid);
+        }
         projectile_data.hits += 1;
         return true;
     }
 }
 
-function server_cleanup_projectiles() {
+function cleanup_network_projectiles() {
     with (oNetworkManager) {
         var remove_list = ds_list_create();
         var projectile_count = ds_map_size(projectiles_seen);
@@ -1590,7 +1720,8 @@ function server_cleanup_projectiles() {
 
         for (var i = 0; i < projectile_count; i++) {
             var projectile_data = ds_map_find_value(projectiles_seen, key);
-            if (is_struct(projectile_data) && current_time - projectile_data.created_at > 5000) {
+            var created_at = is_struct(projectile_data) ? projectile_data.created_at : projectile_data;
+            if (current_time - created_at > 5000) {
                 ds_list_add(remove_list, key);
             }
             key = ds_map_find_next(projectiles_seen, key);
@@ -1612,6 +1743,8 @@ function handle_tick_update_server(socket_id) {
         var x_pos = buffer_read(receive_buffer, buffer_f16);
         var y_pos = buffer_read(receive_buffer, buffer_f16);
         var direction_facing = buffer_read(receive_buffer, buffer_f16);
+		var aim_dx = buffer_read(receive_buffer, buffer_f16);
+		var aim_dy = buffer_read(receive_buffer, buffer_f16);
         var state = buffer_read(receive_buffer, buffer_u16);
 		var moving_state_id = buffer_read(receive_buffer, buffer_u8);
 		var team_id = buffer_read(receive_buffer, buffer_u8);
@@ -1631,6 +1764,8 @@ function handle_tick_update_server(socket_id) {
         }
 		team_id = ds_map_find_value(player_data, "Team");
 		if (is_undefined(team_id)) team_id = TEAM.NONE;
+		state &= ~PLAYER_FLAGS.GODMODE;
+		if (ds_map_find_value(player_data, "godmode") == true) state |= PLAYER_FLAGS.GODMODE;
 		var server_hp = ds_map_find_value(player_data, "hp");
 		if (is_undefined(server_hp)) {
 			server_hp = global.player_stats.Max_health;
@@ -1655,6 +1790,8 @@ function handle_tick_update_server(socket_id) {
 		ds_map_set(player_data, "x", x_pos);
         ds_map_set(player_data, "y", y_pos);
         ds_map_set(player_data, "dir", direction_facing);
+		ds_map_set(player_data, "aim_dx", aim_dx);
+		ds_map_set(player_data, "aim_dy", aim_dy);
         ds_map_set(player_data, "state", state);
 		ds_map_set(player_data, "moving_state", moving_state_id);
 		ds_map_set(player_data, "Team", team_id);
@@ -1673,6 +1810,8 @@ function handle_tick_update_server(socket_id) {
                 target_x = x_pos;
                 target_y = y_pos;
                 target_direction = direction_facing;
+				network_aim_dx = aim_dx;
+				network_aim_dy = aim_dy;
                 network_bit_state = state;
 				network_moving_state = moving_state_id;
 				network_throw_grenade = (state & PLAYER_FLAGS.THROWING_GRENADE) != 0;
@@ -1744,6 +1883,47 @@ function send_weather_broadcast() {
     }
 }
 
+// Point coordinates identify the room marker, without a separate network registry.
+function server_send_interest_hostages(socket_key = "", following_only = false) {
+	if (!IS_NET || !oNetworkManager.is_server) return;
+	with (oInterestPoint) {
+		update_interest();
+		if (interest_hostage != noone) instance_activate_object(interest_hostage);
+		var hostage = interest_hostage;
+		if (following_only && (!instance_exists(hostage) || !hostage.rescuing)) continue;
+		var hostage_alive = instance_exists(hostage) && hostage.stats.Health_points > 0;
+		var point_x = x;
+		var point_y = y;
+		with (oNetworkManager) {
+			buffer_seek(send_buffer, buffer_seek_start, 0);
+			buffer_write(send_buffer, buffer_u8, PACKET.HOSTAGE_SYNC);
+			buffer_write(send_buffer, buffer_u32, send_sequence++);
+			buffer_write(send_buffer, buffer_u8, HOSTAGE_SYNC_ACTION.STATE);
+			buffer_write(send_buffer, buffer_f32, point_x);
+			buffer_write(send_buffer, buffer_f32, point_y);
+			buffer_write(send_buffer, buffer_bool, hostage_alive);
+			if (hostage_alive) {
+				buffer_write(send_buffer, buffer_f32, hostage.x);
+				buffer_write(send_buffer, buffer_f32, hostage.y);
+				buffer_write(send_buffer, buffer_f16, hostage.image_angle);
+				buffer_write(send_buffer, buffer_f32, hostage.stats.Health_points);
+				buffer_write(send_buffer, buffer_bool, hostage.rescue_completed);
+				var rescuer_pid = hostage.rescuing && instance_exists(hostage.rescuing_player)
+					? hostage.rescuing_player.network_id : 255;
+				buffer_write(send_buffer, buffer_u8, rescuer_pid);
+			}
+			if (socket_key != "") sent_server_udp(server_socket, socket_key, send_buffer);
+			else {
+				var client_key = ds_map_find_first(clients);
+				for (var client_index = 0; client_index < ds_map_size(clients); client_index++) {
+					sent_server_udp(server_socket, client_key, send_buffer);
+					client_key = ds_map_find_next(clients, client_key);
+				}
+			}
+		}
+	}
+}
+
 function server_hostage_taken_broadcast(hostage, rescuer_pid) {
 	with (oNetworkManager) {
 		if (!is_server || !instance_exists(hostage)) return;
@@ -1752,8 +1932,8 @@ function server_hostage_taken_broadcast(hostage, rescuer_pid) {
 		buffer_write(send_buffer, buffer_u8, PACKET.HOSTAGE_SYNC);
 		buffer_write(send_buffer, buffer_u32, send_sequence++);
 		buffer_write(send_buffer, buffer_u8, HOSTAGE_SYNC_ACTION.TAKEN);
-		buffer_write(send_buffer, buffer_f16, hostage.x);
-		buffer_write(send_buffer, buffer_f16, hostage.y);
+		buffer_write(send_buffer, buffer_f32, hostage.interest_point.x);
+		buffer_write(send_buffer, buffer_f32, hostage.interest_point.y);
 		buffer_write(send_buffer, buffer_u8, rescuer_pid);
 
 		var socket_key = ds_map_find_first(clients);
@@ -1772,8 +1952,8 @@ function server_hostage_damage_broadcast(hostage, damage, body_part, impact_x, i
 		buffer_write(send_buffer, buffer_u8, PACKET.HOSTAGE_SYNC);
 		buffer_write(send_buffer, buffer_u32, send_sequence++);
 		buffer_write(send_buffer, buffer_u8, HOSTAGE_SYNC_ACTION.DAMAGE);
-		buffer_write(send_buffer, buffer_f16, hostage.x);
-		buffer_write(send_buffer, buffer_f16, hostage.y);
+		buffer_write(send_buffer, buffer_f32, hostage.interest_point.x);
+		buffer_write(send_buffer, buffer_f32, hostage.interest_point.y);
 		buffer_write(send_buffer, buffer_u8, clamp(hostage.stats.Health_points, 0, hostage.stats.Max_health_points));
 		buffer_write(send_buffer, buffer_u8, clamp(round(damage), 0, 255));
 		buffer_write(send_buffer, buffer_u8, body_part);
@@ -1790,7 +1970,7 @@ function server_hostage_damage_broadcast(hostage, damage, body_part, impact_x, i
 
 function server_update_defusing() {
 	with (oNetworkManager) {
-		if (!is_server || round_resolved) return;
+		if (!is_server || round_resolved || oDraw.bomb_detonation_pending) return;
 
 		var bomb = instance_find(oBomb, 0);
 		var player_count = ds_map_size(player_states);
@@ -1823,7 +2003,7 @@ function server_update_defusing() {
 			var valid_hostage = valid_player
 				&& target == DEFUSE_TARGET.HOSTAGE
 				&& instance_exists(hostage)
-				&& !hostage.rescuing
+				&& !hostage.rescuing && !hostage.rescue_completed && hostage.stats.Health_points > 0
 				&& point_distance(player.x, player.y, hostage.x, hostage.y) <= HOSTAGE_RANGE;
 
 			if (valid_bomb || valid_hostage) {
@@ -1933,6 +2113,8 @@ function send_tick_broadcast() {
             buffer_write(send_buffer, buffer_f16, x_pos);
             buffer_write(send_buffer, buffer_f16, y_pos);
             buffer_write(send_buffer, buffer_f16, dir);
+			buffer_write(send_buffer, buffer_f16, server_player_state_value(pid, "aim_dx", 0));
+			buffer_write(send_buffer, buffer_f16, server_player_state_value(pid, "aim_dy", 0));
 			buffer_write(send_buffer, buffer_u16, state);
             buffer_write(send_buffer, buffer_u8, moving_state_id);
 			buffer_write(send_buffer, buffer_u8, team_id);
@@ -2349,6 +2531,10 @@ function send_weapon_broadcast() {
 			buffer_write(send_buffer, buffer_u8, weapon_suppressor);
 			buffer_write(send_buffer, buffer_u16, weapon_ammo);
 			buffer_write(send_buffer, buffer_u16, weapon_clip_ammo);
+			var reload_count = ds_map_find_value(player_data, "reload_effect_count");
+			var reload_item = ds_map_find_value(player_data, "reload_effect_item");
+			buffer_write(send_buffer, buffer_u32, is_undefined(reload_count) ? 0 : reload_count);
+			buffer_write(send_buffer, buffer_u16, is_undefined(reload_item) ? ITEM.None : reload_item);
 			key = ds_map_find_next(player_states, key);
         }
         
@@ -2419,7 +2605,7 @@ function player_death_broadcast(attacker_pid, victim_pid, weapon_id, attacker_na
         buffer_seek(send_buffer, buffer_seek_start, 0);
         buffer_write(send_buffer, buffer_u8, PACKET.PLAYER_DEATH);
         buffer_write(send_buffer, buffer_u32, send_sequence++);
-		buffer_write(send_buffer, buffer_u8, attacker_pid < 0 ? 255 : attacker_pid);
+		buffer_write(send_buffer, buffer_u16, attacker_pid < 0 ? 65535 : attacker_pid);
         buffer_write(send_buffer, buffer_u8, victim_pid);
         buffer_write(send_buffer, buffer_u16, weapon_id);
         buffer_write(send_buffer, buffer_string, attacker_name);
@@ -2447,10 +2633,11 @@ function server_player_state_value(pid, key_name, default_value) {
 
 function server_living_player_count(team) {
 	var living_count = 0;
-	var player_count = instance_number(oPlayer);
+	var player_count = instance_number(oParentLivingObject);
 	for (var player_index = 0; player_index < player_count; player_index++) {
-		var player = instance_find(oPlayer, player_index);
+		var player = instance_find(oParentLivingObject, player_index);
 		if (instance_exists(player)
+		&& (player.object_index == oPlayer || player.object_index == oBot)
 		&& player.stats.Team == team
 		&& player.stats.Health_points > 0) {
 			living_count++;
@@ -2461,9 +2648,9 @@ function server_living_player_count(team) {
 
 function server_team_player_count(team) {
 	var player_count = 0;
-	for (var player_index = 0; player_index < instance_number(oPlayer); player_index++) {
-		var player = instance_find(oPlayer, player_index);
-		if (instance_exists(player) && player.stats.Team == team) player_count++;
+	for (var player_index = 0; player_index < instance_number(oParentLivingObject); player_index++) {
+		var player = instance_find(oParentLivingObject, player_index);
+		if (instance_exists(player) && (player.object_index == oPlayer || player.object_index == oBot) && player.stats.Team == team) player_count++;
 	}
 	return player_count;
 }
@@ -2480,7 +2667,7 @@ function server_check_round_end() {
 	if (police_alive <= 0 && terrorists_alive > 0) {
 		winning_team = TEAM.TERRORIST;
 	}
-	if (terrorists_alive <= 0 && police_alive > 0) {
+	if (terrorists_alive <= 0 && police_alive > 0 && !global.bomb_planted) {
 		winning_team = TEAM.POLICE;
 	}
 
@@ -2504,9 +2691,25 @@ function server_check_round_end() {
 function server_try_unlock_round() {
 	if (!instance_exists(oNetworkManager) || !oNetworkManager.is_server || !oNetworkManager.round_resolved) return;
 	if (max(oNetworkManager.team_round_wins[TEAM.POLICE], oNetworkManager.team_round_wins[TEAM.TERRORIST]) >= (MAX_ROUNDS / 2 + 1)) return;
-	if (server_living_player_count(TEAM.POLICE) > 0
-	&& server_living_player_count(TEAM.TERRORIST) > 0) {
+	// Po respawnu všech hráčů odemkneme i společný tým; změna týmu nesmí ponechat trvalou nezranitelnost.
+	var living_players = 0;
+	var awaiting_respawn = false;
+	with (oPlayer) {
+		if (stats.Team != TEAM.NONE) {
+			if (stats.Health_points > 0) living_players++;
+			else awaiting_respawn = true;
+		}
+	}
+	if (living_players > 0 && !awaiting_respawn) {
 		oNetworkManager.round_resolved = false;
+		if (instance_exists(oDraw)) oDraw.buy_time = BUY_TIME;
+		// Nové kolo obnoví oba cíle přes jejich stávající room markery.
+		with (oInterestPoint) {
+			interest_team = -1;
+			update_interest();
+		}
+		server_send_interest_hostages();
+		server_broadcast_match_state();
 		if (instance_exists(oDraw)) {
 			oDraw.bomb_detonation_pending = false;
 			oDraw.round_end_timer = -1;
@@ -2555,14 +2758,18 @@ function server_calculate_authoritative_hit(attacker_pid, victim_obj, hitbox_typ
 	}
 
 	var victim_pid = victim_obj.network_id;
-	var armour_id = server_player_state_value(victim_pid, "armour_id", victim_obj.network_armour_id);
-	var helmet_id = server_player_state_value(victim_pid, "helmet_id", victim_obj.network_helmet_id);
-	var shield_id = server_player_state_value(victim_pid, "shield_id", victim_obj.network_shield_id);
-	var armour_dur = server_player_state_value(victim_pid, "armour_dur", victim_obj.network_armour_dur);
-	var helmet_dur = server_player_state_value(victim_pid, "helmet_dur", victim_obj.network_helmet_dur);
-	var shield_dur = server_player_state_value(victim_pid, "shield_dur", victim_obj.network_shield_dur);
+	var victim_bot = victim_obj.object_index == oBot;
+	var armour_id = victim_bot ? victim_obj.ArmourID : server_player_state_value(victim_pid, "armour_id", victim_obj.network_armour_id);
+	var helmet_id = victim_bot ? victim_obj.HelmetID : server_player_state_value(victim_pid, "helmet_id", victim_obj.network_helmet_id);
+	var shield_id = victim_bot ? victim_obj.ShieldID : server_player_state_value(victim_pid, "shield_id", victim_obj.network_shield_id);
+	var armour_dur = victim_bot ? victim_obj.ArmourDurability[0] : server_player_state_value(victim_pid, "armour_dur", victim_obj.network_armour_dur);
+	var helmet_dur = victim_bot ? victim_obj.ArmourDurability[1] : server_player_state_value(victim_pid, "helmet_dur", victim_obj.network_helmet_dur);
+	var shield_dur = victim_bot ? victim_obj.ArmourDurability[2] : server_player_state_value(victim_pid, "shield_dur", victim_obj.network_shield_dur);
 
-	var suppressor_id = server_player_state_value(attacker_pid, "weapon_suppressor", ITEM.None);
+	var attacker = find_network_actor(attacker_pid);
+	var suppressor_id = instance_exists(attacker) && attacker.object_index == oBot
+		? attacker.attachments[attacker.WeaponPositionID][ATTACHMENTS.suppressor]
+		: server_player_state_value(attacker_pid, "weapon_suppressor", ITEM.None);
 	var suppressor_multiplier = 1;
 	if (item_type == "Weapon" && suppressor_id != ITEM.None) {
 		suppressor_multiplier = global.ItemIndex[# suppressor_id, ITEMSTATS.Defense];
@@ -2577,8 +2784,10 @@ function server_calculate_authoritative_hit(attacker_pid, victim_obj, hitbox_typ
 	var shot_distance = point_distance(attacker_x, attacker_y, impact_pos[0], impact_pos[1]);
 	var penetration_power = global.ItemIndex[# weapon_id, ITEMSTATS.PenetrationPower];
 	var damage = global.ItemIndex[# weapon_id, ITEMSTATS.Damage] * suppressor_multiplier;
-	if (item_type == "Weapon" && projectile_id >= 0 && ds_map_exists(oNetworkManager.projectiles_seen, projectile_id)) {
-		var projectile_data = ds_map_find_value(oNetworkManager.projectiles_seen, projectile_id);
+	if (victim_bot && global.ItemIndex[# weapon_id, ITEMSTATS.WeaponTypeClass] == WEAPON_CLASS.KNIFE
+	&& apply_stealth_damage(victim_obj)) damage *= STEALTH_DMG_MOD;
+	if (item_type == "Weapon" && projectile_id >= 0 && ds_map_exists(oNetworkManager.projectiles_seen, projectile_network_key(attacker_pid, projectile_id))) {
+		var projectile_data = ds_map_find_value(oNetworkManager.projectiles_seen, projectile_network_key(attacker_pid, projectile_id));
 		damage *= projectile_data.steroids_multiplier;
 	}
 	damage = damage * global.ItemIndex[# weapon_id, ITEMSTATS.damage_drop](shot_distance) / (penetration_damage + 1);
@@ -2608,12 +2817,21 @@ function server_calculate_authoritative_hit(attacker_pid, victim_obj, hitbox_typ
 	result.hit_spd_mod = 1 - aim_punch_modifier;
 
 	var shield_modifier = 1;
-	var victim_weapon_id = server_player_state_value(victim_pid, "weapon_id", victim_obj.network_weapon_id);
+	var victim_weapon_id = victim_bot ? victim_obj.WeaponID[victim_obj.WeaponPositionID] : server_player_state_value(victim_pid, "weapon_id", victim_obj.network_weapon_id);
 	var shield_equipped = victim_obj.shield_equip;
 	if (victim_weapon_id != ITEM.None && global.ItemIndex[# victim_weapon_id, ITEMSTATS.Type] == "Shield") {
 		shield_equipped = true;
 	}
-	if (shield_equipped && shield_dur > 0) {
+	var shield_source_x = shot_start[0];
+	var shield_source_y = shot_start[1];
+	if (!is_server_laser && instance_exists(attacker) && (item_type == "Weapon"
+	|| global.ItemIndex[# weapon_id, ITEMSTATS.WeaponTypeClass] == WEAPON_CLASS.KNIFE)) {
+		shield_source_x = attacker.x;
+		shield_source_y = attacker.y;
+	}
+	var shield_blocks = shield_equipped && shield_dur > 0
+		&& shield_blocks_hit(victim_obj, shield_source_x, shield_source_y);
+	if (shield_blocks) {
 		shield_modifier = global.ItemIndex[# shield_id, ITEMSTATS.Defense];
 	}
 
@@ -2624,7 +2842,7 @@ function server_calculate_authoritative_hit(attacker_pid, victim_obj, hitbox_typ
 		result.hit_spd_mod = 1;
 	}
 
-	if (shield_equipped && shield_dur > 0) {
+	if (shield_blocks) {
 		shield_dur = max(shield_dur - (final_damage / 50 / global.ItemIndex[# shield_id, ITEMSTATS.Defense]), 0);
 	}
 
@@ -2645,27 +2863,39 @@ function server_process_hit(attacker_pid, victim_pid, client_damage, hitbox_type
     with (oNetworkManager) {
 		if (!is_server || round_resolved) return;
 
-        var victim_obj = find_instance_by_network_id(oPlayer, victim_pid);
+        var victim_obj = find_network_actor(victim_pid);
         if (!instance_exists(victim_obj)) return;
 		if (victim_obj.stats.Team == TEAM.NONE) return;
+		if (victim_obj.object_index == oPlayer) {
+			var victim_godmode = victim_pid == my_pid ? global.GodMode
+				: server_player_state_value(victim_pid, "godmode", false);
+			if (victim_godmode) return;
+		}
 		if (attacker_pid >= 0) {
-			var living_attacker = find_instance_by_network_id(oPlayer, attacker_pid);
-			if (!instance_exists(living_attacker) || living_attacker.stats.Team == TEAM.NONE) return;
+			var living_attacker = find_network_actor(attacker_pid);
+			if (instance_exists(living_attacker)) {
+				if (living_attacker.stats.Team == TEAM.NONE) return;
+			} else if (!(server_local_authority && attacker_pid >= 256)) return;
 		}
 
 		if (weapon_id != ITEM.Bomb && weapon_id != ITEM.molotov) {
 			var attacker_data = ds_map_find_value(player_states, attacker_pid);
 			if (!is_undefined(attacker_data)) {
 				var attacker_hp = ds_map_find_value(attacker_data, "hp");
-				if (!is_undefined(attacker_hp) && attacker_hp <= 0) return;
+				if (!is_undefined(attacker_hp) && attacker_hp <= 0 && projectile_id < 0 && !server_local_authority) return;
 			}
 		}
 
-        if (!server_validate_hit_projectile(attacker_pid, projectile_id, weapon_id)) {
+        if (!server_validate_hit_projectile(attacker_pid, projectile_id, weapon_id, victim_pid)) {
 			var server_laser_hit = server_local_authority && attacker_pid == -1 && weapon_id == ITEM.laser;
-            if (!(server_local_authority && !server_valid_weapon_id(weapon_id) && server_valid_server_damage_item(weapon_id)) && !server_laser_hit) return;
+            if (!(server_local_authority && projectile_id < 0 && server_valid_server_damage_item(weapon_id)) && !server_laser_hit) return;
         }
 		
+		if (victim_obj.object_index == oBot) {
+			server_process_bot_hit(attacker_pid, victim_obj, hitbox_type, impact_pos, weapon_id, penetration_damage, shot_start, projectile_id, server_local_authority);
+			return;
+		}
+
 		var player_data = ds_map_find_value(player_states, victim_pid);
         if (is_undefined(player_data)) {
             player_data = ds_map_create();
@@ -2706,31 +2936,7 @@ function server_process_hit(attacker_pid, victim_pid, client_damage, hitbox_type
 
 		if (current_hp > 0 && new_hp <= 0) {
 			server_release_machine_gun(victim_pid);
-			var attacker_obj = find_instance_by_network_id(oPlayer, attacker_pid);
-			var is_team_kill = instance_exists(attacker_obj)
-				&& attacker_obj.stats.Team == victim_obj.stats.Team;
-			if (!is_team_kill) award_damage_assists(victim_obj, attacker_pid);
-			var victim_stats = ds_map_find_value(player_stats, victim_pid);
-			if (!is_undefined(victim_stats)) {
-				ds_map_set(victim_stats, "Deaths", server_player_stat_value(victim_stats, "Deaths") + 1);
-			}
-			if (victim_pid == my_pid) global.game_struct.Match_deaths++;
-			if (attacker_pid >= 0 && attacker_pid != victim_pid) {
-				var attacker_stats = ds_map_find_value(player_stats, attacker_pid);
-				if (!is_undefined(attacker_stats)) {
-					var previous_money = server_player_stat_value(attacker_stats, "Money");
-					var new_money = is_team_kill
-						? max(0, previous_money - TEAM_KILL_PENALTY)
-						: previous_money + global.ItemIndex[# weapon_id, ITEMSTATS.reward];
-					ds_map_set(attacker_stats, "Money", new_money);
-					if (!is_team_kill) ds_map_set(attacker_stats, "Kills", server_player_stat_value(attacker_stats, "Kills") + 1);
-					if (attacker_pid == my_pid) {
-						global.player_stats.Money = new_money;
-						if (!is_team_kill) global.game_struct.Match_kills++;
-					}
-					if (!is_team_kill && instance_exists(attacker_obj)) attacker_obj.stats.Kills++;
-				}
-			}
+			var is_team_kill = server_reward_actor_kill(attacker_pid, victim_obj, weapon_id);
 			ds_map_set(player_data, "weapon_id", ITEM.None);
 			ds_map_set(player_data, "item_use_id", ITEM.None);
 			var clear_equipment = ["helmet", "armour", "shield"];
@@ -2780,28 +2986,7 @@ function server_process_hit(attacker_pid, victim_pid, client_damage, hitbox_type
 			if (!is_team_kill) server_check_round_end();
         }
 
-        buffer_seek(send_buffer, buffer_seek_start, 0);
-        buffer_write(send_buffer, buffer_u8,  PACKET.HIT);
-        buffer_write(send_buffer, buffer_u32, send_sequence++);
-        buffer_write(send_buffer, buffer_u8, attacker_pid < 0 ? 255 : attacker_pid);
-		buffer_write(send_buffer, buffer_u8, victim_pid);
-		buffer_write(send_buffer, buffer_f16, damage);
-		buffer_write(send_buffer, buffer_u16, weapon_id);
-		buffer_write(send_buffer, buffer_u8,  hitbox_type);
-        buffer_write(send_buffer, buffer_f16, impact_pos[0]);
-        buffer_write(send_buffer, buffer_f16, impact_pos[1]);
-		buffer_write(send_buffer, buffer_f16, hit_spd_mod);
-		buffer_write(send_buffer, buffer_f16, aimpunch_modifier);
-		buffer_write(send_buffer, buffer_f16, equip_dur[0]);
-		buffer_write(send_buffer, buffer_f16, equip_dur[1]);
-		buffer_write(send_buffer, buffer_f16, equip_dur[2]);
-
-        var k = ds_map_find_first(clients);
-        var n = ds_map_size(clients);
-        for (var i = 0; i < n; i++) {
-            sent_server_udp(server_socket, k, send_buffer);
-            k = ds_map_find_next(clients, k);
-        }
+		server_broadcast_hit(attacker_pid, victim_pid, damage, weapon_id, hitbox_type, impact_pos, hit_spd_mod, aimpunch_modifier, equip_dur, new_hp);
     }
 }
 
@@ -2809,8 +2994,8 @@ function handle_hit_server(socket_key) {
     with (oNetworkManager) {
         if (!ds_map_exists(clients, socket_key)) return;
 
-        var attacker_pid_claim = buffer_read(receive_buffer, buffer_u8);
-        var victim_pid   = buffer_read(receive_buffer, buffer_u8);
+        var attacker_pid_claim = buffer_read(receive_buffer, buffer_u16);
+        var victim_pid   = buffer_read(receive_buffer, buffer_u16);
         var client_damage = buffer_read(receive_buffer, buffer_f16);
         var projectile_id = buffer_read(receive_buffer, buffer_s32);
         var weapon_id = buffer_read(receive_buffer, buffer_u16);
@@ -3051,6 +3236,8 @@ function handle_init_sync_server(socket_id) {
 			buffer_write(send_buffer, buffer_u16, weapon_ammo);
 			buffer_write(send_buffer, buffer_u16, weapon_clip_ammo);
 			buffer_write(send_buffer, buffer_u16, item_use_id);
+			var reload_count = ds_map_find_value(player_data, "reload_effect_count");
+			buffer_write(send_buffer, buffer_u32, is_undefined(reload_count) ? 0 : reload_count);
 
 			p_key = ds_map_find_next(player_states, p_key);
         }
@@ -3059,5 +3246,8 @@ function handle_init_sync_server(socket_id) {
 		server_send_match_state(socket_id);
 		server_send_machine_gun_snapshots(socket_id);
 		server_send_laser_snapshots(socket_id);
+		server_send_bot_snapshots(socket_id);
+		server_send_grenade_snapshots(socket_id);
+		server_send_interest_hostages(socket_id);
     }
 }

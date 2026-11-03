@@ -1,4 +1,5 @@
 /// @description Check other enemies
+if (network_visual_only) exit;
 if(stats.Health_points <= 0){
 	exit;
 }

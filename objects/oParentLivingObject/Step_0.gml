@@ -38,7 +38,7 @@ if (place_meeting(x, y, oWater)) {
 #endregion
 
 if(col_timer > -1){ col_timer --; }
-if(object_index == oBot && col_timer == -1){
+if(object_index == oBot && col_timer == -1 && (!IS_NET || oNetworkManager.is_server)){
 	
 	#region Wall collision
 	col_timer = col_time;
@@ -74,6 +74,7 @@ if(check_vis_timer > -1){ check_vis_timer --; }
 if(check_vis_timer == -1){
 	check_vis_timer = check_vis_time;
 	var observer = global.local_player;
+	if (instance_exists(oDraw) && oDraw.spectating && instance_exists(oDraw.spectate_target)) observer = oDraw.spectate_target;
 	var is_target = (object_index == oBot) || (object_index == oPlayer && is_remote);
 
 	// lokální hráč je vždy viditelný
@@ -83,19 +84,25 @@ if(check_vis_timer == -1){
 	}else if (is_target) {
 
 	    if (!global.enemy_visibility) {
-			var observer_ax = real(observer.ax), observer_ay = real(observer.ay);
-			var observer_bx = real(observer.bx), observer_by = real(observer.by);
-			var observer_cx = real(observer.cx), observer_cy = real(observer.cy);
+			var in_fov;
+			if (observer == global.local_player) {
+				var observer_ax = real(observer.ax), observer_ay = real(observer.ay);
+				var observer_bx = real(observer.bx), observer_by = real(observer.by);
+				var observer_cx = real(observer.cx), observer_cy = real(observer.cy);
 
-			var in_fov =
-		        point_in_triangle(bbox_left,  bbox_top,    observer_ax, observer_ay, observer_bx, observer_by, observer_cx, observer_cy) ||
-		        point_in_triangle(bbox_right, bbox_top,    observer_ax, observer_ay, observer_bx, observer_by, observer_cx, observer_cy) ||
-		        point_in_triangle(bbox_left,  bbox_bottom, observer_ax, observer_ay, observer_bx, observer_by, observer_cx, observer_cy) ||
-		        point_in_triangle(bbox_right, bbox_bottom, observer_ax, observer_ay, observer_bx, observer_by, observer_cx, observer_cy);
+				in_fov =
+			        point_in_triangle(bbox_left,  bbox_top,    observer_ax, observer_ay, observer_bx, observer_by, observer_cx, observer_cy) ||
+			        point_in_triangle(bbox_right, bbox_top,    observer_ax, observer_ay, observer_bx, observer_by, observer_cx, observer_cy) ||
+			        point_in_triangle(bbox_left,  bbox_bottom, observer_ax, observer_ay, observer_bx, observer_by, observer_cx, observer_cy) ||
+			        point_in_triangle(bbox_right, bbox_bottom, observer_ax, observer_ay, observer_bx, observer_by, observer_cx, observer_cy);
+			} else {
+				in_fov = abs(angle_difference(point_direction(observer.x, observer.y, x, y), observer.RotationAngle)) <= global.FieldOfView;
+			}
 
 	        var force_visible = stats.Health_points <= 0 || (object_index == oBot && (State == STATES.ThrowGrenade || State == STATES.LayDownLandMine || HPTimer != -1));
 	        if (in_fov || force_visible) {
-				var ignore_machine_gun_floor = observer.moving_state == STATES_PLAYER.machine_gun_state;
+				var ignore_machine_gun_floor = (observer.object_index == oBot ? observer.State == STATES.MACHINE_GUN : observer.moving_state == STATES_PLAYER.machine_gun_state)
+					|| (object_index == oBot && State == STATES.MACHINE_GUN);
 				var tile_blocks_view = tile_blocks_target_view(
 					observer.x, observer.y,
 					x, y,
@@ -106,7 +113,10 @@ if(check_vis_timer == -1){
 				var col_smoke = collision_line(x, y, observer.x, observer.y, oSmokeTile,  true, false);
 
 	            if (tile_blocks_view || col_smoke != noone) {
-					if (Visible && VisibilityTimer == -1)
+					if (object_index == oBot && State == STATES.MACHINE_GUN) {
+						Visible = false;
+						VisibilityTimer = 0;
+					} else if (Visible && VisibilityTimer == -1)
 						VisibilityTimer = VisibilityTime;
 				}else{
 					Visible = true;

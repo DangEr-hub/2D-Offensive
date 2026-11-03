@@ -1,3 +1,4 @@
+if(IS_NET) exit;
 if(!instance_exists(oDraw) || !oDraw.spectating || !instance_exists(oDraw.spectate_target)) exit;
 if(oDraw.spectate_target.stats.Team != global.local_player.stats.Team
 || (instance_exists(oGameController) && oGameController.round_ended)) exit;

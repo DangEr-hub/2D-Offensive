@@ -1,8 +1,10 @@
 if (IS_NET && operator_pid >= 0 && !instance_exists(stats.Object)) {
-	var network_operator = find_instance_by_network_id(oPlayer, operator_pid);
+	var network_operator = find_network_actor(operator_pid);
 	if (instance_exists(network_operator)) {
 		stats.Object = network_operator;
-		if (network_operator.is_local) {
+		if (network_operator.object_index == oBot) {
+			network_operator.machine_gun_object = id;
+		} else if (network_operator.is_local) {
 			mount_local_player_to_machine_gun(network_operator, id);
 		} else {
 			var mount_pos = local_to_world(0, 96, image_angle, id);

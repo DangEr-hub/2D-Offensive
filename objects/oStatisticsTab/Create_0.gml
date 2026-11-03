@@ -5,7 +5,7 @@ tab_height = max(512 * global.gui_scale, 768);
 draw_set_font(set_font("GUI_small"));
 zui_set_size(tab_width, tab_height);
 
-text_gap = sprite_get_height(spr_Icons) * 1.1 * global.gui_scale;
+text_gap = sprite_get_height(spr_Icons) * global.gui_scale;
 content_left = zui_get_width() * .16;
 column_width = zui_get_width() * .36;
 content_title_y = max(75, 64 * global.gui_scale);
@@ -227,33 +227,54 @@ with(zui_create(statistics_x, content_title_y + text_gap * 5, objUILabel)){
 
 with(zui_create(statistics_x, content_title_y + text_gap * 6, objUILabel)){
 	icon_sprite_index = spr_Icons;
+	icon_image_index = ICON.headshot_percentage;
+	color = c_white;
+	caption = "Headshots: " + string(global.player_stats.Headshots);
+}
+
+with(zui_create(statistics_x, content_title_y + text_gap * 7, objUILabel)){
+	icon_sprite_index = spr_Icons;
+	icon_image_index = ICON.headshot_percentage;
+	color = c_white;
+	caption = "Headshot hits: " + string(global.player_stats.Headshot_hits);
+}
+
+with(zui_create(statistics_x, content_title_y + text_gap * 8, objUILabel)){
+	icon_sprite_index = spr_Icons;
+	icon_image_index = ICON.headshot_percentage;
+	color = c_white;
+	caption = "Headhit percentage: " + string_format(global.player_stats.Get_headhit_percentage(), 0, 1) + " %";
+}
+
+with(zui_create(statistics_x, content_title_y + text_gap * 9, objUILabel)){
+	icon_sprite_index = spr_Icons;
 	icon_image_index = ICON.accuracy;
 	color = c_white;
 	caption = "Accuracy: " + string_format(global.player_stats.Get_accuracy(), 0, 1) + "%";
 }
 
-with(zui_create(statistics_x, content_title_y + text_gap * 7, objUILabel)){
+with(zui_create(statistics_x, content_title_y + text_gap * 10, objUILabel)){
 	icon_sprite_index = spr_Icons;
 	icon_image_index = ICON.game;
 	color = c_white;
 	caption = "Finished games: " + string(global.game_struct.Played_games);
 }
 
-with(zui_create(statistics_x, content_title_y + text_gap * 8, objUILabel)){
+with(zui_create(statistics_x, content_title_y + text_gap * 11, objUILabel)){
 	icon_sprite_index = spr_Icons;
 	icon_image_index = ICON.won_game;
 	color = c_white;
 	caption = "Won games: " + string(global.game_struct.Won_games);
 }
 
-with(zui_create(statistics_x, content_title_y + text_gap * 9, objUILabel)){
+with(zui_create(statistics_x, content_title_y + text_gap * 12, objUILabel)){
 	icon_sprite_index = spr_Icons;
 	icon_image_index = ICON.lost_game;
 	color = c_white;
 	caption = "Lost games: " + string(global.game_struct.Lost_games);
 }
 
-with(zui_create(statistics_x, content_title_y + text_gap * 10, objUILabel)){
+with(zui_create(statistics_x, content_title_y + text_gap * 13, objUILabel)){
 	icon_sprite_index = spr_Icons;
 	icon_image_index = ICON.tied_game;
 	color = c_white;

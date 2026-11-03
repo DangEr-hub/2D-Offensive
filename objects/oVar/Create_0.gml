@@ -27,6 +27,30 @@ global.bomb_planter_pid = -1;
 
 
 global.translates = {
+    Port: { cz: "Port", en: "Port" },
+    Port_range_error: { cz: "Zadej port 49152–65535.", en: "Enter a port from 49152 to 65535." },
+    Key_Shift: { cz: "Shift", en: "Shift" },
+    Key_Ctrl: { cz: "Ctrl", en: "Ctrl" },
+    Key_Left_Ctrl: { cz: "Levý Ctrl", en: "Left Ctrl" },
+    Key_Right_Ctrl: { cz: "Pravý Ctrl", en: "Right Ctrl" },
+    Key_Left_Shift: { cz: "Levý Shift", en: "Left Shift" },
+    Key_Right_Shift: { cz: "Pravý Shift", en: "Right Shift" },
+    Key_Alt: { cz: "Alt", en: "Alt" },
+    Key_Left_Alt: { cz: "Levý Alt", en: "Left Alt" },
+    Key_Right_Alt: { cz: "Pravý Alt", en: "Right Alt" },
+    Key_Space: { cz: "Mezerník", en: "Space" },
+    Key_Esc: { cz: "Esc", en: "Esc" },
+    Key_Enter: { cz: "Enter", en: "Enter" },
+    Key_Tab: { cz: "Tab", en: "Tab" },
+    Key_Backspace: { cz: "Zpět", en: "Backspace" },
+    Key_Up: { cz: "Nahoru", en: "Up" },
+    Key_Down: { cz: "Dolů", en: "Down" },
+    Key_Left: { cz: "Vlevo", en: "Left" },
+    Key_Right: { cz: "Vpravo", en: "Right" },
+    Key_LMB: { cz: "Levé tlačítko myši", en: "LMB" },
+    Key_RMB: { cz: "Pravé tlačítko myši", en: "RMB" },
+    Key_MMB: { cz: "Prostřední tlačítko myši", en: "MMB" },
+    Key_Unknown: { cz: "Neznámá klávesa", en: "Unknown" },
     Main_menu: { cz: "Hlavní nabídka", en: "Main menu" },
     Play_unranked: { cz: "Nehodnocená hra", en: "Play unranked" },
     Play_ranked: { cz: "Hodnocená hra", en: "Play ranked" },
@@ -89,15 +113,17 @@ global.translates = {
     Kills: { cz: "Zabití", en: "Kills" },
     Assists: { cz: "Asistence", en: "Assists" },
     Deaths: { cz: "Úmrtí", en: "Deaths" },
-    Headshots: { cz: "Zásahy do hlavy", en: "Headshots" },
-    Headshot_percentage: { cz: "Podíl zásahů do hlavy", en: "Headshot percentage" },
+    Headshots: { cz: "Zabití headshotem", en: "Headshot kills" },
+    Headshot_hits: { cz: "Zásahy do hlavy", en: "Headshot hits" },
+    Headhit_percentage: { cz: "Podíl zásahů do hlavy", en: "Head hit percentage" },
+    Headshot_percentage: { cz: "Podíl zabití headshotem", en: "Headshot kill percentage" },
     Accuracy: { cz: "Přesnost", en: "Accuracy" },
     Finished_games: { cz: "Odehrané hry", en: "Finished games" },
     Won_games: { cz: "Vyhrané hry", en: "Won games" },
     Lost_games: { cz: "Prohrané hry", en: "Lost games" },
     Tied_games: { cz: "Remízy", en: "Tied games" },
     Total_kills: { cz: "Celkem zabití", en: "Total kills" },
-    Total_headshots: { cz: "Celkem zásahů do hlavy", en: "Total headshots" },
+    Total_headshots: { cz: "Celkem zabití headshotem", en: "Total headshot kills" },
     Time_alive: { cz: "Čas naživu", en: "Time alive" },
     Average_playing_time: { cz: "Průměrná doba hraní", en: "Average playing time" },
     Rank: { cz: "Hodnost", en: "Rank" },
@@ -119,6 +145,7 @@ global.translates = {
     Units_per_second: { cz: "jednotek·s⁻¹", en: "units·s⁻¹" },
     Units_per_shot: { cz: "jednotek na výstřel", en: "units per shot" },
     Per_shot: { cz: "na výstřel", en: "per shot" },
+	of_base_inaccuracy: { cz: "základního rozptylu", en: "of base spread"},
     Safety: { cz: "Pojistka", en: "Safety" },
     Semi: { cz: "Poloautomatická", en: "Semi" },
     Burst: { cz: "Dávka", en: "Burst" },
@@ -180,7 +207,7 @@ global.translates = {
     Class: { cz: "Třída", en: "Class" },
     Type: { cz: "Typ", en: "Type" },
     Moving_spread_increase: { cz: "Rozptyl při pohybu", en: "Moving spread increase" },
-    Kickback_spread_increase: { cz: "Rozptyl při zpětném rázu", en: "Kickback spread increase" },
+    Kickback_spread_increase: { cz: "Rozptyl při střelbě", en: "Kickback spread increase" },
     Complex_recoil: { cz: "Složitý zpětný ráz", en: "Complex recoil" },
     Caliber: { cz: "Ráže", en: "Caliber" },
     Crosshair_vertical_recoil: { cz: "Vertikální zpětný ráz zaměřovače", en: "Crosshair vertical recoil" },
@@ -273,6 +300,7 @@ global.translates = {
     Gauges: { cz: "Broková ráže", en: "Gauges" },
     Rocket: { cz: "Raketa", en: "Rocket" },
 	Bomb_planted: { cz: "Bomba položena", en: "Bomb planted"},
+	Host_not_responding: { cz: "Server neodpovídá", en: "Server is not responding"},
     Sources_description: { cz: "Inspirace: Counter-Strike, CS2D\n, Unturned a Endless war 4.\nProhlášení o použití AI:\nTento projekt vzniká s pomocí AI,\nkonkrétně agenta ChatGPT Codex.\nJsem hobby programátor v GML\ns vlastním životem a prací. AI mi\npomáhá rychleji realizovat nápady\na přidávat do 2D Offensive věci,\nkteré bych těžko zvládl sám.", en: "Inspired by Counter-Strike, CS2D \n, Unturned and Endless war 4.\nDeclaration of AI usage:\nThis project, as many things in 2026, \nis developed with help of an AI, \nconcretely ChatGPT codex agent.\nI am just a hobby GML programmer\nwith his own life and job. AI speeds up\nimplementing ideas or even helps to\nimplement ideas that I have never imagined\nadding in 2D Offensive." },
     Items: array_create(ITEM.Total)
 };
@@ -309,6 +337,7 @@ global.player_stats = {
 	Name: "DangEr",
 	All_shots: 0,
 	Headshots: 0,
+	Headshot_hits: 0,
 	Kills: 0,
 	Assists: 0,
 	Hit_shots: 0,
@@ -327,6 +356,9 @@ global.player_stats = {
     },
 	Get_headshot_percentage: function() {
 		return (Kills != 0) ? (Headshots / Kills) * 100 : 0;
+	},
+	Get_headhit_percentage: function() {
+		return (Hit_shots > 0) ? (Headshot_hits / Hit_shots) * 100 : 0;
 	},
 	Get_accuracy: function() {
 		return (All_shots > 0) ? clamp(Hit_shots / All_shots * 100, 0, 100) : 0;
@@ -473,34 +505,29 @@ global.MapProperties[# MAP.Desert, MAP_STAT.MaxFriends] = 5;
 global.MapProperties[# MAP.Desert, MAP_STAT.Tile] = spr_Desert;
 
 var desert_enemy_areas = ds_map_create();
-ds_map_add(desert_enemy_areas, "firstboxarea", [100, 750, 450, 1200, 4]); //x1, y1, x2, y2, enemy number
+ds_map_add(desert_enemy_areas, "firstboxarea", [100, 750, 450, 1200, 3]); //x1, y1, x2, y2, enemy number
 ds_map_add(desert_enemy_areas, "firstboxarea2", [450, 1000, 1000, 1200, 1]); //x1, y1, x2, y2, enemy number
 ds_map_add(desert_enemy_areas, "firstboxarea3", [750, 1050, 1050, 1550, 2]); //x1, y1, x2, y2, enemy number
 ds_map_add(desert_enemy_areas, "fencearea1", [1150, 1250, 1900, 1550, 3]); //x1, y1, x2, y2, enemy number
-ds_map_add(desert_enemy_areas, "fencearea2", [1430, 1540, 1950, 1750, 3]); //x1, y1, x2, y2, enemy number
+ds_map_add(desert_enemy_areas, "fencearea2", [1430, 1540, 1950, 1750, 2]); //x1, y1, x2, y2, enemy number
 ds_map_add(desert_enemy_areas, "buildingarea1", [590, 100, 1200, 350, 4]); //x1, y1, x2, y2, enemy number
 ds_map_add(desert_enemy_areas, "treearea", [1700, 670, 2100, 1030, 4]); //x1, y1, x2, y2, enemy number
-ds_map_add(desert_enemy_areas, "treearea", [150, 1500, 650, 2500, 7]); //x1, y1, x2, y2, enemy number
-//ds_map_add(desert_enemy_areas, "area2", [900, 1200, 1500, 1800, 3]);
-//ds_map_add(desert_enemy_areas, "area3", [900, 100, 1900, 500, 5]);
-//ds_map_add(desert_enemy_areas, "area4", [2300, 400, 3000, 1000, 5]);
-//ds_map_add(desert_enemy_areas, "area5", [2000, 1000, 2900, 1500, 5]);
+ds_map_add(desert_enemy_areas, "boxarea", [150, 1500, 650, 2500, 5]); //x1, y1, x2, y2, enemy number
 var desert_friend_areas = ds_map_create();
 ds_map_add(desert_friend_areas, "area1", [1000, 590, 1700, 1000, 3]); //x1, y1, x2, y2, enemy number
-//ds_map_add(desert_friend_areas, "area2", [900, 1200, 1500, 1800, 3]);
-//ds_map_add(desert_friend_areas, "area3", [900, 100, 1900, 500, 5]);
 global.MapProperties[# MAP.Desert, MAP_STAT.EnemyAreas] = desert_enemy_areas;
 global.MapProperties[# MAP.Desert, MAP_STAT.FriendAreas] = desert_friend_areas;
 
 var desert_bomb_areas = ds_map_create();
-ds_map_add(desert_bomb_areas, "area1", [3300, 1800, 3800, 2200]); //x1, y1, x2, y2
-ds_map_add(desert_bomb_areas, "area2", [2700, 0, 3800, 500]);
+ds_map_add(desert_bomb_areas, "area1", [3400, 2600, 4000, 3000]); //x1, y1, x2, y2
+//ds_map_add(desert_bomb_areas, "area2", [2700, 0, 3800, 500]);
 global.MapProperties[# MAP.Desert, MAP_STAT.BombAreas] = desert_bomb_areas;
 
 var desert_hostage_areas = ds_map_create();
-ds_map_add(desert_hostage_areas, "area1", [200, 1200, 500, 1400]); //x1, y1, x2, y2
-ds_map_add(desert_hostage_areas, "area2", [800, 1700, 1000, 2000]);
+ds_map_add(desert_hostage_areas, "area1", [4100, 2600, 4400, 3000]); //x1, y1, x2, y2
+//ds_map_add(desert_hostage_areas, "area2", [800, 1700, 1000, 2000]);
 global.MapProperties[# MAP.Desert, MAP_STAT.HostageAreas] = desert_hostage_areas;
+
 
 
 global.MapProperties[# MAP.RainForest, MAP_STAT.Name] = "Rain forest";
@@ -538,6 +565,7 @@ ds_map_add(rainforest_hostage_areas, "area1", [200, 1200, 500, 1400]); //x1, y1,
 ds_map_add(rainforest_hostage_areas, "area2", [800, 1700, 1000, 2000]);
 global.MapProperties[# MAP.RainForest, MAP_STAT.HostageAreas] = rainforest_hostage_areas;
 
+
 global.MapProperties[# MAP.City, MAP_STAT.MapStartColor] = c_white;
 global.MapProperties[# MAP.City, MAP_STAT.Name] = "City";
 global.MapProperties[# MAP.City, MAP_STAT.MapEndColor] = c_orange;
@@ -571,6 +599,7 @@ var city_hostage_areas = ds_map_create();
 ds_map_add(city_hostage_areas, "area1", [200, 1200, 500, 1400]); //x1, y1, x2, y2
 ds_map_add(city_hostage_areas, "area2", [800, 1700, 1000, 2000]);
 global.MapProperties[# MAP.City, MAP_STAT.HostageAreas] = city_hostage_areas;
+
 
 
 global.MapProperties[# MAP.Nuclear, MAP_STAT.MapStartColor] = c_white;
@@ -609,6 +638,7 @@ global.MapProperties[# MAP.Nuclear, MAP_STAT.HostageAreas] = nuclear_hostage_are
 
 
 
+
 enum KEY{
 	Up, Left, Down, Right,
 	Inventory, PickUp, CycleLeft,
@@ -618,7 +648,7 @@ enum KEY{
 	BuyMenu, DropWeapon, Console,
 	KnifeLight, KnifeHeavy, UseItem, Scope,
 	Scoreboard, HostageTake, Defuse, Door,
-	BotInfo, Run, Walk, Interact, TakeBot,
+	BotInfo, Run, Walk, Interact, TakeBot, Brake,
 	Total
 }
 
@@ -633,7 +663,7 @@ ds_list_add(
 	ord("B"), ord("G"), 192,
 	mb_left, mb_right, mb_left, mb_right,
 	vk_tab, vk_space, vk_space, vk_space,
-	vk_shift, vk_lcontrol, vk_shift, vk_space, ord("E")
+	vk_shift, vk_lcontrol, vk_shift, vk_space, ord("E"), vk_shift
 );
 
 global.DefaultKeyBinds = ds_list_create();
@@ -651,7 +681,8 @@ enum STATES_PLAYER{
 	none_state,
 	prone_state,
 	machine_gun_state,
-	mortar_state
+	mortar_state,
+	car_state
 }
 
 enum HITBOX{
@@ -702,7 +733,8 @@ enum STATES{
 	FleeDanger,
 	Prone,
 	MACHINE_GUN,
-	Walk
+	Walk,
+	Shielding
 }
 
 rank_database();
@@ -724,9 +756,9 @@ global.translates.Items[ITEM.MilitaryHelm] = { Name: { cz: "Vojenská helma", en
 global.translates.Items[ITEM.MilitaryVest] = { Name: { cz: "Vojenská vesta", en: "Military vest" }, Desc: { cz: "Vojenská vesta snižuje poškození o " + string_format((1 - global.ItemIndex[# ITEM.MilitaryVest, ITEMSTATS.Defense]) * 100, 0, 1) + " %. Poskytuje solidní ochranu proti středně silným hrozbám a přitom příliš neomezuje pohyb.", en: "Enhanced with " + string_format((1 - global.ItemIndex[# ITEM.MilitaryVest, ITEMSTATS.Defense]) * 100, 0, 1) + "% damage reduction, this robust military vest provides significant protection against moderate threats, balancing defense with agility." } };
 global.translates.Items[ITEM.SSG08] = { Name: { cz: "SSG 08", en: "SSG 08" }, Desc: { cz: "Přesná odstřelovací puška. Její nižší poškození vyžaduje pečlivé míření, ale zkušeného střelce odmění spolehlivými zásahy na dlouhou vzdálenost.", en: "SSG08 is a precision sniper rifle known for its deadly accuracy. While it offers unmatched precision, its lower damage requires skilled shooters to make each shot count, making it a challenging yet rewarding choice on the battlefield." } };
 global.translates.Items[ITEM.HEGrenade] = { Name: { cz: "Tříštivý granát", en: "HE grenade" }, Desc: { cz: "Výbušný granát působí vysoké poškození v širokém okolí. Hodí se k likvidaci skupin nepřátel i k zajištění důležitých míst. Zacházej s ním opatrně.", en: "Designed for maximum impact, it delivers lethal damage over a broad radius, perfect for neutralizing enemy clusters or securing critical spaces. Handle with care; its potent blast is as swift as it is fierce." } };
-global.translates.Items[ITEM.MAC11] = { Name: { cz: "MAC11", en: "MAC11" }, Desc: { cz: "Lehký samopal s vysokou kadencí a výbornou pohyblivostí na krátkou vzdálenost. Nízké poškození a slabší průraznost překážek vyžadují rychlý pohyb.", en: "MAC11 is offering exceptional mobility in close-quarters combat, altough it has limited damage output and armor penetration. Has lightweight design and rapid rate of fire but requires skilled maneuvering to maximize its effectiveness while minimizing its drawbacks." } };
+global.translates.Items[ITEM.MAC11] = { Name: { cz: "MAC11", en: "MAC11" }, Desc: { cz: "Lehký samopal s vysokou kadencí a výbornou pohyblivostí. Nízké poškození a slabší průraznost překážek vyžadují rychlý pohyb.", en: "MAC11 is offering exceptional mobility in close-quarters combat, altough it has limited damage output and armor penetration. Has lightweight design and rapid rate of fire but requires skilled maneuvering to maximize its effectiveness while minimizing its drawbacks." } };
 global.translates.Items[ITEM.flashbang] = { Name: { cz: "Oslepující granát", en: "Flashbang" }, Desc: { cz: "Neletální granát oslepí a ohluší nepřátele. Naruší jejich orientaci a usnadní překvapivý postup.", en: "Disorient foes with this non-lethal flashbang. Its blinding flash and deafening bang disrupt enemy senses, ideal for stealthy advances." } };
-global.translates.Items[ITEM.SG550] = { Name: { cz: "SIG SG550", en: "SIG SG550" }, Desc: { cz: "SIG 550 má předem nasazený zaměřovač a nabízí dobrý dostřel i poškození. Silný zpětný ráz, nižší kadence a hmotnost však vyžadují přesnou střelbu.", en: "The SIG 550 comes equipped with a preattached scope, offering exceptional range and damage. However, its high recoil and slower rate of fire demand precision shooting, while its bulkier build limits movement speed. Ideal for those who excel in calculated, long-range engagements." } };
+global.translates.Items[ITEM.SG550] = { Name: { cz: "SIG SG550", en: "SIG SG550" }, Desc: { cz: "SIG 550 má předem nasazený zaměřovač a nabízí dobrý dostřel i poškození. Silný zpětný ráz a nižší kadence však vyžadují přesnou střelbu.", en: "The SIG 550 comes equipped with a preattached scope, offering exceptional range and damage. However, its high recoil and slower rate of fire demand precision shooting, while its bulkier build limits movement speed. Ideal for those who excel in calculated, long-range engagements." } };
 global.translates.Items[ITEM.NightVision] = { Name: { cz: "Noční vidění", en: "Night vision" }, Desc: { cz: "Brýle pro noční vidění zlepšují viditelnost za špatného osvětlení.", en: "Night Vision Goggles improve visibility in low-light environments." } };
 global.translates.Items[ITEM.HealingKit] = { Name: { cz: "Lékárnička", en: "Healing kit" }, Desc: { cz: "Lékárnička obnoví značnou část životů a pomůže přežít náročný střet.", en: "The Healing kit restores a substantial amount of health, providing crucial support during intense combat situations." } };
 global.translates.Items[ITEM.InfraredVision] = { Name: { cz: "Infračervené vidění", en: "Infrared vision" }, Desc: { cz: "Infračervené brýle usnadňují odhalování nepřátel ve tmě a poskytují výhodu při nočních akcích.", en: "Gain a tactical advantage in darkness with Infrared Vision Goggles. Spot enemies easily in low-light conditions and stay ahead in nighttime missions." } };
@@ -788,7 +820,7 @@ global.translates.Items[ITEM.laser] = { Name: { cz: "Laser", en: "Laser" }, Desc
 global.translates.Items[ITEM.AKM].Advantages = { cz: "+Vysoké poškození\n+Dlouhý dostřel\n+Rychlé tasení", en: "+High damage\n+High range\n+Fast equipping" };
 global.translates.Items[ITEM.AKM].Disadvantages = { cz: "-Velký rozptyl\n-Silný zpětný ráz", en: "-High bullet spread\n-High recoil" };
 global.translates.Items[ITEM.g36c].Advantages = { cz: "+Dlouhý dostřel\n+Vysoká průraznost\n+Nízký pokles poškození", en: "+High range\n+High penetration power\n+Low damage drop-off" };
-global.translates.Items[ITEM.g36c].Disadvantages = { cz: "-Velký rozptyl při spojité střelbě\n-Silný zpětný ráz\n-Dlouhé přebíjení", en: "-High kickback spread\n-High recoil\n-Long reloading" };
+global.translates.Items[ITEM.g36c].Disadvantages = { cz: "-Nepřesnost při spojité střelbě\n-Silný zpětný ráz\n-Dlouhé přebíjení", en: "-High kickback spread\n-High recoil\n-Long reloading" };
 global.translates.Items[ITEM.Scar].Advantages = { cz: "+Velmi malý pokles přesnosti\n+Velmi malý pokles poškození\n+Velká zásoba munice", en: "+Very low accuracy drop\n+Very low damage drop-off\n+High ammo capacity" };
 global.translates.Items[ITEM.Scar].Disadvantages = { cz: "-Nízká pohyblivost\n-Málo nábojů v zásobníku\n-Nízká průraznost", en: "-Bad mobility\n-Low clip ammo\n-Low penetration power" };
 global.translates.Items[ITEM.DesertEagle].Advantages = { cz: "+Vysoké poškození\n+Dlouhý dostřel\n+Vysoká průraznost", en: "+High damage\n+High range\n+High penetration power" };
@@ -803,13 +835,13 @@ global.translates.Items[ITEM.MP9].Advantages = { cz: "+Výborná průraznost\n+D
 global.translates.Items[ITEM.MP9].Disadvantages = { cz: "-Pomalé tasení\n-Silný zpětný ráz\n-Velký pokles poškození", en: "-Slow equip\n-High recoil\n-High damage drop-off" };
 global.translates.Items[ITEM.MP7].Advantages = { cz: "+Vysoké poškození\n+Výborná přesnost", en: "+High damage\n+Great accuracy" };
 global.translates.Items[ITEM.MP7].Disadvantages = { cz: "-Nízká průraznost\n-Velká nepřesnost při zpětném rázu\n-Velký pokles poškození na dálku", en: "-Low penetration power\n-High kickback inaccuracy\n-High damage drop-off" };
-global.translates.Items[ITEM.P90].Advantages = { cz: "+Velký zásobník\n+Vysoká průraznost", en: "+High ammo capacity\n+High penetration power" };
+global.translates.Items[ITEM.P90].Advantages = { cz: "+Kapacita zásobníku\n+Vysoká průraznost", en: "+High ammo capacity\n+High penetration power" };
 global.translates.Items[ITEM.P90].Disadvantages = { cz: "-Silný horizontální zpětný ráz\n-Nízká přesnost na dálku\n-Slabší pohyblivost na samopal", en: "-High horizontal recoil\n-High range inaccuracy\n-Bad mobility for SMG" };
 global.translates.Items[ITEM.SG550].Advantages = { cz: "+Dlouhý dostřel\n+Vysoké poškození\n+Vysoká průraznost", en: "+High range\n+High damage\n+High penetration power" };
 global.translates.Items[ITEM.SG550].Disadvantages = { cz: "-Nižší kadence\n-Silný zpětný ráz\n-Střední pohyblivost\n-Velký rozptyl", en: "-Lower rate of fire\n-High recoil\n-Moderate mobility\n-High bullet spread" };
 global.translates.Items[ITEM.Javelin].Advantages = { cz: "+Naváděné střely\n+Vysoké poškození", en: "+Homing projectiles\n+High damage" };
 global.translates.Items[ITEM.Javelin].Disadvantages = { cz: "-Velmi nízká pohyblivost\n-Nebezpečný výbuch\n-Jedna raketa na výstřel", en: "-Very bad mobility\n-Dangerous explosion\n-Only one rocket per shot" };
-global.translates.Items[ITEM.Glock].Advantages = { cz: "+Výborná pohyblivost\n+Velký zásobník", en: "-Great mobility\n-High magazine capacity" };
+global.translates.Items[ITEM.Glock].Advantages = { cz: "+Výborná pohyblivost\n+Kapacita zásobníku", en: "-Great mobility\n-High magazine capacity" };
 global.translates.Items[ITEM.Glock].Disadvantages = { cz: "-Nízké poškození\n-Nízká průraznost", en: "-Low damage\n-Low penetration power" };
 global.translates.Items[ITEM.MK18].Advantages = { cz: "+Dobrá pohyblivost\n+Malý rozptyl střel", en: "+Good mobility\n+Low bullet spread" };
 global.translates.Items[ITEM.MK18].Disadvantages = { cz: "-Nízká průraznost\n-Silný zpětný ráz", en: "-Low penetration power\n-High recoil" };

@@ -1,8 +1,8 @@
-function draw_crosshair(xx, yy){
+function draw_crosshair(xx, yy, dynamic_spread = true){
 	var previous_color = draw_get_color();
 	var previous_alpha = draw_get_alpha();
 	var spread = global.cs_conf.spread * global.cs_conf.scale;
-	var draw_center = global.cs_conf.dynamic && global.cs_conf.type != CS_TYPE.DOT && instance_exists(global.local_player);
+	var draw_center = dynamic_spread && global.cs_conf.dynamic && global.cs_conf.type != CS_TYPE.DOT && instance_exists(global.local_player);
 	if(draw_center){
 		var weapon_id = global.Inventory[# global.local_player.WeaponID, INDEX.slot_id];
 		var outward_shift = inaccuracy_formula(weapon_id, global.local_player) * 2;

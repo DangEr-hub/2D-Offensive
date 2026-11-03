@@ -2,23 +2,24 @@ candidate_bots = [];
 selected_index = -1;
 menu_button = noone;
 
-if(!instance_exists(global.local_player) || IS_NET){
+if(!instance_exists(global.local_player)){
 	instance_destroy();
 	exit;
 }
 
-var nearby_bots = ds_list_create();
-var bot_count = collision_circle_list(x, y, BOT_SELECT_RADIUS, oBot,
-	false, false, nearby_bots, true);
-for(var bot_index = 0; bot_index < bot_count; bot_index++){
-	var bot = nearby_bots[| bot_index];
-	if((bot.stats.Team == global.local_player.stats.Team || global.sudo)
-	&& bot.stats.Health_points > 0
-	&& point_distance(x, y, bot.x, bot.y) <= BOT_SELECT_RADIUS){
-		array_push(candidate_bots, bot);
+// Singleplayer drží okolní boty; multiplayer dovoluje sledovat živé spoluhráče na celé mapě.
+refresh_candidates = function(){
+	var center_actor = instance_exists(oDraw.spectate_target) ? oDraw.spectate_target : id;
+	if (IS_NET) candidate_bots = [];
+	with (oParentLivingObject) {
+		if ((object_index != oBot && (!IS_NET || object_index != oPlayer))
+		|| id == global.local_player || stats.Health_points <= 0
+		|| (stats.Team != global.local_player.stats.Team && !global.sudo)) continue;
+		if (!IS_NET && point_distance(x, y, center_actor.x, center_actor.y) > BOT_SELECT_RADIUS) continue;
+		if (!array_contains(other.candidate_bots, id)) array_push(other.candidate_bots, id);
 	}
-}
-ds_list_destroy(nearby_bots);
+};
+refresh_candidates();
 
 show_menu = function(){
 	oDraw.spectating = false;
@@ -49,28 +50,9 @@ show_menu = function(){
 };
 
 select_next_bot = function(){
-	if(instance_exists(oDraw.spectate_target)){
-		var spectated_bot = oDraw.spectate_target;
-		instance_activate_region(spectated_bot.x - BOT_SELECT_RADIUS, spectated_bot.y - BOT_SELECT_RADIUS,
-			BOT_SELECT_RADIUS * 2, BOT_SELECT_RADIUS * 2, true);
-		var nearby_bots = ds_list_create();
-		var nearby_count = collision_circle_list(spectated_bot.x, spectated_bot.y, BOT_SELECT_RADIUS,
-			oBot, false, false, nearby_bots, true);
-		for(var bot_index = 0; bot_index < nearby_count; bot_index++){
-			var bot = nearby_bots[| bot_index];
-			if(bot.stats.Health_points <= 0
-			|| (bot.stats.Team != global.local_player.stats.Team && !global.sudo)
-			|| point_distance(spectated_bot.x, spectated_bot.y, bot.x, bot.y) > BOT_SELECT_RADIUS) continue;
-			var already_candidate = false;
-			for(var candidate_index = 0; candidate_index < array_length(candidate_bots); candidate_index++){
-				if(candidate_bots[candidate_index] == bot){
-					already_candidate = true;
-					break;
-				}
-			}
-			if(!already_candidate) array_push(candidate_bots, bot);
-		}
-		ds_list_destroy(nearby_bots);
+	refresh_candidates();
+	for (var candidate_index = 0; candidate_index < array_length(candidate_bots); candidate_index++) {
+		if (candidate_bots[candidate_index] == oDraw.spectate_target) selected_index = candidate_index;
 	}
 	var bot_count = array_length(candidate_bots);
 	for(var offset = 1; offset <= bot_count; offset++){
@@ -86,7 +68,8 @@ select_next_bot = function(){
 };
 
 begin_spectate = function(){
-	if(instance_exists(oGameController) && oGameController.round_ended && !global.sudo) return;
+	if (!IS_NET && instance_exists(oGameController) && oGameController.round_ended && !global.sudo) return;
+	refresh_candidates();
 	instance_activate_region(x - BOT_SELECT_RADIUS, y - BOT_SELECT_RADIUS,
 		BOT_SELECT_RADIUS * 2, BOT_SELECT_RADIUS * 2, true);
 	var nearest_distance = 1000000000;

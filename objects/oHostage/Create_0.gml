@@ -1,8 +1,8 @@
+// Use the same movement footprint as the other characters, not the full sprite.
+mask_index = spr_BotMask;
 Legs = instance_create_depth(x,y,depth + 2,oObjectLegs);
 Legs.Object = id;
 Legs.Visible = false;
-Legs.image_speed = 0;
-Legs.image_index = Legs.first_frame;
 FootStepTimer = 5;
 FootSteps = 0;
 in_water_timer = -1;
@@ -30,11 +30,11 @@ aimpunch_speed_multiplier = 1;
 AimPunchTimer = -1;
 AimPunchTime = .35 * game_get_speed(gamespeed_fps);
 AimPunchMultiplier = 1;
-shield_equip = false;
+ArmourDurability = [0, 0, 0];
 ArmourID = ITEM.None;
 HelmetID = ITEM.None;
 ShieldID = ITEM.None;
-ArmourDurability = [0, 0, 0];
+shield_equip = false;
 enemy_aimpunch_direction = 0;
 ChasingObject = noone;
 ChasingObjectSpotted = false;
@@ -46,6 +46,14 @@ rescuing_player = noone;
 rescue_completed = false;
 follow_distance = 128;
 follow_speed = 2;
+// Grid a cesta se alokují až při následování, pouze na autoritě pohybu.
+follow_grid = -1;
+follow_path = -1;
+follow_point = 1;
+follow_repath_at = 0;
+network_target_x = x;
+network_target_y = y;
+network_target_angle = RotationAngle;
 image_speed = 0;
 
 #region Hitbox
