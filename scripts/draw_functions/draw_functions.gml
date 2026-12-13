@@ -16,7 +16,10 @@ function draw_crosshair(xx, yy, dynamic_spread = true){
 
 	draw_set_alpha(global.cs_conf.alpha);
 	for(var draw_pass = 0; draw_pass < draw_count; draw_pass++){
-		if(draw_pass == 1) spread = center_spread;
+		if(draw_pass == 1){
+			spread = center_spread;
+			draw_set_alpha(.25);
+		}
 		if(global.cs_conf.type == CS_TYPE.CLASSIC){
 			var crosshair_position = [
 				[xx - spread/2 - w, yy - h/2, xx - spread/2, yy + h/2], // left
@@ -409,4 +412,114 @@ function draw_compass(xx, yy, w, h){
 
     draw_set_alpha(1);
     draw_set_color(c_white);
+}
+
+function draw_body_blood_stains(stains, body_is_prone) {
+	if(array_length(stains) > 0){
+		var previous_blend = gpu_get_blendmode_ext_sepalpha();
+		gpu_set_blendmode_ext_sepalpha(bm_src_alpha, bm_inv_src_alpha, bm_zero, bm_one);
+		for(var stain_index = 0; stain_index < array_length(stains); stain_index++){
+			var stain = stains[stain_index];
+			var stain_x = stain.pos_x;
+			var stain_y = stain.pos_y;
+			if(stain.prone != body_is_prone){
+				var pose_shift_x = 0;
+				var pose_shift_y = 0;
+				if(stain.body_part <= HITBOX.HeadProne){ pose_shift_x = 70; pose_shift_y = 5; }
+				else if(stain.body_part <= HITBOX.BodyProne){ pose_shift_x = 27; pose_shift_y = -7; }
+				else if(stain.body_part <= HITBOX.ArmProneGrenade){ pose_shift_x = 50; pose_shift_y = -8; }
+				else { pose_shift_x = -12; pose_shift_y = -17; }
+				var pose_direction = body_is_prone ? 1 : -1;
+				stain_x += pose_shift_x * pose_direction;
+				stain_y += pose_shift_y * pose_direction;
+			}
+			draw_sprite_ext(spr_BloodSplash, stain.frame, stain_x, stain_y,
+				stain.scale, stain.scale, stain.angle, stain.blend, stain.alpha);
+		}
+		gpu_set_blendmode_ext_sepalpha(previous_blend[0], previous_blend[1], previous_blend[2], previous_blend[3]);
+	}
+}
+
+// Otisk ulozime do souradnic spritu, nikoliv roomky. Pak drzi na pohybujicim se tanku.
+function tank_add_impact(part, pos_x, pos_y, damage) {
+    if (part.image_xscale == 0 || part.image_yscale == 0) return false;
+    var hit_dx = pos_x - part.x;
+    var hit_dy = pos_y - part.y;
+    var hit_cos = dcos(part.RotationAngle);
+    var hit_sin = dsin(part.RotationAngle);
+    var local_x = (hit_dx * hit_cos - hit_dy * hit_sin) / part.image_xscale + sprite_get_xoffset(part.sprite_index);
+    var local_y = (hit_dx * hit_sin + hit_dy * hit_cos) / part.image_yscale + sprite_get_yoffset(part.sprite_index);
+    if (local_x < 0 || local_y < 0 || local_x >= sprite_get_width(part.sprite_index)
+    || local_y >= sprite_get_height(part.sprite_index)) return false;
+    var pixel_color = sprite_getpixel(part.sprite_index, floor(part.image_index),
+        clamp(floor(local_x), 0, sprite_get_width(part.sprite_index) - 1),
+        clamp(floor(local_y), 0, sprite_get_height(part.sprite_index) - 1));
+    if (pixel_color[3] == 0) return false;
+    // Omezime pocet zaznamu, aby se vykon nezhorsoval s delkou kola.
+    if (array_length(part.impact_marks) >= 64) array_delete(part.impact_marks, 0, 1);
+    array_push(part.impact_marks, {
+        pos_x: local_x, pos_y: local_y,
+        blend: make_color_rgb(pixel_color[0], pixel_color[1], pixel_color[2]),
+        angle: random(360), scale: clamp(.9 * (1 + damage / 100), .9, 2),
+        layers: clamp(2 + floor(damage / 25), 3, 6)
+    });
+    part.impact_dirty = true;
+    return true;
+}
+
+// Vola se v Draw podvozku i veze. Surface obnovujeme jen pri zmene nebo ztrate.
+function tank_draw_with_impacts() {
+    var body_width = sprite_get_width(sprite_index);
+    var body_height = sprite_get_height(sprite_index);
+    var origin_x = sprite_get_xoffset(sprite_index);
+    var origin_y = sprite_get_yoffset(sprite_index);
+    if (surface_exists(impact_surface)) {
+        if (surface_get_width(impact_surface) != body_width || surface_get_height(impact_surface) != body_height) {
+            surface_free(impact_surface);
+            impact_surface = -1;
+        }
+    }
+    if (!surface_exists(impact_surface)) {
+        impact_surface = surface_create(body_width, body_height);
+        impact_dirty = true;
+    }
+    if (!surface_exists(impact_surface)) {
+        draw_sprite_ext(sprite_index, image_index, x, y, image_xscale, image_yscale, RotationAngle, c_white, 1);
+        return;
+    }
+    if (impact_dirty || impact_frame != floor(image_index)) {
+        if (!surface_set_target(impact_surface)) return;
+        var previous_blend = gpu_get_blendmode_ext_sepalpha();
+        draw_clear_alpha(c_black, 0);
+        gpu_set_blendmode_ext_sepalpha(bm_src_alpha, bm_inv_src_alpha, bm_one, bm_inv_src_alpha);
+        draw_sprite_ext(sprite_index, image_index, origin_x, origin_y, 1, 1, 0, c_white, 1);
+        // Zachovame alfu puvodniho spritu: diry nepresahnou pres jeho okraj.
+        gpu_set_blendmode_ext_sepalpha(bm_src_alpha, bm_inv_src_alpha, bm_zero, bm_one);
+        for (var hit_index = 0; hit_index < array_length(impact_marks); hit_index++) {
+            var mark = impact_marks[hit_index];
+            for (var layer_index = 0; layer_index < mark.layers; layer_index++) {
+                var layer_scale = mark.scale * (1 - layer_index * .15);
+                var layer_color = merge_color(mark.blend, c_black, min(.25 + layer_index * .15, 1));
+                draw_sprite_ext(spr_BulletImpact, 0, mark.pos_x, mark.pos_y,
+                    layer_scale, layer_scale, mark.angle + layer_index * 47, layer_color, 1);
+            }
+        }
+        gpu_set_blendmode_ext_sepalpha(previous_blend[0], previous_blend[1], previous_blend[2], previous_blend[3]);
+        surface_reset_target();
+        impact_dirty = false;
+        impact_frame = floor(image_index);
+    }
+    // Origin surface je vlevo nahore; odecteme otoceny a skalovany origin spritu.
+    var surface_x = x - lengthdir_x(origin_x * image_xscale, RotationAngle)
+        - lengthdir_x(origin_y * image_yscale, RotationAngle - 90);
+    var surface_y = y - lengthdir_y(origin_x * image_xscale, RotationAngle)
+        - lengthdir_y(origin_y * image_yscale, RotationAngle - 90);
+    draw_surface_ext(impact_surface, surface_x, surface_y, image_xscale, image_yscale, RotationAngle, c_white, 1);
+}
+
+function clear_particle_surface(surface_id) {
+	if (surface_exists(surface_id) && surface_set_target(surface_id)) {
+		draw_clear_alpha(c_black, 0);
+		surface_reset_target();
+	}
 }

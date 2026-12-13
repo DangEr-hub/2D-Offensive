@@ -1,3 +1,15 @@
+// Stabilni zaber bez vizualniho otresu. Mys i recoil pocitame v techto souradnicich.
+var aim_view_x = camera_get_view_x(CAM);
+var aim_view_y = camera_get_view_y(CAM);
+var aim_view_width = camera_get_view_width(CAM);
+var aim_view_height = camera_get_view_height(CAM);
+if (instance_exists(oCamera)) {
+    aim_view_x -= oCamera.shake_offset_x;
+    aim_view_y -= oCamera.shake_offset_y;
+}
+var aim_mouse_x = aim_view_x + device_mouse_x_to_gui(0) / display_get_gui_width() * aim_view_width;
+var aim_mouse_y = aim_view_y + device_mouse_y_to_gui(0) / display_get_gui_height() * aim_view_height;
+
 recoil_speed = .1;
 WobbleResetSpeed = .25;
 StabilizationSpeed = 15;
@@ -16,39 +28,21 @@ if(HitMarker > -1){
 if(instance_exists(global.local_player)){
 	
 	#region Wobble
-	if(global.local_player.CrosshairShake > 0){
-		WobbleX += global.local_player.CrosshairShake;
-		WobbleY += global.local_player.CrosshairShake * 1.5;
-		WobbleCrosshairMultiplier = global.local_player.CrosshairShake;
-	}else{
-		WobbleCrosshairMultiplier = lerp(WobbleCrosshairMultiplier, 0, WobbleResetSpeed);
-	}
-	
-	if (global.local_player.stats.Stamina_points <= global.player_stats.Max_stamina * 0.75) {
-	    if (global.local_player.ScopeIn == true) {
-	        WobbleX += 5*max(100/(global.local_player.stats.Stamina_points + 1), 3);
-	        WobbleY += 5*max(100/(global.local_player.stats.Stamina_points + 1), 3) * 1.5;
-	        WobbleScopeInMultiplier = clamp(100/(global.local_player.stats.Stamina_points + 1), 3, 10);
-	    } else {
-	        WobbleX += 5*max(round((100/(global.local_player.stats.Stamina_points + 1)) - 1)*2, 0);
-	        WobbleY += 5*max(round((100/(global.local_player.stats.Stamina_points + 1)) - 1)*2, 0) * 1.5;
-	        WobbleScopeInMultiplier = clamp(round((100/(global.local_player.stats.Stamina_points + 1)) - 1)*2, 0, 10);
-	    }
-	}else{
-		WobbleScopeInMultiplier = lerp(WobbleScopeInMultiplier, 0, WobbleResetSpeed);
-	}
 
-	if(global.local_player.AimPunchTimer > -1){
-		WobbleX += global.local_player.AimPunchTimer * .25;
-		WobbleY += global.local_player.AimPunchTimer * 1.5;
-		WobbleAimPunchMultiplier = global.local_player.AimPunchTimer * global.local_player.AimPunchMultiplier;
-	}else{
-		WobbleAimPunchMultiplier = lerp(WobbleAimPunchMultiplier, 0, WobbleResetSpeed);	
+	x_offset = 0;
+	y_offset = 0;
+	var player_effect_count = array_length(global.local_player.cs_freq);
+	for (var i = 0; i < player_effect_count; i++) {
+		var phase_step = global.local_player.cs_freq[i];
+		var amplitude = global.local_player.cs_amp[i];
+		wobble_amplitude[i] = amplitude > 0 ? amplitude : lerp(wobble_amplitude[i], 0, WobbleResetSpeed);
+		if (wobble_amplitude[i] < .01) continue;
+
+		// Faze v stupnich. Po 720 stupnich se opakuji obe osy.
+		wobble_phase[i] = (wobble_phase[i] + phase_step) mod 720;
+		x_offset += dsin(wobble_phase[i]) * wobble_amplitude[i];
+		y_offset += dsin(wobble_phase[i] * 1.5) * wobble_amplitude[i];
 	}
-	
-	var WobbleMultiplier = WobbleCrosshairMultiplier + WobbleScopeInMultiplier + WobbleAimPunchMultiplier;
-	x_offset = sin(degtorad(WobbleX)) * WobbleMultiplier;
-	y_offset = sin(degtorad(WobbleY)) * WobbleMultiplier;
 	#endregion
 
 	#region Recoil
@@ -72,74 +66,72 @@ if(instance_exists(global.local_player)){
 				
 				#region Recoil mechanic
 			    axis_multiplier[1] = -sign(global.ItemIndex[#global.Inventory[# global.local_player.WeaponID, INDEX.slot_id], ITEMSTATS.RecoilY]);
-			    var targetX = mouse_x;
-			    var targetY = mouse_y;
+			    var targetX = aim_mouse_x;
+			    var targetY = aim_mouse_y;
 				
 			    if (global.local_player.KickBack == KBPhase1 || global.local_player.KickBack == KBPhase2) {
 			        global.local_player.DeltaKickBack = global.local_player.KickBack;
 			    }					
 
 			    if (global.local_player.KickBack <= KBPhase1) {
-					targetY = mouse_y - global.local_player.KickBack * recoilY;
+					targetY = aim_mouse_y - global.local_player.KickBack * recoilY;
 			    } else if (global.local_player.KickBack < KBPhase2) {
 			        targetX -= ((global.local_player.KickBack - global.local_player.DeltaKickBack) * recoilX);
-					targetY = mouse_y - DeltaY;
+					targetY = aim_mouse_y - DeltaY;
 			    } else {
 					targetX += ((global.local_player.KickBack - global.local_player.DeltaKickBack) * recoilX) - ((KBPhase2 - KBPhase1) * recoilX);
-					targetY = mouse_y - DeltaY;
+					targetY = aim_mouse_y - DeltaY;
 			    }
 
-			    x = lerp(x, targetX, recoil_speed);
-			    y = lerp(y, targetY, recoil_speed);
+				// Pohyb myši je okamžitý, vyhlazuje se jen odchylka od ní.
+				x = aim_mouse_x + lerp(recoil_offset_x, targetX - aim_mouse_x, recoil_speed);
+				y = aim_mouse_y + lerp(recoil_offset_y, targetY - aim_mouse_y, recoil_speed);
 
-			    var newDeltaX = mouse_x - x;
-			    var newDeltaY = mouse_y - y;
-			    DeltaX = newDeltaX;
 				if(global.local_player.KickBack <= KBPhase1){
-				 DeltaY = newDeltaY;
+					DeltaY = aim_mouse_y - targetY;
 				}
 				#endregion
 				
 			}else {
 				
 				#region Recoil reset
-				axis_multiplier[0] = sign(global.local_player.crosshair_position[0] - mouse_x);
-				distance[0] = abs(global.local_player.crosshair_position[0] - mouse_x);
-				distance[1] = abs(global.local_player.crosshair_position[1] - mouse_y);
+				axis_multiplier[0] = sign(global.local_player.crosshair_position[0] - aim_mouse_x);
+				distance[0] = abs(global.local_player.crosshair_position[0] - aim_mouse_x);
+				distance[1] = abs(global.local_player.crosshair_position[1] - aim_mouse_y);
 				
 				if(axis_multiplier[0] == -1){ //If recoil goes to the left
-					if(x < mouse_x){
+					if(x < aim_mouse_x){
 						x = global.local_player.crosshair_position[0] - (distance[0]/global.local_player.KickBack * axis_multiplier[0]);
 					}else{
-						x = mouse_x;
+						x = aim_mouse_x;
 					}
 				}else if(axis_multiplier[0] == 1){ //If recoil goes to the right
-					if(x > mouse_x){
+					if(x > aim_mouse_x){
 						x = global.local_player.crosshair_position[0] - (distance[0]/global.local_player.KickBack * axis_multiplier[0]);
 					}else{
-						x = mouse_x;
+						x = aim_mouse_x;
 					}
 				}
 				
 				if(axis_multiplier[1] == -1){ //If recoil goes up
-					if(y < mouse_y){
+					if(y < aim_mouse_y){
 						y = global.local_player.crosshair_position[1] - (distance[1]/global.local_player.KickBack * axis_multiplier[1]);
 					}else{
-						y = mouse_y;
+						y = aim_mouse_y;
 					}
 				}else if(axis_multiplier[1] == 1){ //If recoil goes down
-					if(y > mouse_y){
+					if(y > aim_mouse_y){
 						y = global.local_player.crosshair_position[1] - (distance[1]/global.local_player.KickBack * axis_multiplier[1]);
 					}else{
-						y = mouse_y;
+						y = aim_mouse_y;
 					}
 				}
 				#endregion
 				
 			}
 		}else{
-			x = lerp(x, mouse_x, WobbleResetSpeed);
-			y = lerp(y, mouse_y, WobbleResetSpeed);
+			x = aim_mouse_x//lerp(x, aim_mouse_x, WobbleResetSpeed);
+			y = aim_mouse_y//lerp(y, aim_mouse_y, WobbleResetSpeed);
 		}
 		#endregion
 		
@@ -175,13 +167,13 @@ if(instance_exists(global.local_player)){
 			RecoilTimer[1] --;
 		}else{
 			Recoil[1] -= StabilizationSpeed * sign(recoilX);
-			Recoil[1] = clamp(Recoil[1], 0, mouse_x);
+			Recoil[1] = clamp(Recoil[1], 0, aim_mouse_x);
 		}
 		#endregion
 		
 		
-		x = lerp(x, mouse_x - Recoil[1], WobbleResetSpeed*2);
-		y = lerp(y, mouse_y - Recoil[0], WobbleResetSpeed*2);
+		x = aim_mouse_x - Recoil[1];//lerp(x, aim_mouse_x - Recoil[1]//, WobbleResetSpeed*2);
+		y = aim_mouse_y - Recoil[0];//lerp(y, aim_mouse_y - Recoil[0]//, WobbleResetSpeed*2);
 		
 		#endregion
 		
@@ -189,27 +181,30 @@ if(instance_exists(global.local_player)){
 	recoil_pending = false;
 	// Fade only the recoil offset near the opposite viewport edge. This keeps
 	// the spray pattern intact while allowing the crosshair to reach every edge.
-	var view_left = oDraw.ViewX;
-	var view_top = oDraw.ViewY;
-	var view_right = view_left + oDraw.ViewW;
-	var view_bottom = view_top + oDraw.ViewH;
-	var recoil_from_mouse_x = x - mouse_x;
-	var recoil_from_mouse_y = y - mouse_y;
+	var view_left = aim_view_x;
+	var view_top = aim_view_y;
+	var view_right = view_left + aim_view_width;
+	var view_bottom = view_top + aim_view_height;
+	// Uložíme recoil před ořezem u okraje kamery.
+	recoil_offset_x = x - aim_mouse_x;
+	recoil_offset_y = y - aim_mouse_y;
+	var recoil_from_mouse_x = recoil_offset_x;
+	var recoil_from_mouse_y = recoil_offset_y;
 
 	if(recoil_from_mouse_x < 0){
-		recoil_from_mouse_x *= clamp((view_right - mouse_x) / max(1, abs(recoil_from_mouse_x)), 0, 1);
+		recoil_from_mouse_x *= clamp((view_right - aim_mouse_x) / max(1, abs(recoil_from_mouse_x)), 0, 1);
 	}else if(recoil_from_mouse_x > 0){
-		recoil_from_mouse_x *= clamp((mouse_x - view_left) / max(1, abs(recoil_from_mouse_x)), 0, 1);
+		recoil_from_mouse_x *= clamp((aim_mouse_x - view_left) / max(1, abs(recoil_from_mouse_x)), 0, 1);
 	}
 
 	if(recoil_from_mouse_y < 0){
-		recoil_from_mouse_y *= clamp((view_bottom - mouse_y) / max(1, abs(recoil_from_mouse_y)), 0, 1);
+		recoil_from_mouse_y *= clamp((view_bottom - aim_mouse_y) / max(1, abs(recoil_from_mouse_y)), 0, 1);
 	}else if(recoil_from_mouse_y > 0){
-		recoil_from_mouse_y *= clamp((mouse_y - view_top) / max(1, abs(recoil_from_mouse_y)), 0, 1);
+		recoil_from_mouse_y *= clamp((aim_mouse_y - view_top) / max(1, abs(recoil_from_mouse_y)), 0, 1);
 	}
 
-	x = clamp(mouse_x + recoil_from_mouse_x, view_left, view_right);
-	y = clamp(mouse_y + recoil_from_mouse_y, view_top, view_bottom);
+	x = clamp(aim_mouse_x + recoil_from_mouse_x, view_left, view_right);
+	y = clamp(aim_mouse_y + recoil_from_mouse_y, view_top, view_bottom);
 	#endregion
 
 	#region Scope sway
@@ -241,13 +236,6 @@ if(instance_exists(global.local_player)){
 	
 }
 
-#region Dynamic crosshair
-AlphaMul = 1;
-if(global.cs_conf.dynamic == true){
-	AlphaMul = .25;
-}
-#endregion
-
 if(global.Inventory[# global.local_player.WeaponID, INDEX.slot_grip] == ITEM.bipod){
 	if(global.local_player.moving_state == STATES_PLAYER.prone_state){
 		x_offset = 0;
@@ -259,14 +247,11 @@ if(global.Inventory[# global.local_player.WeaponID, INDEX.slot_grip] == ITEM.bip
 
 x = round(x);
 y = round(y);
-var scoped_aim = instance_exists(global.local_player) && global.local_player.ScopeIn;
-aim_x = clamp(x + scope_sway_x + (scoped_aim ? x_offset : 0), oDraw.ViewX, oDraw.ViewX + oDraw.ViewW);
-aim_y = clamp(y + scope_sway_y + (scoped_aim ? y_offset : 0), oDraw.ViewY, oDraw.ViewY + oDraw.ViewH);
-visual_x = aim_x + (scoped_aim ? 0 : x_offset);
-visual_y = aim_y + (scoped_aim ? 0 : y_offset);
+aim_x = clamp(x + scope_sway_x +  x_offset, aim_view_x, aim_view_x + aim_view_width);
+aim_y = clamp(y + scope_sway_y +  y_offset, aim_view_y, aim_view_y + aim_view_height);
 if (instance_exists(global.local_player)) {
-	global.local_player.crosshair_x = visual_x;
-	global.local_player.crosshair_y = visual_y;
+	global.local_player.crosshair_x = aim_x;
+	global.local_player.crosshair_y = aim_y;
 }
-crosshair_x = (visual_x - oDraw.ViewX) * (global.GuiW / oDraw.ViewW);
-crosshair_y = (visual_y - oDraw.ViewY) * (global.GuiH / oDraw.ViewH);
+crosshair_x = (aim_x - aim_view_x) * (global.GuiW / aim_view_width);
+crosshair_y = (aim_y - aim_view_y) * (global.GuiH / aim_view_height);

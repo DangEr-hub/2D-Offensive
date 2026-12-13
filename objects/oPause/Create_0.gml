@@ -19,24 +19,30 @@ continue_callback = function(){
 };
 
 popup_exit_callback_positive = function(){
-	with(objZUIMain){
-		zui_destroy();	
-	}
+    shutdown_trace("Exit confirmed: before activate_all");
+    // Ulozeni potrebuje pristup i k objektum deaktivovanym pauzou.
+    instance_activate_all();
+    shutdown_trace("Exit confirmed: objects activated");
 	if(!IS_NET && instance_exists(oGameController)){
 		global.player_stats.Money = oGameController.round_start_money;
 		ds_grid_clear(global.Inventory, 0);
 		ds_grid_clear(global.MouseSlot, 0);
-		global.player_stats.Weight = 0;
 	}
 	save_game();
-	game_end();	
+    shutdown_trace("Exit confirmed: save_game finished");
+	// Ukonceni probehne az po navratu z callbacku tlacitka.
+	oDraw.alarm[11] = 1;
 };
 
 exit_callback = function(){
+    shutdown_trace("Exit pressed: before confirmation popup");
 	ui_show_popup("Exit the game?", "Exit", "Yes", "No", 256 * global.gui_scale, 128 * global.gui_scale, popup_exit_callback_positive, -1);		
+    shutdown_trace("Exit confirmation popup created");
 };
 
 popup_main_menu_callback_positive = function(){
+	// Pred prechodem probudime i objekty uspane pauzou nebo vzdalenosti.
+	instance_activate_all();
 	with(objZUIMain){
 		zui_destroy();
 	}
@@ -44,7 +50,6 @@ popup_main_menu_callback_positive = function(){
 		global.player_stats.Money = oGameController.round_start_money;
 		ds_grid_clear(global.Inventory, 0);
 		ds_grid_clear(global.MouseSlot, 0);
-		global.player_stats.Weight = 0;
 	}
 	save_game();
 	audio_stop_all();

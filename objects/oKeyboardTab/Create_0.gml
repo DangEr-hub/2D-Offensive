@@ -27,7 +27,7 @@ captions = [
 	"Cycle item right", "Shoot", "Reload",
 	"Grenade throw", "Pause", "Toggle night vision", "Change shooting mode",
 	"Prone", "Show attachments", "Select bot", "Command bot",
-	"Open buy menu", "Drop weapon",
+	"Open buy menu",
 	"Open console", "Knife light attack", "Knife heavy attack", "Use item",
 	"Scope", "Show scoreboard", "Take hostage", "Defuse bomb", "Open door",
 	"Bot info", "Run", "Walk", "Open terminal", "Take bot",
@@ -37,6 +37,7 @@ var count = array_length(captions);
 var rows = ceil(count / 2);
 
 for(i = 0;i < rows;i ++){
+	var key_index = i >= KEY.DropWeapon ? i + 1 : i;
 
 	with(zui_create(pos_x, pos_y + i*text_height, objUILabel)){
 		color = c_white;
@@ -45,8 +46,8 @@ for(i = 0;i < rows;i ++){
 
 	with(zui_create(pos_x + gap, pos_y + i*text_height - text_height/3, objUIButton)){
 		zui_set_anchor(0.5, 0);
-		idx = other.i;
-		caption = keycode_to_string(global.KeyBinds[| other.i]);
+		idx = key_index;
+		caption = keycode_to_string(global.KeyBinds[| idx]);
 		zui_set_width(min(max(string_width(caption), string_width(tr(string_replace_all(caption, " ", "_")))) * global.gui_scale, 128 * global.gui_scale));
 		zui_set_height(16 * global.gui_scale);
 	
@@ -63,6 +64,7 @@ for(i = 0;i < rows;i ++){
 for(var k = 0; k < rows; k++){
     idx = k + rows;
     if(idx >= count){ break; }
+	var key_index = idx >= KEY.DropWeapon ? idx + 1 : idx;
 
     with(zui_create(pos_x + gap * 1.5, pos_y + k * text_height, objUILabel)){
         color = c_white;
@@ -71,7 +73,7 @@ for(var k = 0; k < rows; k++){
 
     with(zui_create(pos_x + gap * 2.5, pos_y + k * text_height - text_height / 3, objUIButton)){
         zui_set_anchor(0.5, 0);
-		idx = other.idx;
+		idx = key_index;
         caption = keycode_to_string(global.KeyBinds[| idx]);
         zui_set_width(min(max(string_width(caption), string_width(tr(string_replace_all(caption, " ", "_")))) * global.gui_scale, 128 * global.gui_scale));
         zui_set_height(16 * global.gui_scale);

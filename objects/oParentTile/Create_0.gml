@@ -36,3 +36,10 @@ Type = MATERIAL.CONCRETE;
 visible = true;
 impact_lines = ds_list_create();
 max_lines = 16;
+// Jen casti tanku potrebuji vlastni surface s otisky strel.
+if (object_index == oTank || object_index == oTankTop) {
+    impact_surface = -1;
+    impact_marks = [];
+    impact_dirty = true;
+    impact_frame = -1;
+}

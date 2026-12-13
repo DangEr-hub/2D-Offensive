@@ -22,9 +22,12 @@ function console_command_requires_sudo(command){
 		case "reset game":
 		case "room restart":
 		case "give item":
+		case "kick player":
 		case "draw bullet impact":
 		case "set hitbox alpha":
 		case "change team":
+		case "random_spawn":
+		case "healing":
 		case "godmode":
 		case "set enemy movement":
 		case "set fov angle":
@@ -32,10 +35,12 @@ function console_command_requires_sudo(command){
 		case "set buy time":
 		case "set time speed":
 		case "toggle camera shake":
+		case "toggle culling":
 		case "set inaccuracy modifier":
 		case "set weather":
 		case "draw other models":
 		case "draw damage":
+		case "draw fog":
 		case "set player rating":
 		case "set enemy visibility":
 		case "set enemy rating":
@@ -52,6 +57,9 @@ function console_command_requires_sudo(command){
 function console_command_is_networked(command_name){
 	switch (command_name) {
 		case "godmode":
+		case "random_spawn":
+		case "healing":
+		case "kick player":
 		case "set buy time":
 		case "set money":
 		case "set inaccuracy modifier":
@@ -67,14 +75,15 @@ function console_command_is_networked(command_name){
 
 function console_command_word_count(words, start_index, last_index){
 	var first_word = words[start_index];
-	if(first_word == "sudo" || first_word == "godmode") return 1;
+	if(first_word == "sudo" || first_word == "godmode" || first_word == "healing" || first_word == "random_spawn") return 1;
 	if(start_index + 1 > last_index) return 1;
 	if(first_word == "unlock") return 3;
 	if(first_word == "game" || first_word == "reset" || first_word == "room"
 	|| first_word == "give" || first_word == "change" || first_word == "clear"
-	|| first_word == "get" || first_word == "show") return 2;
+	|| first_word == "get" || first_word == "show" || first_word == "kick") return 2;
 
 	if(first_word == "draw"){
+		if (start_index + 2 <= last_index && words[start_index + 2] == "hb") return 3;
 		if(start_index + 2 <= last_index
 		&& (words[start_index + 1] == "bullet"
 		|| words[start_index + 1] == "admin"
@@ -424,9 +433,11 @@ function console_submit(Console) {
 			}else if (IS_NET && console_command_is_networked(c[0])) {
 				var can_target_player = c[0] == "set money" || c[0] == "set inaccuracy modifier";
 				if (no >= 1 && no <= (can_target_player ? 2 : 1)
-				&& string_digits(c[1]) != "" && (no < 2 || string_digits(c[2]) != "")) {
-					var command_target_pid = no == 2 ? round(real(c[2])) : oNetworkManager.my_pid;
-					if (command_target_pid >= 0 && command_target_pid <= 255) {
+				&& string_digits(c[1]) != "" && (no < 2 || string_digits(c[2]) != "")
+				&& ((c[0] != "healing" && c[0] != "random_spawn") || c[1] == "0" || c[1] == "1")) {
+					var command_target_pid = c[0] == "kick player" ? real(c[1])
+						: (no == 2 ? round(real(c[2])) : oNetworkManager.my_pid);
+					if (command_target_pid >= 0 && command_target_pid <= 255 && floor(command_target_pid) == command_target_pid) {
 						var command_sent = oNetworkManager.is_server
 							? server_apply_console_command(c[0], real(c[1]), command_target_pid)
 							: send_sudo_command_client(c[0], real(c[1]), command_target_pid);
@@ -439,6 +450,10 @@ function console_submit(Console) {
 			}else{
 	            switch(c[0]) 
 	            {
+					case "kick player":
+						console_write_debug("[CONSOLE] kick player is available only in multiplayer.");
+					break;
+
 					case "sudo":
 						if(no == 1 && c[1] == "su"){
 							if(console_has_authority()){
@@ -522,6 +537,16 @@ function console_submit(Console) {
 							}
 						}
 					break;
+					case "random_spawn":
+						console_write_debug("[CONSOLE] random_spawn is available only in multiplayer.");
+					break;
+					case "healing":
+						if (no == 1 && (c[1] == "0" || c[1] == "1")) {
+							global.healing = real(c[1]) == 1;
+						} else {
+							console_write_debug("[CONSOLE] Usage: healing {0,1}");
+						}
+					break;
 					case "godmode":
 						if(no == 1 && string_digits(c[1]) != ""){
 							global.GodMode = return_logical_value(real(c[1]));
@@ -550,7 +575,7 @@ function console_submit(Console) {
 						}
 					break;
 					case "set fov angle":
-						if(no == 1 && string_digits(c[1]) != "") then global.FieldOfView = real(c[1]) % 360;
+						if(no == 1 && string_digits(c[1]) != "") then global.field_view = real(c[1]) % 360;
 					break;
 					case "toggle bloom":
 						if(no == 1 && string_digits(c[1]) != "") then global.bloom_shader = return_logical_value(real(c[1]));
@@ -612,37 +637,60 @@ function console_submit(Console) {
 					break;
 					
 					case "clear particles":
-						if(no == 1 && string_digits(c[1]) != ""){
-							with(oParticleSurface){
-								surface_set_target(ParticleSurface);
-								draw_clear_alpha(0, 0);
-								surface_reset_target();
-								surface_free(ParticleSurface);
-								if!(surface_exists(ParticleSurface)){
-									ParticleSurface = surface_create(room_width, room_height);
-									surface_set_target(ParticleSurface);
-									draw_clear_alpha(0, 0);
-									surface_reset_target();
-								}
-							}
+						if (no == 1 && string_digits(c[1]) != "" && instance_exists(oParticleSurface)) {
+							oParticleSurface.clear_surfaces_pending = true;
 						}
 					break;
-					
+
 					case "draw particles":
 						if(no == 1 && string_digits(c[1]) != ""){
 							var submit_value = real(c[1]);
+                            global.DrawParticles = return_logical_value(submit_value);
+                            instance_activate_object(oParticleSystem);
 							if(submit_value == 0){
+                                with (oMolotovImpact) {
+                                    molotov_particle_emitter = -1;
+                                    molotov_particle_emitter_created = false;
+                                }
 								if(instance_exists(oParticleSystem)){
 									instance_destroy(oParticleSystem);
 								}
 							}else{
-								if!(instance_exists(oParticleSystem)){
-									instance_create_layer(oPlayer.x, oPlayer.y, "OtherO", oParticleSystem);
-								}
+                                if (instance_exists(global.local_player)) {
+                                    if (!instance_exists(oParticleSystem)) instance_create_layer(global.local_player.x, global.local_player.y, "OtherO", oParticleSystem);
+                                    if (!instance_exists(oParticleSurface)) {
+                                        var current_weather = global.Weather;
+                                        instance_create_layer(global.local_player.x, global.local_player.y, "ItemsO", oParticleSurface);
+                                        global.Weather = current_weather;
+                                    }
+                                }
 							}
-							global.DrawParticles = return_logical_value(real(c[1]));
+
 						}
 					break;	
+
+                    case "draw fog":
+                        if (no == 1 && (c[1] == "0" || c[1] == "1")) {
+                            global.draw_fog = real(c[1]) == 1;
+                            if (!global.draw_fog) {
+                                instance_activate_object(oFog);
+                                with (oFog) {
+                                    cloud_particles = [];
+                                    // Funkcni kour si ponecha jen casovac a oSmokeTile.
+                                    if (radius < 96) instance_destroy();
+                                }
+                            }
+                        }
+                    break;
+
+                    case "toggle culling":
+                        if (no == 1 && (c[1] == "0" || c[1] == "1")) {
+                            global.instance_culling = real(c[1]) == 1;
+                            // Vypnuti musi probudit i objekty uspane pred zadanim prikazu.
+                            if (!global.instance_culling) instance_activate_all();
+                            shutdown_trace("Camera culling=" + string(global.instance_culling));
+                        }
+                    break;
 					
 					case "set weather":
 						if(no == 1 && string_digits(c[1]) != ""){
@@ -685,6 +733,27 @@ function console_submit(Console) {
 						if(no == 1 && string_digits(c[1]) != "") then global.draw_other_models = return_logical_value(real(c[1]));
 					break;
 					
+					case "draw fov":
+						if (no == 0) global.draw_fov = !global.draw_fov;
+						else if (no == 1 && (c[1] == "0" || c[1] == "1")) global.draw_fov = c[1] == "1";
+					break;
+
+					case "draw head hb":
+						if (no == 1 && (c[1] == "0" || c[1] == "1")) global.draw_head_hb = c[1] == "1";
+					break;
+
+					case "draw body hb":
+						if (no == 1 && (c[1] == "0" || c[1] == "1")) global.draw_body_hb = c[1] == "1";
+					break;
+
+					case "draw leg hb":
+						if (no == 1 && (c[1] == "0" || c[1] == "1")) global.draw_leg_hb = c[1] == "1";
+					break;
+
+					case "draw arm hb":
+						if (no == 1 && (c[1] == "0" || c[1] == "1")) global.draw_arm_hb = c[1] == "1";
+					break;
+
 					case "draw damage":
 						if(no == 1 && string_digits(c[1]) != "") then global.draw_damage = return_logical_value(real(c[1]));
 					break;
@@ -702,7 +771,8 @@ function console_submit(Console) {
 					
 					case "set player rating":
 						if(no == 1 && string_digits(c[1]) != ""){
-							global.game_struct.Player_ep = real(c[1]);	
+							if (IS_NET) global.game_struct.Multi_ep = real(c[1]);
+							else global.game_struct.Single_ep = real(c[1]);
 						}
 					break;
 					
@@ -720,7 +790,8 @@ function console_submit(Console) {
 					
 					case "set played games":
 						if(no == 1 && string_digits(c[1]) != ""){
-							global.game_struct.Played_games = real(c[1]);
+							if (IS_NET) global.game_struct.Multi_history.Played_games = real(c[1]);
+							else global.game_struct.Played_games = real(c[1]);
 						}
 					break;
 

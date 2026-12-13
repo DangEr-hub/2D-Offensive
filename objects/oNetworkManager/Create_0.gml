@@ -29,10 +29,17 @@ server_ip = variable_global_exists("saved_server_ip") ? global.saved_server_ip :
 max_clients = 4;
 server_max_damage_per_hit = 500;
 round_resolved = false;
+global.healing = false;
+global.random_spawn = false;
 team_round_wins = array_create(TEAM.TERRORIST + 1, 0);
 last_round_winner = TEAM.NONE;
 last_round_menu_score = 0;
 last_match_state_sequence = -1;
+match_number = 0;
+match_start_sequence = -1;
+new_match_requested = false;
+match_init_retry_at = 0;
+match_init_pending = false;
 last_tick_sequence = -1;
 player_life_sequence = array_create(max_clients + 1, -1);
 
@@ -62,6 +69,7 @@ player_states = ds_map_create();
 projectiles_seen = ds_map_create(); // key = proj_id, val = true
 player_stats = ds_map_create();
 item_registry = ds_map_create();
+destructible_states = ds_map_create();
 bot_registry = ds_map_create();
 bot_remove_sequences = ds_map_create();
 next_bot_id = 256;
@@ -113,7 +121,9 @@ enum PACKET {
 	BUY_ITEM,
 	MATCH_STATE,
 	TEAM_SELECT,
-	BOT_SYNC
+	BOT_SYNC,
+	RATING,
+	MATCH_FINISHED_ACK
 }
 
 enum MACHINE_GUN_SYNC_ACTION {
@@ -178,6 +188,7 @@ stats_sync_timer = 0;
 stats_sync_interval = .25;
 match_state_sync_timer = 0;
 game_win_diamond_granted = false;
+final_rating_roster = [];
 molotov_sync_timer = 0;
 molotov_sync_interval = .5;
 ping_send_time = 0;

@@ -19,13 +19,19 @@ if (check_vis_timer > 0) {
 } else if (instance_exists(global.local_player)) {
 	check_vis_timer = check_vis_time;
 	var observer = global.local_player;
-	var observer_ax = real(observer.ax), observer_ay = real(observer.ay);
-	var observer_bx = real(observer.bx), observer_by = real(observer.by);
-	var observer_cx = real(observer.cx), observer_cy = real(observer.cy);
-	var in_fov = point_in_triangle(bbox_left, bbox_top, observer_ax, observer_ay, observer_bx, observer_by, observer_cx, observer_cy)
-		|| point_in_triangle(bbox_right, bbox_top, observer_ax, observer_ay, observer_bx, observer_by, observer_cx, observer_cy)
-		|| point_in_triangle(bbox_left, bbox_bottom, observer_ax, observer_ay, observer_bx, observer_by, observer_cx, observer_cy)
-		|| point_in_triangle(bbox_right, bbox_bottom, observer_ax, observer_ay, observer_bx, observer_by, observer_cx, observer_cy);
+	if (instance_exists(oDraw) && oDraw.spectating && instance_exists(oDraw.spectate_target)) observer = oDraw.spectate_target;
+	var in_fov;
+	if (observer == global.local_player) {
+		var observer_ax = real(observer.ax), observer_ay = real(observer.ay);
+		var observer_bx = real(observer.bx), observer_by = real(observer.by);
+		var observer_cx = real(observer.cx), observer_cy = real(observer.cy);
+		in_fov = point_in_triangle(bbox_left, bbox_top, observer_ax, observer_ay, observer_bx, observer_by, observer_cx, observer_cy)
+			|| point_in_triangle(bbox_right, bbox_top, observer_ax, observer_ay, observer_bx, observer_by, observer_cx, observer_cy)
+			|| point_in_triangle(bbox_left, bbox_bottom, observer_ax, observer_ay, observer_bx, observer_by, observer_cx, observer_cy)
+			|| point_in_triangle(bbox_right, bbox_bottom, observer_ax, observer_ay, observer_bx, observer_by, observer_cx, observer_cy);
+	} else {
+		in_fov = abs(angle_difference(point_direction(observer.x, observer.y, x, y), observer.RotationAngle)) <= global.field_view;
+	}
 
 	if (in_fov
 	&& collision_line(x, y, observer.x, observer.y, oParentTile, true, false) == noone
@@ -76,6 +82,15 @@ if (stats.Health_points <= 0) {
 	exit;
 }
 
+// Čím méně životů zbývá, tím rychlejší a hlubší je dech.
+var injury = 1 - stats.Health_points / max(1, stats.Max_health_points);
+var br_amp = lerp(.012, .04, injury);
+var br_spd = lerp(.11, .28, injury);
+var br_dt_ms = min(delta_time / 1000, 50) * global.time_step;
+br_phase = (br_phase + br_spd * br_dt_ms) mod 360;
+body_visual_scale = 1 + br_amp * dsin(br_phase);
+if (injury == 0 && array_length(body_blood_stains) > 0) body_blood_stains = [];
+
 // Smrt neukončuje kolo; po jeho ukončení se už nerozbíhá následování ani záchrana.
 if (IS_NET && (oNetworkManager.round_resolved || oDraw.bomb_detonation_pending)) {
 	Legs.image_speed = 0;
@@ -112,6 +127,7 @@ if (!has_movement_authority) {
 			if (current_time >= follow_repath_at) {
 				follow_repath_at = current_time + 500;
 				mp_grid_clear_all(follow_grid);
+				instance_activate_object(oParentTile);
 				// Rezerva pokryje masku rukojmího při libovolném natočení.
 				var mask_x = max(abs(sprite_get_bbox_left(mask_index) - sprite_get_xoffset(mask_index)),
 					abs(sprite_get_bbox_right(mask_index) - sprite_get_xoffset(mask_index)));

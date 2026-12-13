@@ -83,8 +83,10 @@ if(z_bouncing == false && z <= 1){
 	var draw_y = y - z;
 	draw_x -= (image_xscale - 1) * sprite_xoffset;
 	draw_y -= (image_yscale - 1) * sprite_yoffset;
-	part_particles_create(global.ParticleSystem, draw_x, draw_y, oParticleSystem.fire_particle, 1);
-	part_particles_create(global.ParticleSystem, draw_x, draw_y, oParticleSystem.flame_particle, 1);
+	if (global.DrawParticles && instance_exists(oParticleSystem)) {
+    	part_particles_create(global.ParticleSystem, draw_x, draw_y, oParticleSystem.fire_particle, 1);
+    	part_particles_create(global.ParticleSystem, draw_x, draw_y, oParticleSystem.flame_particle, 1);
+	}
 	if(particle_timer == -1){
 		particle_timer = 30;
 		create_fog(draw_x, draw_y, other.stats.Damage/5, random(360), 0.1, random_range(.1, .5), 

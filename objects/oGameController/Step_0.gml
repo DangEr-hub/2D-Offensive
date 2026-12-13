@@ -1,4 +1,4 @@
-if(global.ranked_game && global.game_struct.Current_round == 1){
+if(!IS_NET && global.ranked_game && global.game_struct.Current_round == 1){
 	with(oMachineGun){ instance_destroy(); }
 	with(oMachineGunFloor){ instance_destroy(); }
 }
@@ -17,10 +17,13 @@ if(round_ended == true && !round_result_processed && (oDraw.RespawnMenu == false
 		oDraw.spectating = false;
 		oDraw.spectate_target = noone;
 		oDraw.RespawnMenu = false;
+		if (oDraw.BackGround >= 0 && surface_exists(oDraw.BackGround)) surface_free(oDraw.BackGround);
 		oDraw.BackGround = -1;
 		oDraw.alarm[0] = -1;
 	}
 	oDraw.RespawnMenu = true;
+	global.game_struct.Kills_per_round[global.game_struct.Current_round - 1] = kills;
+	global.game_struct.Headshots_per_round[global.game_struct.Current_round - 1] = headshots;
 	if(player_win == true){
 		global.game_struct.Rounds_win ++;
 	}else{
@@ -43,7 +46,6 @@ if(round_ended == true && !round_result_processed && (oDraw.RespawnMenu == false
 		if(instance_exists(global.local_player) && global.local_player.stats.Health_points <= 0){
 			ds_grid_clear(global.Inventory, 0);
 			ds_grid_clear(global.MouseSlot, 0);
-			global.player_stats.Weight = 0;
 		}
 		global.map_rounds[global.MapID][0] = global.game_struct.Rounds_win;
 		global.map_rounds[global.MapID][1] = global.game_struct.Rounds_lost;
@@ -51,6 +53,8 @@ if(round_ended == true && !round_result_processed && (oDraw.RespawnMenu == false
 	}
 }
 if(round_result_processed && next_round_requested && !oDraw.GameEndMenu){
+	// Pred restartem musi byt aktivni i persistentni kamera a objekty uspane koncem kola.
+	instance_activate_all();
 	with(objZUIMain) zui_destroy();
 	room_restart();
 }

@@ -1,4 +1,6 @@
 function create_fog(xx, yy, radius, dir, spd, rot_spd, num, alpha, fade, time, moving = [0, 0, false]){
+    // Velky kour musi stale vytvorit oSmokeTile pro pravidla viditelnosti.
+    if (!global.draw_fog && radius < 96) return noone;
 	if(instance_number(oFog) < MAX_FOG){
 		var Fog = instance_create_layer(xx, yy, "OtherO", oFog);
 		Fog.moving = moving[2];

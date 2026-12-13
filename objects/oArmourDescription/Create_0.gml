@@ -39,97 +39,36 @@ with(zui_create(zui_get_width() * .25, zui_get_height() - button_height*1.25, ob
 		caption = tr("Equip");
 	}	
 	callback = function(){
-		if(global.Inventory[#oDraw.var_slot, INDEX.SlotAmount] <= 1){
-			with(oArmourDescription){
-				zui_destroy();
-			}
+		var source_slot = oDraw.var_slot;
+		var item_id = global.Inventory[# source_slot, INDEX.slot_id];
+		var item_type = global.ItemIndex[# item_id, ITEMSTATS.Type];
+		var equipment_slot;
+		switch (item_type) {
+			case "Helmet": equipment_slot = OtherSlot.Helmet; break;
+			case "Armour": equipment_slot = OtherSlot.Armour; break;
+			default: return;
 		}
-		var Id = global.Inventory[#oDraw.var_slot, INDEX.slot_id];
-		switch(global.ItemIndex[#Id, ITEMSTATS.Type]){
-				
-			case "Helmet":
-				
-				if(oDraw.var_slot < OtherSlot.Helmet){
-					
-					#region Helmet equip
-					var helmet_slot_id = global.Inventory[# OtherSlot.Helmet, INDEX.slot_id];
-					if (helmet_slot_id != ITEM.None && (Id == ITEM.None || global.ItemIndex[# Id, ITEMSTATS.Type] == "Helmet")) {
-						ItemAddWeight(global.Inventory[# oDraw.var_slot, INDEX.slot_id], helmet_slot_id);
-						item_swap("item_use_position", OtherSlot.Helmet);
-						helmet_slot_id = ITEM.None;
-					} else if (global.ItemIndex[# Id, ITEMSTATS.Type] == "Helmet") {
-						ItemAddWeight(global.Inventory[# oDraw.var_slot, INDEX.slot_id], helmet_slot_id);
-						item_swap("item_use_position", OtherSlot.Helmet);
-					}
-					#endregion
-					
-				}else{
-				
-					#region Helmet dequip
-					gain_item(
-						Id,
-						global.Inventory[# oDraw.var_slot, INDEX.SlotAmount],
-						global.Inventory[# oDraw.var_slot, INDEX.slot_ammo],
-						global.Inventory[# oDraw.var_slot, INDEX.slot_clip_ammo],
-						global.Inventory[# oDraw.var_slot, INDEX.slot_durability],
-						global.Inventory[# oDraw.var_slot, INDEX.slot_scope],
-						global.Inventory[# oDraw.var_slot, INDEX.slot_barrel],
-						global.Inventory[# oDraw.var_slot, INDEX.slot_grip],
-						global.Inventory[# oDraw.var_slot, INDEX.slot_suppressor],
-						false
-					);
-					ItemAddWeight(ITEM.None, Id);
-					item_swap("description_button", OtherSlot.Helmet);
-					#endregion
-				
-				}
-					
-			break;  
-				
-			case "Armour":
-				
-				if(oDraw.var_slot < OtherSlot.Helmet){
-					
-					#region Armour equip
-					var armour_slot_id = global.Inventory[# OtherSlot.Armour, INDEX.slot_id];
-					if (armour_slot_id != ITEM.None && (Id == ITEM.None || global.ItemIndex[# Id, ITEMSTATS.Type] == "Armour")) {
-						ItemAddWeight(global.Inventory[# oDraw.var_slot, INDEX.slot_id], armour_slot_id);
-						item_swap("item_use_position", OtherSlot.Armour);
-						armour_slot_id = ITEM.None;
-					} else if (global.ItemIndex[# Id, ITEMSTATS.Type] == "Armour") {
-						ItemAddWeight(global.Inventory[# oDraw.var_slot, INDEX.slot_id], armour_slot_id);
-						item_swap("item_use_position", OtherSlot.Armour);
-					}
-					#endregion
-					
-				}else{
-				
-					#region Armour dequip
-					gain_item(
-						Id,
-						global.Inventory[# oDraw.var_slot, INDEX.SlotAmount],
-						global.Inventory[# oDraw.var_slot, INDEX.slot_ammo],
-						global.Inventory[# oDraw.var_slot, INDEX.slot_clip_ammo],
-						global.Inventory[# oDraw.var_slot, INDEX.slot_durability],
-						global.Inventory[# oDraw.var_slot, INDEX.slot_scope],
-						global.Inventory[# oDraw.var_slot, INDEX.slot_barrel],
-						global.Inventory[# oDraw.var_slot, INDEX.slot_grip],
-						global.Inventory[# oDraw.var_slot, INDEX.slot_suppressor],
-						false
-					);
-					ItemAddWeight(ITEM.None, Id);
-					item_swap("description_button", OtherSlot.Armour);
-					#endregion
-				
-				}
-					
-			break;  
-				
-			case "Shield":
-			
-			
-			break;
+
+		if (source_slot < OtherSlot.Primary) {
+			item_swap("draw_varslot", equipment_slot);
+		} else if (source_slot == equipment_slot) {
+			var moved_to_inventory = gain_item(
+				item_id,
+				global.Inventory[# source_slot, INDEX.SlotAmount],
+				global.Inventory[# source_slot, INDEX.slot_ammo],
+				global.Inventory[# source_slot, INDEX.slot_clip_ammo],
+				global.Inventory[# source_slot, INDEX.slot_durability],
+				global.Inventory[# source_slot, INDEX.slot_scope],
+				global.Inventory[# source_slot, INDEX.slot_barrel],
+				global.Inventory[# source_slot, INDEX.slot_grip],
+				global.Inventory[# source_slot, INDEX.slot_suppressor],
+				false
+			);
+			if (!moved_to_inventory) return;
+			item_swap("description_button", equipment_slot);
 		}
+
+		with (oArmourDescription) zui_destroy();
 	};
 }
 

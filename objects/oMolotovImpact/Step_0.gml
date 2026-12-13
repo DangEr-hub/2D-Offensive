@@ -23,6 +23,10 @@ if(LightObject != noone){
 	LightObject.alpha = max(image_alpha * 2, 0);
 }
 
+if (global.DrawParticles && instance_exists(oParticleSystem) && !molotov_particle_emitter_created) {
+    molotov_particle_emitter = part_emitter_create(global.ParticleSystem);
+    molotov_particle_emitter_created = true;
+}
 if(molotov_particle_emitter_created && instance_exists(oParticleSystem)){
 	part_emitter_region(
 		global.ParticleSystem,

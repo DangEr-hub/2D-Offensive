@@ -10,7 +10,7 @@ network_ip = "";
 network_name = "";
 usrname = "";
 passwd = "";
-laser_time = round(random_range(0.25, 2) * game_get_speed(gamespeed_fps));
+laser_time = round(random_range(0.5, 2) * game_get_speed(gamespeed_fps));
 alarm[0] = 1;
 laser_timer = round(laser_time);
 emitting_timer = -1;
@@ -19,6 +19,25 @@ emitting_time = round(len/l_spd);
 laser_sync_timer = 0;
 laser_last_active = active;
 laser_last_sync_sequence = -1;
+// Klient pouze posouva vizualni stav, nove paprsky vzdy doda server.
+advance_network_visual = function(elapsed_frames) {
+	if (!active) return;
+	if (emitting_timer > 0) {
+		var emission_remaining = emitting_timer;
+		l_dist = min(len, l_dist + l_spd * min(elapsed_frames, emission_remaining));
+		emitting_timer = max(0, emission_remaining - elapsed_frames);
+		if (emitting_timer == 0) {
+			emitting_timer = -1;
+			laser_timer = max(-1, laser_time - max(0, elapsed_frames - emission_remaining));
+			l_dist = 1;
+			l_n = 0;
+			l_points = [];
+			l_stops = [];
+		}
+	} else {
+		laser_timer = max(-1, laser_timer - elapsed_frames);
+	}
+};
 l_points = [];
 l_stops = [];
 l_n = 0;

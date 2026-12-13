@@ -48,12 +48,11 @@ rank_callbacks = [
 #region Callbacks
 
 popup_exit_callback_positive = function(){
-	with(objZUIMain){
-		zui_destroy();	
-	}
+    instance_activate_all();
 	clear_player_statistics(global.game_struct.Rounds_win + global.game_struct.Rounds_lost);
 	save_game();
-	game_end();	
+	// Ukonceni probehne az po navratu z callbacku tlacitka.
+	oDraw.alarm[11] = 1;
 };
 
 exit_callback = function(){
@@ -61,6 +60,8 @@ exit_callback = function(){
 };
 
 popup_main_menu_callback_positive = function(){
+	// Pred prechodem probudime i objekty uspane pauzou nebo vzdalenosti.
+	instance_activate_all();
 	with(objZUIMain){
 		zui_destroy();
 	}
@@ -77,11 +78,15 @@ main_menu_callback = function(){
 #endregion
 
 #region Rank up title
-if(global.game_struct.Played_games >= TRACKING_PERIOD/2){
-	if(get_rank(global.game_struct.Previous_ep) < get_rank(global.game_struct.Player_ep)){
-		rank_string_color = MAIN_COLOR;
-		var px = random_range(camera_get_view_x(CAM) + camera_get_view_width(CAM)/2, camera_get_view_x(CAM) + camera_get_view_width(CAM)/2);
-		var py = zui_get_height() * .2;
+var rating_history = IS_NET ? global.game_struct.Multi_history : global.game_struct;
+var player_rank = ers_player_rank();
+var previous_rank = rating_history.Played_games - 1 >= TRACKING_PERIOD / 2
+	? get_rank(rating_history.Previous_ep) : RankType.Unranked;
+if (previous_rank < player_rank) {
+	rank_string_color = MAIN_COLOR;
+	var px = random_range(camera_get_view_x(CAM) + camera_get_view_width(CAM)/2, camera_get_view_x(CAM) + camera_get_view_width(CAM)/2);
+	var py = zui_get_height() * .2;
+	if (global.DrawParticles && instance_exists(oParticleSystem)) {
 		part_type_direction(oParticleSystem.level_up_particle, 180, 360, 0, 30);
 		part_type_life(oParticleSystem.level_up_particle, 5 * game_get_speed(gamespeed_fps), 15 * game_get_speed(gamespeed_fps));
 		part_type_speed(oParticleSystem.level_up_particle, 1, 2, 0, .5);
@@ -134,12 +139,35 @@ draw_set_font(set_font("GUI_small"));
 #endregion
 
 
+// Stejny rank jako v tabulce, vcetne neukonceneho tracking period.
+var rank_height = min(sprite_get_height(spr_ranks) * global.gui_scale, zui_get_height() * .075);
+var rank_width = rank_height * sprite_get_width(spr_ranks) / sprite_get_height(spr_ranks);
+with (zui_create(zui_get_width() * .5 - rank_width * .5, zui_get_height() * .42, objUIImage)) {
+	zui_set_anchor(0, 0);
+	zui_set_size(rank_width, rank_height);
+	sprite = spr_ranks;
+	sprite_image_index = player_rank;
+	sprite_width_size = rank_width;
+	sprite_height_size = rank_height;
+	callback = other.rank_callbacks[player_rank];
+}
+
 #region Main menu and exit button
 offset_y = min(96 * global.gui_scale, 192);
 button_width = 128 * global.gui_scale;
 button_height = 32 * global.gui_scale;
 button_spacing = round(button_height * 1.25);
 button_start_y = round(zui_get_height() * .8 - offset_y);
+if (IS_NET && oNetworkManager.is_server) {
+	with (zui_create(zui_get_width() * .5, button_start_y - button_spacing, objUIButton, -999)) {
+		zui_set_anchor(0.5, 0);
+		zui_set_width(other.button_width);
+		zui_set_height(other.button_height);
+		caption = "New match";
+		callback = function() { server_request_new_match(); };
+	}
+}
+
 with(zui_create(zui_get_width() * .5, button_start_y, objUIButton)){
 	zui_set_anchor(0.5, 0);
 	zui_set_width(other.button_width);

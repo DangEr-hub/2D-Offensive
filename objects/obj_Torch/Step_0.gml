@@ -1,3 +1,4 @@
+if (!global.DrawParticles || !instance_exists(oParticleSystem)) exit;
 part_particles_create(global.ParticleSystem, x, y, oParticleSystem.flame_particle, 5);
 
 

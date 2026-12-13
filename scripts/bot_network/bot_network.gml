@@ -149,6 +149,7 @@ function server_send_bot_snapshots(socket_key = "") {
 	for (var bot_index = 0; bot_index < array_length(bot_keys); bot_index++) {
 		var bot = find_network_actor(bot_keys[bot_index]);
 		if (instance_exists(bot) && bot.network_ready && bot.stats.Health_points > 0) server_send_bot_state(bot, BOT_FIELDS.ALL, socket_key);
+		else if (!instance_exists(bot)) server_send_bot_removal(bot_keys[bot_index], socket_key);
 	}
 }
 
@@ -162,7 +163,11 @@ function server_sync_bots() {
 		var living_ids = [];
 		for (var bot_index = 0; bot_index < array_length(bot_keys); bot_index++) {
 			var bot = find_network_actor(bot_keys[bot_index]);
-			if (!instance_exists(bot) || !bot.network_ready || bot.stats.Health_points <= 0) continue;
+			if (!instance_exists(bot)) {
+				if (refresh) server_send_bot_removal(bot_keys[bot_index]);
+				continue;
+			}
+			if (!bot.network_ready || bot.stats.Health_points <= 0) continue;
 			array_push(living_ids, bot.network_id);
 			var groups = bot_network_groups(bot);
 			var fields = 0;
@@ -225,23 +230,72 @@ function server_sync_bots() {
 }
 
 function server_remove_bot(bot) {
+	if (!oNetworkManager.is_server || bot.network_id < 256) return;
+	bot.stats.network_removal = {pos_x: bot.x, pos_y: bot.y, facing_angle: bot.RotationAngle, died: bot.stats.Health_points <= 0};
+	ds_map_set(oNetworkManager.bot_registry, bot.network_id, bot.stats);
+	server_send_bot_removal(bot.network_id);
+}
+
+// REMOVE obnovuje i konecne statistiky, napr. kill granatem po smrti majitele.
+function server_send_bot_removal(bot_id, socket_key = "") {
 	with (oNetworkManager) {
-		if (!is_server || bot.network_id < 256) return;
-		// Připsání killu a jméno fungují i pro granát/minu po smrti jejího majitele.
-		ds_map_set(bot_registry, bot.network_id, bot.stats);
+		var bot_stats = network_actor_stats(bot_id);
+		if (!is_server || !is_struct(bot_stats) || !variable_struct_exists(bot_stats, "network_removal")) return;
+		var removal = bot_stats.network_removal;
 		buffer_seek(send_buffer, buffer_seek_start, 0);
 		buffer_write(send_buffer, buffer_u8, PACKET.BOT_SYNC);
 		buffer_write(send_buffer, buffer_u32, send_sequence++);
 		buffer_write(send_buffer, buffer_u8, BOT_SYNC_ACTION.REMOVE);
-		buffer_write(send_buffer, buffer_u16, bot.network_id);
-		buffer_write(send_buffer, buffer_bool, bot.stats.Health_points <= 0);
-		buffer_write(send_buffer, buffer_f32, bot.x);
-		buffer_write(send_buffer, buffer_f32, bot.y);
-		buffer_write(send_buffer, buffer_u16, round(bot.RotationAngle * 65535 / 360));
-		buffer_write(send_buffer, buffer_u8, bot.stats.Team);
-		var client_keys = ds_map_keys_to_array(clients);
-		for (var client_index = 0; client_index < array_length(client_keys); client_index++) sent_server_udp(server_socket, client_keys[client_index], send_buffer);
+		buffer_write(send_buffer, buffer_u16, bot_id);
+		buffer_write(send_buffer, buffer_bool, removal.died);
+		buffer_write(send_buffer, buffer_f32, removal.pos_x);
+		buffer_write(send_buffer, buffer_f32, removal.pos_y);
+		buffer_write(send_buffer, buffer_u16, round(removal.facing_angle * 65535 / 360));
+		buffer_write(send_buffer, buffer_u8, bot_stats.Team);
+		buffer_write(send_buffer, buffer_string, bot_stats.Name);
+		buffer_write(send_buffer, buffer_f32, bot_stats.Rank_ep);
+		buffer_write(send_buffer, buffer_f32, bot_stats.Kills);
+		buffer_write(send_buffer, buffer_f32, bot_stats.Deaths);
+		buffer_write(send_buffer, buffer_f32, bot_stats.Assists);
+		buffer_write(send_buffer, buffer_f32, bot_stats.Money);
+		if (socket_key != "") sent_server_udp(server_socket, socket_key, send_buffer);
+		else {
+			var client_keys = ds_map_keys_to_array(clients);
+			for (var client_index = 0; client_index < array_length(client_keys); client_index++) sent_server_udp(server_socket, client_keys[client_index], send_buffer);
+		}
 	}
+}
+
+function server_reset_bots() {
+	instance_activate_object(oBot);
+	var bot_keys = ds_map_keys_to_array(oNetworkManager.bot_registry);
+	for (var bot_index = 0; bot_index < array_length(bot_keys); bot_index++) {
+		var bot_id = bot_keys[bot_index];
+		var bot_stats = network_actor_stats(bot_id);
+		if (!is_struct(bot_stats) || !variable_struct_exists(bot_stats, "network_spawn")) continue;
+		var spawn = bot_stats.network_spawn;
+		var bot = find_network_actor(bot_id);
+		if (instance_exists(bot)) {
+			with (bot) {
+				activate_player_parts([HeadHB, BodyHB, ArmHB, LegHB, Weapon, Shield, Legs]);
+				if (instance_exists(machine_gun_object)) bot_release_machine_gun();
+			}
+			instance_destroy(bot);
+		}
+		variable_struct_remove(bot_stats, "network_removal");
+		bot = instance_create_depth(spawn.pos_x, spawn.pos_y, spawn.draw_depth, oBot, {network_id: bot_id});
+		bot.stats = bot_stats;
+		bot.stats.Health_points = bot.stats.Max_health_points;
+		bot.stats.Damage_health_points = bot.stats.Health_points;
+		bot.stats.Stamina_points = bot.stats.Max_stamina_points;
+		bot.stats.Damage_stamina_points = bot.stats.Stamina_points;
+		bot.rank_ep = bot_stats.Rank_ep;
+		bot.rank_boost = get_rank_boost(bot.rank_ep);
+		bot.rank_less = get_rank_less(bot.rank_ep);
+		bot.predefined_primary = spawn.primary;
+		bot.predefined_secondary = spawn.secondary;
+	}
+	oNetworkManager.bot_refresh_at = 0;
 }
 
 function client_request_bot_snapshots() {
@@ -266,7 +320,11 @@ function client_remove_bot(bot, died) {
 		corpse.image_angle = bot.RotationAngle;
 		play_sound(bot.x, bot.y, choose(snd_Death1, snd_Death2), bot);
 	}
-	ds_map_delete(oNetworkManager.bot_registry, bot.network_id);
+	if (died) {
+		bot.stats.Health_points = 0;
+		bot.stats.Deaths = max(1, bot.stats.Deaths);
+		ds_map_set(oNetworkManager.bot_registry, bot.network_id, bot.stats);
+	}
 	instance_destroy(bot);
 }
 
@@ -289,6 +347,7 @@ function handle_bot_sync_client(packet_sequence) {
 				var aim_x = laser_aim ? buffer_read(receive_buffer, buffer_f16) : lengthdir_x(384, facing_angle);
 				var aim_y = laser_aim ? buffer_read(receive_buffer, buffer_f16) : lengthdir_y(384, facing_angle);
 				if (!instance_exists(bot)) {
+					ds_map_delete(bot_remove_sequences, bot_id);
 					bot = instance_create_layer(pos_x, pos_y, "LivingO", oBot, {network_id: bot_id, network_replica: true});
 					bot.RotationAngle = facing_angle;
 				}
@@ -309,6 +368,7 @@ function handle_bot_sync_client(packet_sequence) {
 					bot.stats.Weight = identity[2]; bot.stats.Height = identity[3]; bot.stats.Age = identity[4];
 					bot.stats.Max_health_points = identity[5]; bot.stats.Max_stamina_points = identity[6];
 					bot.rank_ep = identity[7];
+					bot.stats.Rank_ep = bot.rank_ep;
 					bot.rank_boost = get_rank_boost(bot.rank_ep);
 					bot.rank_less = get_rank_less(bot.rank_ep);
 					bot.sprite_index = get_player_team_sprite(bot.stats.Team, bot.network_id);
@@ -361,7 +421,7 @@ function handle_bot_sync_client(packet_sequence) {
 				if (packet_sequence > bot.network_group_sequences[3]) {
 					bot.network_group_sequences[3] = packet_sequence;
 					if (bot.Reloading && !(flags & PLAYER_FLAGS.RELOADING)) with (bot) bot_reload_particles();
-					bot.State = bot_state; bot.WeaponPositionID = active_slot; bot.WeaponNumber = active_slot;
+					bot.State = bot_state; bot.WeaponPositionID = clamp(active_slot, 0, 1); bot.WeaponNumber = bot.WeaponPositionID;
 					bot.Moving = (flags & PLAYER_FLAGS.MOVING) != 0;
 					bot.walking = (flags & PLAYER_FLAGS.WALKING) != 0;
 					bot.Reloading = (flags & PLAYER_FLAGS.RELOADING) != 0;
@@ -438,19 +498,31 @@ function handle_bot_sync_client(packet_sequence) {
 			var pos_y = buffer_read(receive_buffer, buffer_f32);
 			var facing_angle = buffer_read(receive_buffer, buffer_u16) * 360 / 65535;
 			var team_id = buffer_read(receive_buffer, buffer_u8);
-			if (ds_map_exists(bot_remove_sequences, bot_id)) return;
-			ds_map_set(bot_remove_sequences, bot_id, packet_sequence);
+			var bot_name = buffer_read(receive_buffer, buffer_string);
+			var rank_ep = buffer_read(receive_buffer, buffer_f32);
+			var kills = buffer_read(receive_buffer, buffer_f32);
+			var deaths = buffer_read(receive_buffer, buffer_f32);
+			var assists = buffer_read(receive_buffer, buffer_f32);
+			var money = buffer_read(receive_buffer, buffer_f32);
+			var removed_at = bot_remove_sequences[? bot_id] ?? -1;
+			if (packet_sequence <= removed_at) return;
 			var bot = find_network_actor(bot_id);
 			if (instance_exists(bot)) {
+				var latest_state = bot.network_motion_sequence;
+				for (var group_index = 0; group_index < 7; group_index++) latest_state = max(latest_state, bot.network_group_sequences[group_index]);
+				if (packet_sequence <= latest_state) return;
 				bot.x = pos_x; bot.y = pos_y; bot.RotationAngle = facing_angle;
 				client_remove_bot(bot, died);
-			} else if (died) {
+			} else if (died && removed_at < 0) {
 				var corpse = instance_create_depth(pos_x, pos_y, 0, oCharDead);
 				corpse.mask_index = spr_BotDead;
 				corpse.sprite_index = get_player_team_sprite(team_id, bot_id);
 				corpse.image_index = 3;
 				corpse.image_angle = facing_angle;
 			}
+			ds_map_set(bot_remove_sequences, bot_id, packet_sequence);
+			ds_map_set(bot_registry, bot_id, {Name: bot_name, Team: team_id, Rank_ep: rank_ep,
+				Kills: kills, Deaths: deaths, Assists: assists, Money: money, Health_points: 0});
 			return;
 		}
 		if (action == BOT_SYNC_ACTION.ROSTER) {
@@ -462,9 +534,14 @@ function handle_bot_sync_client(packet_sequence) {
 			var bot_keys = ds_map_keys_to_array(bot_registry);
 			for (var bot_index = 0; bot_index < array_length(bot_keys); bot_index++) {
 				var bot_id = bot_keys[bot_index];
-				if (!array_contains(bot_roster, bot_id)) {
-					ds_map_set(bot_remove_sequences, bot_id, packet_sequence);
-					client_remove_bot(find_network_actor(bot_id), true);
+				var bot = find_network_actor(bot_id);
+				if (!array_contains(bot_roster, bot_id) && instance_exists(bot)) {
+					var latest_state = bot.network_motion_sequence;
+					for (var group_index = 0; group_index < 7; group_index++) latest_state = max(latest_state, bot.network_group_sequences[group_index]);
+					if (packet_sequence <= latest_state) continue;
+					// Chybejici ID znamena odebrani kopie, nikoliv dukaz smrti.
+					client_remove_bot(bot, false);
+					client_request_bot_snapshots();
 				}
 			}
 			for (var bot_index = 0; bot_index < bot_count; bot_index++) if (!instance_exists(find_network_actor(bot_roster[bot_index]))) client_request_bot_snapshots();
@@ -512,8 +589,8 @@ function client_step_bot(bot) {
 		Weapon.Visible = Visible && State != STATES.MACHINE_GUN && stats.Health_points > 0;
 		bot_update_shield();
 		Legs.image_speed = Moving && State != STATES.Prone && !oNetworkManager.round_resolved ? (walking ? WALK_SPD : 1) * Legs.spd * global.time_step : 0;
-		FlashLightX = Weapon.x + lengthdir_x(WeaponDistance, RotationAngle);
-		FlashLightY = Weapon.y + lengthdir_y(WeaponDistance, RotationAngle);
+		FlashLightX = headshot_x;//Weapon.x + lengthdir_x(WeaponDistance, RotationAngle);
+		FlashLightY = headshot_y;// Weapon.y + lengthdir_y(WeaponDistance, RotationAngle);
 		if (FlashLight != undefined) { FlashLight.x = FlashLightX; FlashLight.y = FlashLightY; FlashLight.angle = RotationAngle; FlashLight.visible = Visible; }
 		if (instance_exists(machine_gun_object)) {
 			machine_gun_object.stats.Object = id;
@@ -526,21 +603,13 @@ function client_step_bot(bot) {
 
 function bot_network_shoot_effects(bot, item_id) {
 	with (bot) {
+		var shot_duration = max(2, global.ItemIndex[# item_id, ITEMSTATS.ShootTimer]);
+		// Brokovnice posílá více projektilů ve stejném snímku.
+		if (!CanShoot && alarm[3] == shot_duration) exit;
 		CanShoot = false;
-		ShootTimer = max(2, global.ItemIndex[# item_id, ITEMSTATS.ShootTimer]);
+		ShootTimer = shot_duration;
 		alarm[3] = ShootTimer;
-		if (Visible && instance_exists(oParticleSystem)) {
-			if (global.ItemIndex[# item_id, ITEMSTATS.BulletCasingID] >= 0) particle_create(1, .75, random(360), spr_BulletCasing, random_range(10, 30), 0,
-				RotationAngle - 180, 0, true, true, global.ItemIndex[# item_id, ITEMSTATS.BulletCasingID], [x, y]);
-			part_particles_create(global.ParticleSystem, FlashLightX, FlashLightY, oParticleSystem.Spark, max(1, global.ItemIndex[# item_id, ITEMSTATS.Damage] / 5));
-			if (MuzzleFlashLight == undefined && instance_exists(oLightRenderer)) {
-				flash_effect_timer = max(2, ShootTimer * .5);
-				MuzzleFlashLight = new BulbLight(oLightRenderer.lighting, sLightTorch, 0, FlashLightX, FlashLightY);
-				MuzzleFlashLight.angle = RotationAngle;
-				MuzzleFlashLight.alpha = 1;
-				MuzzleFlashLight.blend = c_red;
-			}
-		}
+		if (Visible) create_shooting_effects(id, item_id);
 	}
 }
 
@@ -582,7 +651,7 @@ function command_network_bot(bot, command_x, command_y) {
 	}
 }
 
-function server_reward_actor_kill(attacker_id, victim, item_id) {
+function server_reward_actor_kill(attacker_id, victim, item_id, body_part) {
 	var attacker_stats = network_actor_stats(attacker_id);
 	var team_kill = !is_undefined(attacker_stats) && attacker_stats.Team == victim.stats.Team;
 	if (!team_kill) award_damage_assists(victim, attacker_id);
@@ -604,7 +673,17 @@ function server_reward_actor_kill(attacker_id, victim, item_id) {
 				var money = server_player_stat_value(actor_score, "Money");
 				money = team_kill ? max(0, money - TEAM_KILL_PENALTY) : money + reward;
 				ds_map_set(actor_score, "Money", money);
-				if (!team_kill) { ds_map_set(actor_score, "Kills", server_player_stat_value(actor_score, "Kills") + 1); attacker_stats.Kills++; }
+				if (!team_kill) {
+					ds_map_set(actor_score, "Kills", server_player_stat_value(actor_score, "Kills") + 1);
+					attacker_stats.Kills++;
+					var round_index = team_round_wins[TEAM.POLICE] + team_round_wins[TEAM.TERRORIST];
+					var kills_by_round = actor_score[? "rating_kills"] ?? array_create(MAX_ROUNDS + 1, 0);
+					var headshots_by_round = actor_score[? "rating_headshots"] ?? array_create(MAX_ROUNDS + 1, 0);
+					kills_by_round[round_index]++;
+					if (body_part <= HITBOX.HeadProne && server_valid_weapon_id(item_id)) headshots_by_round[round_index]++;
+					actor_score[? "rating_kills"] = kills_by_round;
+					actor_score[? "rating_headshots"] = headshots_by_round;
+				}
 				if (attacker_id == my_pid) { global.player_stats.Money = money; if (!team_kill) global.game_struct.Match_kills++; }
 			}
 		}
@@ -612,10 +691,10 @@ function server_reward_actor_kill(attacker_id, victim, item_id) {
 	return team_kill;
 }
 
-function server_process_bot_hit(attacker_id, bot, body_part, impact_pos, item_id, penetration_damage, shot_start, projectile_id, server_authority) {
+function server_process_bot_hit(attacker_id, bot, body_part, impact_pos, item_id, penetration_damage, shot_start, projectile_id, server_authority, damage_source = noone) {
 	if (bot.stats.Health_points <= 0) return;
 	var previous_hp = bot.stats.Health_points;
-	var result = server_calculate_authoritative_hit(attacker_id, bot, body_part, impact_pos, item_id, penetration_damage, shot_start, server_authority, projectile_id);
+	var result = server_calculate_authoritative_hit(attacker_id, bot, body_part, impact_pos, item_id, penetration_damage, shot_start, server_authority, projectile_id, damage_source);
 	if (result.damage <= 0) return;
 	bot.enemy_aimpunch = result.damage * result.aimpunch_modifier;
 	bot.enemy_aimpunch_direction = point_direction(shot_start[0], shot_start[1], impact_pos[0], impact_pos[1]);
@@ -624,7 +703,7 @@ function server_process_bot_hit(attacker_id, bot, body_part, impact_pos, item_id
 	if (attacker_id == oNetworkManager.my_pid && instance_exists(oCrosshair)) oCrosshair.HitMarker = body_part <= HITBOX.HeadProne ? 4 : 0;
 	if (bot.stats.Health_points <= 0) {
 		bot.death_timestamp = current_time;
-		server_reward_actor_kill(attacker_id, bot, item_id);
+		server_reward_actor_kill(attacker_id, bot, item_id, body_part);
 		server_check_round_end();
 	}
 	server_broadcast_hit(attacker_id, bot.network_id, result.damage, item_id, body_part, impact_pos, result.hit_spd_mod, result.aimpunch_modifier, result.equip_dur, bot.stats.Health_points);

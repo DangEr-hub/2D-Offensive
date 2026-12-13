@@ -11,7 +11,7 @@ var yy22 = (global.InventoryEquipRightBottomCorner[1] - oDraw.ViewY) * (global.G
 
 if!(mouse_to_gui(xx1, yy1, xx2, yy2) || mouse_to_gui(xx12, yy12, xx22, yy22)){
 	
-	if(mouse_check_button_pressed(mb_right) && global.MouseSlot[# 0, INDEX.slot_id] != ITEM.None){
+	if(input_check(mb_right, true) && global.MouseSlot[# 0, INDEX.slot_id] != ITEM.None){
 		request_item_drop(
 			global.MouseSlot[# 0, INDEX.slot_id],
 			global.local_player.x,

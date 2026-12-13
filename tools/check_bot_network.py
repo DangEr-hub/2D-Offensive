@@ -66,6 +66,9 @@ TRACER = "scripts/tracer/tracer.gml"
 SERVER = "scripts/server/server.gml"
 CLIENT = "scripts/client/client.gml"
 
+same("Tank motion", function(SERVER, "server_sync_tanks"),
+     conditional(function(CLIENT, "handle_object_sync_client"), "action == 3"), 3)
+
 writer = function(BOT, "server_send_bot_state")
 reader = conditional(function(BOT, "handle_bot_sync_client"), "action == BOT_SYNC_ACTION.STATE")
 for group in ("IDENTITY", "GEAR", "VITALS", "ACTION", "INVENTORY", "STATS", "SUPPLIES"):
@@ -73,7 +76,7 @@ for group in ("IDENTITY", "GEAR", "VITALS", "ACTION", "INVENTORY", "STATS", "SUP
     same("BOT " + group, conditional(writer, condition), conditional(reader, condition))
 same("BOT initial position", conditional(writer, "fields == BOT_FIELDS.ALL"), conditional(reader, "fields == BOT_FIELDS.ALL"))
 
-same("BOT remove", function(BOT, "server_remove_bot"),
+same("BOT remove", function(BOT, "server_send_bot_removal"),
      conditional(function(BOT, "handle_bot_sync_client"), "action == BOT_SYNC_ACTION.REMOVE"), 3)
 motion_writer = function(BOT, "server_sync_bots").split("BOT_SYNC_ACTION.MOTION);", 1)[1].split("var client_keys", 1)[0]
 same("BOT motion", motion_writer,

@@ -2,6 +2,8 @@
 // You can write your code in this editor
 
 if(instance_exists(MainObject)){
+	image_xscale = MainObject.body_visual_scale;
+	image_yscale = MainObject.body_visual_scale * MainObject.slim_modifier;
 	x = MainObject.x;
 	y = MainObject.y;
 	image_angle = MainObject.RotationAngle;

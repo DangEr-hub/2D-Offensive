@@ -1,3 +1,8 @@
+mouse_buttons = [mb_left, mb_right, mb_middle];
+shutdown_gc_pending = false;
+mouse_pressed = array_create(max(mb_left, mb_right, mb_middle) + 1, false);
+mouse_next_press_ms = array_create(array_length(mouse_pressed), 0);
+
 application_surface_draw_enable(false);
 draw_texture_flush();
 decor_n = irandom_range(50, 100);
@@ -20,7 +25,8 @@ buy_time = 0;
 buy_period_message_timer = 0;
 round_end_timer = -1;
 bomb_detonation_pending = false;
-alarm[1] = audio_sound_length(snd_Wind);
+wind_sound = -1;
+alarm[1] = 1;
 
 network_pools = [
 	"10.0.0",

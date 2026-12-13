@@ -12,7 +12,7 @@ strength = random_range(1.5, 2.5);
 
 //image_index = irandom(3);
 
-if(global.MapID == MAP.Desert){
+if(global.MapID == MAP.Desert || global.MapID == MAP.DesertMP){
 	image_index = irandom_range(1, 3);
 }
 

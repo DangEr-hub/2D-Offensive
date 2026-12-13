@@ -33,6 +33,7 @@ function save_game(){
 	ini_write_real("Vars", "camera_crosshair_shake", global.ViewShake);
 	ini_write_real("Vars", "admin_hud", global.draw_advanced_hud);
 	ini_write_real("Vars", "draw_particles", global.DrawParticles);
+	ini_write_real("Vars", "draw_fog", global.draw_fog);
 	ini_write_real("Vars", "draw_other_models", global.draw_other_models);
 	ini_write_real("Vars", "sound_gain", global.sound_gain);
 	ini_write_real("Vars", "bloom_shader", global.bloom_shader);
@@ -134,6 +135,7 @@ function load_game(){
 	global.ViewShake = 1;
 	global.draw_advanced_hud = 0;
 	global.DrawParticles = 1;
+	global.draw_fog = true;
 	global.draw_other_models = 0;
 	global.sound_gain = 100;
 	global.bloom_shader = 1;
@@ -166,6 +168,7 @@ function load_game(){
 		global.ViewShake = ini_read_real("Vars", "camera_crosshair_shake", global.ViewShake);
 		global.draw_advanced_hud = ini_read_real("Vars", "admin_hud", global.draw_advanced_hud);
 		global.DrawParticles = ini_read_real("Vars", "draw_particles", global.DrawParticles);
+		global.draw_fog = ini_read_real("Vars", "draw_fog", global.draw_fog);
 		global.draw_other_models = ini_read_real("Vars", "draw_other_models", global.draw_other_models);
 		global.sound_gain = ini_read_real("Vars", "sound_gain", global.sound_gain);
 		global.bloom_shader = ini_read_real("Vars", "bloom_shader", ini_read_real("Vars", "toggle_bloom_shader", global.bloom_shader));

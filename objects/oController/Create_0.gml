@@ -4,6 +4,13 @@ draw_set_valign(1);
 alarm[0] = 10;
 surf_horizontal = -1;
 surf_vertical = -1;
+menu_bloom_intensity = 0.6; // Sila bloomu pozadi hlavniho menu.
+menu_background_surface = -1;
+menu_bloom_threshold = 0.35;
+menu_bloom_range = 0.55;
+menu_bloom_saturation = 5;
+menu_bloom_neighbor_strength = 1;
+menu_bloom_neighbor_radius = 4;
 
 
 if!(instance_exists(oConsole)){

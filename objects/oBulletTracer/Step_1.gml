@@ -1,10 +1,17 @@
 /* Begin Step oBulletTracer */
+// Tankove strely na klientovi jsou pouze vizualni, zaniknou paketem exploze.
+if (IS_NET && !oNetworkManager.is_server && image_index == 1 && stats.Owner_id == 65535) exit;
 xx = stats.Starting_x; 
 yy = stats.Starting_y; 
 if(impact_ex != -1 && impact_ey != -1){ xx = impact_ex; yy = impact_ey; } 
 
 
-var wall_collision = process_bullet_collision(xx, yy, x, y, stats.Shot_x, stats.Shot_y, oParentTile, false);
+var ignored_instances = [];
+if (instance_exists(stats.Object) && stats.Object.object_index == oTank) {
+    array_push(ignored_instances, stats.Object);
+    if (instance_exists(stats.Object.top_part)) array_push(ignored_instances, stats.Object.top_part);
+}
+var wall_collision = process_bullet_collision(xx, yy, x, y, stats.Shot_x, stats.Shot_y, oParentTile, false, ignored_instances);
 if(wall_collision != noone
 && shot_hits_machine_gun_operator(wall_collision.inst_id, xx, yy, stats.Shot_x, stats.Shot_y)){
 	wall_collision = noone;
@@ -15,10 +22,16 @@ if(wall_collision != noone && wall_collision.inst_id.hideable){
 
 // Pokud je zeď příliš tenká, je potřeba to řešit přes pozici a ne přes kolizi
 if(wall_collision == noone && instance_exists(stats.Object)){
-	var col = collision_line(stats.Object_x, stats.Object_y, stats.Shot_x, stats.Shot_y, oParentTile, true, false)
+	var col = noone;
+    if (array_length(ignored_instances) > 0) {
+        var cover_hit = find_collision_point(stats.Object_x, stats.Object_y, stats.Shot_x, stats.Shot_y, oParentTile, ignored_instances);
+        if (array_length(cover_hit) > 0) col = cover_hit[2];
+    } else col = collision_line(stats.Object_x, stats.Object_y, stats.Shot_x, stats.Shot_y, oParentTile, true, false);
 	var hits_machine_gun_operator = col != noone
 		&& shot_hits_machine_gun_operator(col, stats.Object_x, stats.Object_y, stats.Shot_x, stats.Shot_y);
-	if(col != noone && col.object_index != oBarrel && !hits_machine_gun_operator && stats.Item_id != ITEM.basic_machine_gun){
+	// Tank zapocitame az pri skutecnem dopadu, ne predem pri hledani krytu.
+	if(col != noone && col.object_index != oBarrel && col.object_index != oTank && col.object_index != oTankTop
+    && !hits_machine_gun_operator && stats.Item_id != ITEM.basic_machine_gun){
 		if(col.hideable){
 			var hideable_collision = find_collision_point(
 				stats.Object_x,
@@ -52,9 +65,12 @@ if(wall_collision == noone && instance_exists(stats.Object)){
 var bullet_damage = 0;
 if(wall_collision != noone){
 	bullet_damage = stats.Damage * global.ItemIndex[#stats.Item_id, ITEMSTATS.damage_drop](point_distance(stats.Starting_x, stats.Starting_y, wall_collision.xx, wall_collision.yy));
+	var tank_target = noone;
+    if (wall_collision.inst_id.object_index == oTank && instance_exists(wall_collision.inst_id.top_part)) tank_target = wall_collision.inst_id.top_part;
+    else if (wall_collision.inst_id.object_index == oTankTop) tank_target = wall_collision.inst_id;
 	// Barel posuzujeme podle průraznosti před tímto nárazem, ne po něm.
 	var penetration_before_impact = stats.Penetration_damage;
-	if(impact_flag == true){
+	if(impact_flag == true && !instance_exists(tank_target)){
 		var glass_modifier = 1;
 		if(wall_collision.inst_id.transparent){
 			glass_modifier = 50;
@@ -68,6 +84,22 @@ if(wall_collision != noone){
 		impact_sy = wall_collision.yy + lengthdir_y(10, image_angle);
 		impact_flag = true;
 		impact_wall = wall_collision.inst_id;
+
+        // Podvozek i vez sdileji zivoty veze; jedna strela ubere HP pouze jednou.
+        if (instance_exists(tank_target) && ds_list_find_index(HitList, tank_target) == -1) {
+            var own_tank = instance_exists(stats.Object) && stats.Object.object_index == oTank
+                && stats.Object.top_part == tank_target;
+            if (!own_tank && (!IS_NET || oNetworkManager.is_server)) {
+                // Jen predchozi prekazky snizuji tento zasah. Vlastni pancir tanku az dalsi cil.
+                var tank_damage = bullet_damage * global.ItemIndex[# stats.Item_id, ITEMSTATS.PenetrationPower]
+                    / (penetration_before_impact + 1) * 0.25;
+                if (tank_damage > 0 && tank_target.stats.Health_points > 0) tank_target.HPTimer = game_get_speed(gamespeed_fps) * .5;
+                tank_target.stats.Health_points = max(0, tank_target.stats.Health_points - max(0, tank_damage));
+            }
+            // Pruchod tankem zapocteme hned, aby byl oslabeny i cil tesne za nim.
+            stats.Penetration_damage += PENETRATION_VALUE / global.ItemIndex[# stats.Item_id, ITEMSTATS.PenetrationPower];
+            if (tank_target != impact_wall) ds_list_add(HitList, tank_target);
+        }
 		
 		#region Variables
 		var wall_sound = snd_BulletConcrete;
@@ -96,17 +128,19 @@ if(wall_collision != noone){
 				
 			#region Barrel
 			if(wall_collision.inst_id.object_index == oBarrel){
-				if(penetration_before_impact <= 0){
+				if(penetration_before_impact <= 0 && (!IS_NET || oNetworkManager.is_server)){
 					wall_collision.inst_id.stats.Owner_name = stats.Owner_name;
 					wall_collision.inst_id.stats.Object_index = stats.Object_index;
 					wall_collision.inst_id.stats.Object = stats.Object;
+					wall_collision.inst_id.stats.Owner_id = stats.Owner_id;
 					wall_collision.inst_id.stats.Health_points -= bullet_damage/10;
 				}
 			}
 			#endregion
 				
 			#region Glass
-			if(wall_collision.inst_id.object_index == oGlass && wall_collision.inst_id.image_index != 1){
+			if(wall_collision.inst_id.object_index == oGlass && wall_collision.inst_id.image_index != 1
+			&& (!IS_NET || oNetworkManager.is_server)){
 				wall_collision.inst_id.stats.Health_points -= bullet_damage / (stats.Penetration_damage + 1);
 			}
 			#endregion
@@ -117,6 +151,7 @@ if(wall_collision != noone){
 				if(image_index == 2){
 					spark_number = 1;	
 				}
+				if (instance_exists(tank_target)) spark_number = clamp(spark_number * 3, 8, 32);
 				part_particles_create(global.ParticleSystem, wall_collision.xx, wall_collision.yy, oParticleSystem.Spark, spark_number);
 				var posX = x;
 				var posY = y;
@@ -167,7 +202,9 @@ if(wall_collision != noone){
 			);	
 		
 			if(instance_exists(oParticleSystem)){
-				part_particles_create(global.ParticleSystem, x, y, oParticleSystem.Spark, round(global.ItemIndex[#stats.Item_id, ITEMSTATS.Damage]/5));
+				var rocket_sparks = round(global.ItemIndex[#stats.Item_id, ITEMSTATS.Damage]/5);
+                if (instance_exists(tank_target)) rocket_sparks = clamp(rocket_sparks * 3, 8, 32);
+				part_particles_create(global.ParticleSystem, x, y, oParticleSystem.Spark, rocket_sparks);
 			}
 		
 		play_impact_sound(x, y, wall_sound, stats.Object, wall_collision.inst_id);

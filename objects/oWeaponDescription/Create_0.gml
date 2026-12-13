@@ -54,30 +54,30 @@ with(zui_create(zui_get_width() * .25, zui_get_height() - button_height*1.25, ob
 				#region Primary equip
 				var primary_slot_id = global.Inventory[# OtherSlot.Primary, INDEX.slot_id];
 				if (primary_slot_id != ITEM.None && (Id == ITEM.None || global.ItemIndex[# Id, ITEMSTATS.WeaponType] == WEAPON_TYPE.PRIMARY)) {
-					item_swap("item_use_position", OtherSlot.Primary);
+					item_swap("draw_varslot", OtherSlot.Primary);
 					primary_slot_id = ITEM.None;
 				} else if (global.ItemIndex[# Id, ITEMSTATS.WeaponType] == WEAPON_TYPE.PRIMARY) {
-					item_swap("item_use_position", OtherSlot.Primary);
+					item_swap("draw_varslot", OtherSlot.Primary);
 				}
 				#endregion
 				
 				#region Secondary equip
 				var secondary_slot_id = global.Inventory[# OtherSlot.Secondary, INDEX.slot_id];
 				if (secondary_slot_id != ITEM.None && (Id == ITEM.None || global.ItemIndex[# Id, ITEMSTATS.WeaponType] == WEAPON_TYPE.SECONDARY)) {
-					item_swap("item_use_position", OtherSlot.Secondary);
+					item_swap("draw_varslot", OtherSlot.Secondary);
 					secondary_slot_id = ITEM.None;
 				} else if (global.ItemIndex[# Id, ITEMSTATS.WeaponType] == WEAPON_TYPE.SECONDARY) {
-					item_swap("item_use_position", OtherSlot.Secondary);
+					item_swap("draw_varslot", OtherSlot.Secondary);
 				}
 				#endregion
 				
 				#region Knife equip
 				var knife_slot_id = global.Inventory[# OtherSlot.Knife, INDEX.slot_id];
 				if (knife_slot_id != ITEM.None && (Id == ITEM.None || global.ItemIndex[# Id, ITEMSTATS.WeaponType] == WEAPON_TYPE.TERTIARY)) {
-					item_swap("item_use_position", OtherSlot.Knife);
+					item_swap("draw_varslot", OtherSlot.Knife);
 					knife_slot_id = ITEM.None;
 				} else if (global.ItemIndex[# Id, ITEMSTATS.WeaponType] == WEAPON_TYPE.TERTIARY) {
-					item_swap("item_use_position", OtherSlot.Knife);
+					item_swap("draw_varslot", OtherSlot.Knife);
 				}
 				#endregion
 				

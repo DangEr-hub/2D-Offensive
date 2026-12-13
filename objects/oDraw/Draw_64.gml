@@ -368,6 +368,19 @@ if(instance_exists(oPlayer) && RespawnMenu == false && PauseMenu == false && !sp
 		}
 		#endregion
 
+        #region Draw tank health
+        if (global.draw_damage) with (oTankTop) {
+            if (!visible || stats.Health_points <= 0) continue;
+            var roof = collision_point(x, y, oRoof, true, false);
+            if (roof != noone && roof.visible && roof.image_alpha > 0) continue;
+            var HealthX = (x - oDraw.ViewX) * (global.GuiW / oDraw.ViewW);
+            var HealthY = (y - oDraw.ViewY) * (global.GuiH / oDraw.ViewH);
+            var health_bar_x = round(HealthX - sprite_width / 2);
+            var health_bar_y = round(HealthY - sprite_height / 2);
+            draw_health_bar_fill(health_bar_x, health_bar_y, stats.Damage_health_points / stats.Max_health_points, global.gui_scale, c_yellow, global.gui_alpha);
+            draw_health_bar_fill(health_bar_x, health_bar_y, stats.Health_points / stats.Max_health_points, global.gui_scale, c_red, global.gui_alpha, false);
+        }
+        #endregion
 		#region Draw hostage health
 		with (oHostage) {
 			if (Visible && stats.Health_points > 0 && global.draw_damage == true) {
@@ -425,7 +438,9 @@ if(instance_exists(oPlayer) && RespawnMenu == false && PauseMenu == false && !sp
 					var yy = (y - oDraw.ViewY) * (global.GuiH / oDraw.ViewH);
 				    if(distance_to_object(global.local_player) <= global.local_player.PickUpDistance){   
 						draw_text_outlined(round(xx) - string_width(tr_name(image_index))/4, round(yy) - string_height("a"), tr_name(image_index), c_white, c_black, 1);
-						draw_text_outlined(round(xx), round(yy), oDraw.Pick, c_white, c_black, 1);
+						if (image_index != ITEM.Bomb || global.local_player.stats.Team == TEAM.TERRORIST) {
+							draw_text_outlined(round(xx), round(yy), oDraw.Pick, c_white, c_black, 1);
+						}
 				    }
 				}
 			}
@@ -501,7 +516,7 @@ if(instance_exists(oPlayer) && RespawnMenu == false && PauseMenu == false && !sp
 
 		#region Draw aimpunch
 		if(instance_exists(global.local_player)){
-			if(global.local_player.AimPunchTimer > -1){
+			if (global.local_player.stats.Health_points > 0 && global.local_player.AimPunchTimer > -1) {
 				var scale = choose(-1, 1);
 				draw_sprite_ext(spr_AimPunch, global.local_player.AimPunchDir, 0, 0, global.GuiW/sprite_get_width(spr_AimPunch),
 				global.GuiH/sprite_get_height(spr_AimPunch), 0, c_white, max(global.local_player.AimPunchMultiplier, 0.5));
@@ -559,8 +574,10 @@ if(instance_exists(oPlayer) && RespawnMenu == false && PauseMenu == false && !sp
 				draw_text_outlined(ItemX - sprite_get_width(spr_Items)/2 * global.gui_scale + string_width(CycleLeftString), ItemY + TextHeightSmall*3, CycleRightString, c_white, c_black, 1);
 			}
 			
-			for(var i = 0; i < global.player_stats.Lifes; i ++){
-				draw_sprite_ext(spr_Icons, ICON.lifes, life_x + i*w, life_y, 1 * global.gui_scale, 1 * global.gui_scale, 0, c_white, global.gui_alpha * 2);	
+			if (!IS_NET) {
+				for(var i = 0; i < global.player_stats.Lifes; i ++){
+					draw_sprite_ext(spr_Icons, ICON.lifes, life_x + i*w, life_y, 1 * global.gui_scale, 1 * global.gui_scale, 0, c_white, global.gui_alpha * 2);	
+				}
 			}
 			weapon = global.Inventory[# global.local_player.WeaponID, INDEX.slot_id];
 			if(global.ItemIndex[# weapon, ITEMSTATS.Type] == "Weapon" && global.ItemIndex[# weapon, ITEMSTATS.WeaponTypeClass] != WEAPON_CLASS.KNIFE){ 
@@ -701,6 +718,14 @@ if(instance_exists(oPlayer) && RespawnMenu == false && PauseMenu == false && !sp
 			draw_set_font(set_font("Console"));
 			var default_yy = yy;
 			var bar_spacing = sprite_get_height(spr_HealthBar) * global.gui_scale;
+
+            if (is_remote && global.draw_damage && show_world_bars) {
+                var health_bar_x = round(xx - sprite_width / 2);
+                var health_bar_y = round(yy - sprite_height / 2);
+                draw_health_bar_fill(health_bar_x, health_bar_y, stats.Damage_health_points / stats.Max_health_points, global.gui_scale, c_yellow, global.gui_alpha);
+                draw_health_bar_fill(health_bar_x, health_bar_y, stats.Health_points / stats.Max_health_points, global.gui_scale, c_red, global.gui_alpha, false);
+                default_yy = health_bar_y - bar_spacing;
+            }
 			
 			if(command[0] != -1 && global.draw_hud){
 				var cx = (command[0] - oDraw.ViewX) * (global.GuiW / oDraw.ViewW);
@@ -740,10 +765,7 @@ if(instance_exists(oPlayer) && RespawnMenu == false && PauseMenu == false && !sp
 					default_yy -= bar_spacing;
 				}
 			
-				var rank_position = 0;
-				if(global.game_struct.Played_games >= TRACKING_PERIOD/2){
-					rank_position = get_rank(global.game_struct.Player_ep);
-				}
+				var rank_position = ers_player_rank();
 				if!(instance_exists(oInventory)){
 					draw_sprite_ext(spr_ranks, rank_position, xx - sprite_get_width(spr_ranks), default_yy, 1, 1, 0, c_white, global.gui_alpha);
 				}
@@ -784,7 +806,7 @@ if(!instance_exists(oBuyMenu) && !instance_exists(oInventory) && !instance_exist
 	
 	if(instance_exists(global.local_player) && RespawnMenu == false && PauseMenu == false){
 	
-		#region Draw ranked score
+		#region Draw ranked score_
 		if(global.ranked_game == true){
 			draw_set_font(set_font("Title"));
 			var player_score = string(global.game_struct.Rounds_win);
@@ -841,8 +863,8 @@ if(!instance_exists(oBuyMenu) && !instance_exists(oInventory) && !instance_exist
 		
 			if(global.ranked_game == true){
 				//Ep
-				var player_r = global.game_struct.Player_ep;
-				var player_rd = global.game_struct.Player_rd;
+				var player_r = IS_NET ? global.game_struct.Multi_ep : global.game_struct.Single_ep;
+				var player_rd = IS_NET ? global.game_struct.Multi_rd : global.game_struct.Single_rd;
 				var r_string = "R: " + string(round(convert_back(player_r)));
 				var r_string_es = "R (ES): " + string_format(player_r, 0, 1);
 				var rd_string = "RD: " + string_format(convert_back(player_rd, true), 0, 1);
@@ -853,26 +875,28 @@ if(!instance_exists(oBuyMenu) && !instance_exists(oInventory) && !instance_exist
 				draw_text_outlined(AdminHUDX - string_width(rd_string_es), AdminHUDY + TextHeightSmall*7, rd_string_es, c_white, c_black, 1);	
 		
 				//Volatility
-				var gv = global.game_struct.Game_volatility;
-				var pv = global.game_struct.Predictive_volatility;
+				var rating_history = IS_NET ? global.game_struct.Multi_history : global.game_struct;
+				var pv = rating_history.Predictive_volatility;
 				var pv_string = tr("Predictive_volatility") + ": " + string_format(pv, 0, 2);
-				var gv_string = tr("Game_volatility") + ": " + string(global.game_struct.Game_volatility);
+				var gv_string = tr("Game_volatility") + ": " + string(rating_history.Game_volatility);
 
 				draw_text_outlined(AdminHUDX - string_width(gv_string), AdminHUDY + TextHeightSmall * 8, gv_string, c_white, c_black, 1);
 				draw_text_outlined(AdminHUDX - string_width(pv_string), AdminHUDY + TextHeightSmall * 9, pv_string, c_white, c_black, 1);
 
 			
 				//Enemy elos
+				var enemy_ratings = IS_NET ? global.game_struct.Enemy_player_ep : global.game_struct.Enemy_ep;
+				var enemy_deviations = IS_NET ? global.game_struct.Enemy_player_rd : global.game_struct.Enemy_rd;
 				var enemy_elos_string = tr("Enemy") + " R: [ ";
-				var enemy_elos_string_eggy_scale = tr("Enemy") + " R (ES): " + string(global.game_struct.Enemy_ep);
+				var enemy_elos_string_eggy_scale = tr("Enemy") + " R (ES): " + string(enemy_ratings);
 				var enemy_rd_string = tr("Enemy") + " RD: [ ";
-				var enemy_rd_string_es = tr("Enemy") + " RD (ES) " + string(global.game_struct.Enemy_rd);
+				var enemy_rd_string_es = tr("Enemy") + " RD (ES) " + string(enemy_deviations);
 			
-				for (var i = 0; i < array_length(global.game_struct.Enemy_ep); i++) {
-				    var converted_elo = convert_back(global.game_struct.Enemy_ep[i]);
-					var converted_rd = convert_back(global.game_struct.Enemy_rd[i], true);
-				    enemy_elos_string += string(round(converted_elo)) + (i < array_length(global.game_struct.Enemy_ep) - 1 ? "," : "");
-					enemy_rd_string += string(converted_rd) + (i < array_length(global.game_struct.Enemy_rd) - 1 ? "," : "");
+				for (var i = 0; i < array_length(enemy_ratings); i++) {
+				    var converted_elo = convert_back(enemy_ratings[i]);
+					var converted_rd = convert_back(enemy_deviations[i], true);
+				    enemy_elos_string += string(round(converted_elo)) + (i < array_length(enemy_ratings) - 1 ? "," : "");
+					enemy_rd_string += string(converted_rd) + (i < array_length(enemy_deviations) - 1 ? "," : "");
 				}
 				enemy_elos_string += " ]";
 				enemy_rd_string += " ]";
@@ -954,7 +978,7 @@ with(oSlot){
 	if(mouse_to_gui(xx, yy, xx + sprite_get_width(spr_Slot)*scale, yy + sprite_get_height(spr_Slot)*scale)){
 		image_blend = MAIN_COLOR;
 		
-		if(mouse_check_button_pressed(mb_right) && keyboard_check(vk_control)){
+		if(input_check(mb_right, true) && keyboard_check(vk_control)){
 			if(VarSlot < OtherSlot.Primary && Id != ITEM.None && global.ItemIndex[# Id, ITEMSTATS.Type] != "Item" && global.ItemIndex[# Id, ITEMSTATS.Type] != "Grenade"
 			&& global.ItemIndex[# Id, ITEMSTATS.Type] != "Bomb"){
 	
@@ -997,12 +1021,10 @@ with(oSlot){
 				#region Armour equip and dequip
 				var armour_slot_id = global.Inventory[# OtherSlot.Armour, INDEX.slot_id];
 				if (armour_slot_id != ITEM.None && (Id == ITEM.None || global.ItemIndex[# Id, ITEMSTATS.Type] == "Armour")) {
-					ItemAddWeight(global.Inventory[# VarSlot, INDEX.slot_id], armour_slot_id);
 					item_swap("varslot", OtherSlot.Armour);
 					armour_slot_id = ITEM.None;
 					with(global.local_player){ equip_network_propagate(); }
 				} else if (global.ItemIndex[# Id, ITEMSTATS.Type] == "Armour") {
-					ItemAddWeight(global.Inventory[# VarSlot, INDEX.slot_id], armour_slot_id);
 					item_swap("varslot", OtherSlot.Armour);
 					with(global.local_player){ equip_network_propagate(); }
 				}
@@ -1011,12 +1033,10 @@ with(oSlot){
 				#region Helmet equip and dequip
 				var helmet_slot_id = global.Inventory[# OtherSlot.Helmet, INDEX.slot_id];
 				if (helmet_slot_id != ITEM.None && (Id == ITEM.None || global.ItemIndex[# Id, ITEMSTATS.Type] == "Helmet")) {
-					ItemAddWeight(global.Inventory[# VarSlot, INDEX.slot_id], helmet_slot_id);
 					item_swap("varslot", OtherSlot.Helmet);
 					helmet_slot_id = ITEM.None;
 					with(global.local_player){ equip_network_propagate(); }
 				} else if (global.ItemIndex[# Id, ITEMSTATS.Type] == "Helmet") {
-					ItemAddWeight(global.Inventory[# VarSlot, INDEX.slot_id], helmet_slot_id);
 					item_swap("varslot", OtherSlot.Helmet);
 					with(global.local_player){ equip_network_propagate(); }
 				}
@@ -1025,12 +1045,10 @@ with(oSlot){
 				#region Shield equip
 				var shield_slot_id = global.Inventory[# OtherSlot.Shield, INDEX.slot_id];
 				if (shield_slot_id != ITEM.None && (Id == ITEM.None || global.ItemIndex[# Id, ITEMSTATS.Type] == "Shield")) {
-					ItemAddWeight(global.Inventory[# VarSlot, INDEX.slot_id], shield_slot_id);
 					item_swap("varslot", OtherSlot.Shield);
 					shield_slot_id = ITEM.None;
 					with(global.local_player){ equip_network_propagate(); }
 				} else if (global.ItemIndex[# Id, ITEMSTATS.Type] == "Shield") {
-					ItemAddWeight(global.Inventory[# VarSlot, INDEX.slot_id], shield_slot_id);
 					item_swap("varslot", OtherSlot.Shield);
 					with(global.local_player){ equip_network_propagate(); }
 				}
@@ -1038,9 +1056,8 @@ with(oSlot){
 				
 			}
 		}
-	
 		
-		if(mouse_check_button_pressed(mb_left) && MouseID == ITEM.None && !keyboard_check(vk_control)){
+		if(input_check(mb_left, true) && MouseID == ITEM.None && !keyboard_check(vk_control)){
 			item_description_destroy();
 			if(oDraw.DrawInfo == true){
 				oDraw.DrawInfo = false;
@@ -1048,13 +1065,13 @@ with(oSlot){
 			with(oSlot){
 				DrawItemInfo = false;
 			}
-			if(VarSlot < OtherSlot.Primary){
+			if(VarSlot < HOTBAR_SIZE){
 				global.local_player.item_use_position = VarSlot;
 			}
 			DrawItemInfo = true;	
 		}
 		
-		if(mouse_check_button_pressed(mb_right) && !keyboard_check(vk_control)){
+		if(input_check(mb_right, true) && !keyboard_check(vk_control)){
 			item_description_destroy();
 			if(oDraw.DrawInfo == true){
 				oDraw.DrawInfo = false;
@@ -1064,10 +1081,19 @@ with(oSlot){
 			}
 
 			if(VarSlot <= INVENTORY_SIZE){
+	
 				
 				#region Usable slots item switching
-				if (Id == 0 || MouseID == 0 || Id != MouseID || (Id == MouseID && global.ItemIndex[#Id, ITEMSTATS.Type] == "Armour" || global.ItemIndex[#Id, ITEMSTATS.Type] == "Helmet" || global.ItemIndex[#Id, ITEMSTATS.Type] == "Shield" || global.ItemIndex[#Id, ITEMSTATS.Type] == "Weapon")){
-					item_swap("mouse", VarSlot);
+				var type = global.ItemIndex[#Id, ITEMSTATS.Type];
+				var mouse_type = global.ItemIndex[# MouseID, ITEMSTATS.Type];
+				if (Id == 0 || MouseID == 0 || Id != MouseID || (Id == MouseID && type == "Armour" || type  == "Helmet" || type == "Shield" || type == "Weapon")){
+					
+					if(!(type == "Armour" || type == "Helmet" || type == "Shield" || type == "Weapon") && 
+					!(mouse_type == "Armour" || mouse_type == "Helmet" || mouse_type == "Shield" || mouse_type == "Weapon")){
+						item_swap("mouse", VarSlot);
+					}else if(VarSlot >= HOTBAR_SIZE){
+						item_swap("mouse", VarSlot);
+					}
 				}else if (Id == MouseID){
 					global.Inventory[# VarSlot, 1] += global.MouseSlot[# 0, INDEX.SlotAmount];
 					global.MouseSlot[# 0, INDEX.slot_id] = ITEM.None;
@@ -1145,11 +1171,9 @@ with(oSlot){
 				
 				#region Helmet equip and dequip
 				if (Id != ITEM.None && (MouseID == ITEM.None || global.ItemIndex[#MouseID, ITEMSTATS.Type] == "Helmet")) {
-					ItemAddWeight(MouseID, global.Inventory[# VarSlot, INDEX.slot_id]);
 				    item_swap("mouse", VarSlot);
 				    Id = ITEM.None;
 				} else if (global.ItemIndex[#MouseID, ITEMSTATS.Type] == "Helmet") {
-					ItemAddWeight(MouseID, global.Inventory[# VarSlot, INDEX.slot_id]);
 				    item_swap("mouse", VarSlot);
 				}
 				#endregion
@@ -1158,11 +1182,9 @@ with(oSlot){
 				
 				#region Armour equip and dequip
 				if (Id != ITEM.None && (MouseID == ITEM.None || global.ItemIndex[#MouseID, ITEMSTATS.Type] == "Armour")) {
-					ItemAddWeight(MouseID, global.Inventory[# VarSlot, INDEX.slot_id]);
 				    item_swap("mouse", VarSlot);
 				    Id = ITEM.None;
 				} else if (global.ItemIndex[#MouseID, ITEMSTATS.Type] == "Armour") {
-					ItemAddWeight(MouseID, global.Inventory[# VarSlot, INDEX.slot_id]);
 				    item_swap("mouse", VarSlot);
 				}
 				#endregion

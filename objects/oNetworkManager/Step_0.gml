@@ -3,6 +3,7 @@
 if (is_connected) {
 	// Ptáci mají společný síťový životní cyklus i mimo kameru; jinak se zastaví i jejich úklid.
 	instance_activate_object(oBird);
+	instance_activate_object(oBot);
 	projectile_cleanup_timer += delta_time / 1000000;
 	if (projectile_cleanup_timer >= 0.5) {
 		cleanup_network_projectiles();
@@ -39,8 +40,9 @@ if (is_server) {
 	server_update_health_regeneration();
 	server_update_defusing();
 	match_state_sync_timer += delta_time / 1000000;
-	if (match_state_sync_timer >= 5) {
+	if (match_state_sync_timer >= 5 && instance_exists(oDraw)) {
 		server_broadcast_match_state();
+		server_send_destructible_snapshots();
 		server_send_grenade_snapshots();
 		server_send_interest_hostages();
 		match_state_sync_timer = 0;
@@ -109,6 +111,7 @@ if (is_server) {
             ds_map_set(data, "timestamp", current_time);
         }
 		server_sync_bots();
+		server_sync_tanks();
         send_tick_broadcast();
 		
 		/// Player equipments update
@@ -141,6 +144,7 @@ if (is_server) {
     }
 
     check_client_timeouts();
+	if (new_match_requested) server_try_start_new_match();
 }
 
 if (!is_server && is_connected) {
@@ -150,6 +154,11 @@ if (!is_server && is_connected) {
 	}
 	if (current_time - last_server_packet_time > server_timeout_threshold) {
 		handle_server_disconnect();
+		exit;
+	}
+
+	if (match_init_pending) {
+		if (current_time >= match_init_retry_at) send_request_init();
 		exit;
 	}
 

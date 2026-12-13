@@ -1,6 +1,9 @@
 var hs_x = 73;
 var hs_y = 33;
 
+muzzle_flash_x = Weapon.x + lengthdir_x(WeaponDistance, RotationAngle);
+muzzle_flash_y = Weapon.y + lengthdir_y(WeaponDistance, RotationAngle);
+
 if(stats.Health_points <= 0 && array_length(body_blood_stains) > 0 || stats.Health_points >= stats.Max_health_points){
 	body_blood_stains = [];
 }
@@ -96,7 +99,7 @@ if(check_vis_timer == -1){
 			        point_in_triangle(bbox_left,  bbox_bottom, observer_ax, observer_ay, observer_bx, observer_by, observer_cx, observer_cy) ||
 			        point_in_triangle(bbox_right, bbox_bottom, observer_ax, observer_ay, observer_bx, observer_by, observer_cx, observer_cy);
 			} else {
-				in_fov = abs(angle_difference(point_direction(observer.x, observer.y, x, y), observer.RotationAngle)) <= global.FieldOfView;
+				in_fov = abs(angle_difference(point_direction(observer.x, observer.y, x, y), observer.RotationAngle)) <= global.field_view;
 			}
 
 	        var force_visible = stats.Health_points <= 0 || (object_index == oBot && (State == STATES.ThrowGrenade || State == STATES.LayDownLandMine || HPTimer != -1));
@@ -159,8 +162,8 @@ if(flash_effect_timer > -1){
 
 if(MuzzleFlashLight != undefined){
 	MuzzleFlashLight.alpha -= ALPHA_SPEED*5;
-	MuzzleFlashLight.x = FlashLightX;
-	MuzzleFlashLight.y = FlashLightY;
+	MuzzleFlashLight.x = muzzle_flash_x;
+	MuzzleFlashLight.y = muzzle_flash_y;
 	if(flash_effect_timer <= -1){
 		MuzzleFlashLight.Destroy();
 		MuzzleFlashLight = undefined;

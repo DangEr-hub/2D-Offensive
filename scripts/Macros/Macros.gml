@@ -4,7 +4,7 @@
 #macro ADRENALINE_TIME 5 * game_get_speed(gamespeed_fps)
 #macro STEROID_TIME 5 * game_get_speed(gamespeed_fps)
 #macro ADRENALINE_MOD 1.25
-#macro ROT_SPD 18
+#macro ROT_SPD 36
 #macro MAX_LIFES 3
 #macro STEROIDS_MOD 1.25
 #macro MENU_COLOR make_color_rgb(0, 76, 76)
@@ -16,7 +16,9 @@
 #macro WALK_SPD .5
 #macro RUN_SPD 1.2
 #macro ROUND_LOSS_REWARD 75
-#macro TEAM_KILL_PENALTY 50
+#macro BOMB_TIME 60 * game_get_speed(gamespeed_fps)
+#macro BOMB_TIME_SINGLE 10 * game_get_speed(gamespeed_fps)
+#macro TEAM_KILL_PENALTY 25
 #macro HOSTAGE_RANGE 128
 #macro HITMAP_KEY_BOMB -1000000
 #macro ROUND_LOSS_STREAK_BONUS 75
@@ -28,14 +30,15 @@
 #macro MV_UPG 1.15
 #macro PEN_UPG 1.1
 #macro DMG_UPG 1.1
-#macro SMOKE_TIME 5 * game_get_speed(gamespeed_fps)
+#macro SMOKE_TIME 15 * game_get_speed(gamespeed_fps)
 #macro INTERPOLATION_SPD 0.3
+#macro MOUSE_DEBOUNCE_MS 45
 #macro HOTBAR_SIZE 4
 #macro PENETRATION_VALUE 2
 #macro FLASH_LERP 0.0075
 #macro MAX_FOG 20
 #macro BOT_SELECT_RADIUS 512
-#macro MOVE_SPD 450
+#macro MOVE_SPD 400
 #macro BULLET_SPEED 50
 #macro SHADOW_DIST 24
 #macro RD_OFFSET 1.0 // stabilní hráč je považován s RD_ES = 1.0
@@ -55,7 +58,7 @@
 #macro LEG_MULTIPLIER 0.7
 #macro ARM_MULTIPLIER 0.85
 #macro BODY_MULTIPLIER 1.0
-#macro HEADSHOT_MULTIPLIER 4.5
+#macro HEADSHOT_MULTIPLIER 4.75
 #macro CAM view_camera[0]
 #macro AMBIENT_OFFSET 1.25
 #macro MAIN_COLOR make_color_rgb(255, 215, 0)

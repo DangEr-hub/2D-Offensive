@@ -1,4 +1,6 @@
 function sprite_explode(MaxL, MinL, MaxS, MinS, MaxPS, MinPS, Spin, FadeO, FadeA, FadeTC, EndColor, ColorFadeSpeed, Implode, Index){
+    // Jen vizualni efekt. Pri vypnutych partiklech nebo bez jejich spravce nic nevytvarime.
+    if (!global.DrawParticles || !instance_exists(oParticleSurface)) return;
 
 
 	/* Get sprite width and height

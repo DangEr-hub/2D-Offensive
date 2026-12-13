@@ -44,7 +44,6 @@ item_equip_timer = -1;
 item_equip_time = 10; //Offset kvůli tomu, aby hráč nevystřelil při použití itemu
 mortar_coordinates = [x, y];
 ViewShakeMagnitude = 0;
-MoveDirection = 0;
 ax = 0;
 ay = 0;
 bx = 0;
@@ -79,7 +78,7 @@ ReloadTimer = -1;
 FlashedAlpha = 0;
 FlashedBackGround = -1;
 ToggleNightVision = false;
-BaseHealingPower = round(global.player_stats.Max_health/25);
+BaseHealingPower = round(global.player_stats.Max_health/10);
 HealingTime = -1;
 HealingItemId = ITEM.None;
 Healing = false;
@@ -102,6 +101,10 @@ ToggleInfraVision = false;
 AimPunchDir = 0;
 KickBack = 0;
 KickBackAngle = 0;
+curve = animcurve_get_channel(kickback, "curve1");
+var points = curve.points;
+curve_peak_x = points[1].posx;
+curve_x = 1;
 DeltaKickBack = 0;
 DeltaX = 0;
 DeltaY = 0;
@@ -139,14 +142,15 @@ burst_fire_timer = 0;
 #endregion
 
 #region Statistics
-HealingTimer = game_get_speed(gamespeed_fps);
+HealingTimer = 2 * game_get_speed(gamespeed_fps);
 HPHealingTimer = -1;
 HPTimer = -1;
 StaminaHealingTimer = -1;
 #endregion
 
 #region Crosshair vars
-CrosshairShake = 0;
+cs_freq = array_create(4, 0);
+cs_amp = array_create(4, 0);
 crosshair_position = [mouse_x, mouse_y];
 crosshair_x = x + lengthdir_x(384, RotationAngle);
 crosshair_y = y + lengthdir_y(384, RotationAngle);
@@ -163,11 +167,9 @@ ViewShakeValuePower = 0;
 
 #region Movement vars
 SpeedMul = 1;
-RelativeSpeedValue = MOVE_SPD * 0.05;
+RelativeSpeedValue = MOVE_SPD * 0.125;
 RelativeSpeedX = 0;
 RelativeSpeedY = 0;
-last_move_xpos = 0;
-last_move_ypos = 0;
 running = false;
 walking = false;
 shield_equip = false;
@@ -203,6 +205,7 @@ LegHB.MainObject = id;
 if (!variable_instance_exists(id, "network_id")) network_id = -1;
 if (!variable_instance_exists(id, "is_local")) is_local = true;
 if (!variable_instance_exists(id, "is_remote")) is_remote = false;
+if (IS_NET && !is_local) stats.Team = TEAM.NONE;
 if (!IS_NET && is_local) {
 	global.player_stats.Lifes = MAX_LIFES;
 	global.player_stats.Respawn_point = [x, y];
@@ -251,8 +254,22 @@ if(global.ranked_game == true && is_local && !instance_exists(oGameController)){
 Weapon = instance_create_depth(x + WX, y + WY, depth - 1, oWeapon);
 Weapon.Owner = id;
 Shield = instance_create_depth(x + WX, y + WY, depth - 1, oShield);
+if (IS_NET && stats.Team == TEAM.NONE) {
+	visible = false;
+	Visible = false;
+	Weapon.Visible = false;
+	Shield.Visible = false;
+	Legs.Visible = false;
+	HeadHB.Visible = false;
+	BodyHB.Visible = false;
+	ArmHB.Visible = false;
+	LegHB.Visible = false;
+	if (FlashLight != noone) FlashLight.visible = false;
+}
 
-instance_create_depth(x, y, 200, oInterestArea);
+if (is_local && !instance_exists(oInterestArea)) {
+	instance_create_depth(x, y, 200, oInterestArea);
+}
 
 global.local_player = get_local_player();
 

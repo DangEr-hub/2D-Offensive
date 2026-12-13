@@ -6,6 +6,7 @@ global.local_player = get_local_player();
 
 if (instance_exists(global.local_player)
 && (team_menu_requested || (global.local_player.stats.Team == TEAM.NONE && !team_menu_dismissed))
+&& (!IS_NET || !oNetworkManager.match_init_pending)
 && !instance_exists(oChooseTeam)) {
 	team_menu_requested = false;
 	with (objUIBlack) zui_destroy();
@@ -21,7 +22,7 @@ if (team_menu_dismissed && instance_exists(global.local_player)
 		if (oDraw.spectate_target == noone && stats.Team != TEAM.NONE && stats.Health_points > 0) oDraw.spectate_target = id;
 	}
 	with (oPlayer) {
-		if (!is_local && oDraw.spectate_target == noone && stats.Health_points > 0) oDraw.spectate_target = id;
+		if (!is_local && stats.Team != TEAM.NONE && oDraw.spectate_target == noone && stats.Health_points > 0) oDraw.spectate_target = id;
 	}
 }
 
@@ -152,7 +153,7 @@ if(instance_exists(global.local_player)){
 	if(!decor_spawned){
 		var decor_clearance = sprite_get_width(spr_Decor) * .5;
 		var decor_spawn_attempts = 25;
-		var first_decor_frame = global.MapID == MAP.Desert ? 6 : 0;
+		var first_decor_frame = (global.MapID == MAP.Desert || global.MapID == MAP.DesertMP) ? 6 : 0;
 		var last_decor_frame = sprite_get_number(spr_Decor) - 1;
 		var decor_collision_list = ds_list_create();
 
@@ -203,7 +204,7 @@ if(instance_exists(global.local_player)){
 	}
 	#endregion
 
-	if (spectating && IS_NET) {
+	if (spectating && IS_NET && !instance_exists(oSpectateControl)) {
 		if (!instance_exists(spectate_target) || spectate_target.stats.Health_points <= 0) {
 			spectate_target = find_living_player_teammate(global.local_player.stats.Team, global.local_player);
 		}

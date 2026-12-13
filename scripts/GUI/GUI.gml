@@ -98,7 +98,7 @@ function unpause(ObjectType){
 	with(ObjectType){
 		PopupWindow = "";
 		Alpha = 0;
-		if(sprite_exists(BackGround) && BackGround > -1){sprite_delete(BackGround);}
+		if (BackGround >= 0 && surface_exists(BackGround)) surface_free(BackGround);
 		BackGround = -1;
 		alarm[0] = -1;
 		instance_activate_all();

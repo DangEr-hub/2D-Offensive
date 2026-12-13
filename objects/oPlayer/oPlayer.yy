@@ -41,10 +41,7 @@
   "physicsStartAwake": true,
   "properties": [],
   "solid": true,
-  "spriteId": {
-    "name": "spr_PoliceChar",
-    "path": "sprites/spr_PoliceChar/spr_PoliceChar.yy",
-  },
+  "spriteId": null,
   "spriteMaskId": {
     "name": "spr_BotMask",
     "path": "sprites/spr_BotMask/spr_BotMask.yy",

@@ -1,6 +1,8 @@
+if (IS_NET && stats.Team == TEAM.NONE) exit;
 if(is_local){ image_alpha = point_in_grenade_smoke(x, y) ? 0.75 : 1; }
 event_inherited();
-//((draw_text(x, y - 20, "am " + string(AimPunchMultiplier));
+//draw_text(x, y - 20, "xspeed " + string(InaccuracyXSpeed));
+//draw_text(x, y - 50, "yspeed " + string(InaccuracyXSpeed));
 //draw_text(x, y - 40, "am " + string(AimPunchMultiplier));
 //draw_text(x, y - 60, "def " + string(global.ItemIndex[# global.Inventory[# WeaponID, INDEX.slot_id], ITEMSTATS.Defense]));
 //draw_text(x, y - 110, "rd " + string(global.game_struct.Player_rd));
@@ -84,13 +86,13 @@ if(Visible == true){
 		#region Draw muzzle flash
 		if(is_local || !IS_NET){
 			if(CanShoot == false && ShootTimer >= global.ItemIndex[#global.Inventory[# WeaponID, INDEX.slot_id], ITEMSTATS.ShootTimer]/1.5 && Healing == false && stats.Health_points > 0){
-				draw_sprite_ext(spr_MuzzleFlash, 0, FlashLightX, FlashLightY, 1, 1, RotationAngle, c_white, 1);
+				draw_sprite_ext(spr_MuzzleFlash, 0, muzzle_flash_x, muzzle_flash_y, 1, 1, RotationAngle, c_white, 1);
 			}
 		}
 	
 		if(is_remote){
 			if(network_shoot_timer > -1 && Healing == false && stats.Health_points > 0){
-				draw_sprite_ext(spr_MuzzleFlash, 0, FlashLightX, FlashLightY, 1, 1, RotationAngle, c_white, 1);
+				draw_sprite_ext(spr_MuzzleFlash, 0, muzzle_flash_x, muzzle_flash_y, 1, 1, RotationAngle, c_white, 1);
 			}
 		}
 		#endregion

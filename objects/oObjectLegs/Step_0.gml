@@ -7,6 +7,18 @@ if(instance_exists(Object)){
 	y = Object.y;
 	image_angle = variable_instance_exists(Object, "RotationAngle") ? Object.RotationAngle : Object.image_angle;
 
+    // Nohy mohou byt aktivni i v pauze. V MP blokujeme jen mistniho hrace.
+    if ((!IS_NET && oDraw.PauseMenu)
+    || (Object.object_index == oPlayer && Object.is_local
+        && (oDraw.PauseMenu || global.my_console[? "active"]))) {
+        image_speed = 0;
+        image_index = first_frame;
+        footstep_progress = 0;
+        Object.FootStepTimer = -1;
+        Object.FootSteps = 0;
+        exit;
+    }
+
 	image_blend = c_white;
 	if(Object.in_water_timer >= game_get_speed(gamespeed_fps) * .9){
 			image_alpha = lerp(image_alpha, 0.75, 0.05);
@@ -62,7 +74,8 @@ if(instance_exists(Object)){
 	}
 
 	//Stops the animation if the main object stops moving
-	if(image_speed <= 0){
+	
+	if(image_speed <= 0 || movement_amount <= 0.001){
 		image_index = first_frame;
 		footstep_progress = 0;
 	}else{

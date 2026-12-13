@@ -167,9 +167,11 @@ function send_projectile_spawn(start_pos, angle_spd_id_dist, shot_pos, damage, i
     with (oNetworkManager) {
         if ((!is_server && !is_connected) || (is_server && server_socket < 0)) return;
         
-        var owner_pid = instance_exists(owner_actor) ? owner_actor.network_id : my_pid;
+        // Tank nema hracske ID; 65535 je na siti jiz vyhrazene prostredi.
+        var tank_shot = instance_exists(owner_actor) && owner_actor.object_index == oTank;
+        var owner_pid = tank_shot ? -1 : (instance_exists(owner_actor) ? owner_actor.network_id : my_pid);
         var bot_shot = instance_exists(owner_actor) && owner_actor.object_index == oBot;
-        if (bot_shot && !is_server) return -1;
+        if ((bot_shot || tank_shot) && !is_server) return -1;
         var proj_id = irandom(65535);
         while (ds_map_exists(projectiles_seen, projectile_network_key(owner_pid, proj_id))) proj_id = (proj_id + 1) mod 65536;
         
@@ -177,7 +179,7 @@ function send_projectile_spawn(start_pos, angle_spd_id_dist, shot_pos, damage, i
 		buffer_write(send_buffer, buffer_u8,  PACKET.PROJECTILE_SPAWN);
 		buffer_write(send_buffer, buffer_u32, send_sequence++);
 		buffer_write(send_buffer, buffer_u16, proj_id);
-		buffer_write(send_buffer, buffer_u16, owner_pid);
+		buffer_write(send_buffer, buffer_u16, owner_pid < 0 ? 65535 : owner_pid);
 		buffer_write(send_buffer, buffer_f16, start_pos[0]);
 		buffer_write(send_buffer, buffer_f16, start_pos[1]);
 		buffer_write(send_buffer, buffer_f16, angle_spd_id_dist[0]);
@@ -196,7 +198,7 @@ function send_projectile_spawn(start_pos, angle_spd_id_dist, shot_pos, damage, i
 		
         
         if (is_server) {
-			var accepted = bot_shot ? server_register_projectile(owner_pid, proj_id, item_id) : server_validate_projectile_spawn(owner_pid, proj_id, item_id);
+			var accepted = (bot_shot || tank_shot) ? server_register_projectile(owner_pid, proj_id, item_id) : server_validate_projectile_spawn(owner_pid, proj_id, item_id);
 			if (!accepted) {
 				return -1;
 			}
@@ -244,10 +246,11 @@ function handle_grenade_sync_server(socket_key) {
         if (!ds_map_exists(clients, socket_key)) return;
 
         var action = buffer_read(receive_buffer, buffer_u8);
+		var item_id = ITEM.None
 
         switch (action) {
             case GRENADE_SYNC_ACTION.REQUEST_MINE:
-				var item_id = buffer_read(receive_buffer, buffer_u16);
+				item_id = buffer_read(receive_buffer, buffer_u16);
 				if (item_id <= ITEM.None || item_id >= ITEM.Total || global.ItemIndex[# item_id, ITEMSTATS.Type] != "Landmine") return;
 				var owner_pid = ds_map_find_value(clients, socket_key);
 				var owner = find_network_actor(owner_pid);
@@ -259,7 +262,7 @@ function handle_grenade_sync_server(socket_key) {
                 var grenade_speed = buffer_read(receive_buffer, buffer_f16);
                 var target_x = buffer_read(receive_buffer, buffer_f16);
                 var target_y = buffer_read(receive_buffer, buffer_f16);
-                var item_id = buffer_read(receive_buffer, buffer_u16);
+                item_id = buffer_read(receive_buffer, buffer_u16);
                 var throw_move_x = buffer_read(receive_buffer, buffer_f16);
                 var throw_move_y = buffer_read(receive_buffer, buffer_f16);
 
@@ -300,12 +303,14 @@ function handle_grenade_sync_client(packet_sequence) {
 				for (var active_index = 0; active_index < active_count; active_index++) array_push(active_ids, buffer_read(receive_buffer, buffer_u16));
 				ds_map_set(receive_sequences, "grenade_roster", {sequence: packet_sequence, ids: active_ids});
 				var synced_types = [oGrenade, oLandMine, oMolotovImpact];
-				for (var type_index = 0; type_index < 3; type_index++) with (synced_types[type_index]) {
-					if (network_id >= 0 && !array_contains(active_ids, network_id)) {
-						var previous_state = ds_map_find_value(oNetworkManager.receive_sequences, "grenade:" + string(network_id));
-						if (is_undefined(previous_state) || previous_state < packet_sequence) {
-							ds_map_set(oNetworkManager.receive_sequences, "grenade:" + string(network_id), packet_sequence);
-							instance_destroy();
+				for (var type_index = 0; type_index < 3; type_index++){
+					with (synced_types[type_index]) {
+						if (network_id >= 0 && !array_contains(active_ids, network_id)) {
+							var previous_state = ds_map_find_value(oNetworkManager.receive_sequences, "grenade:" + string(network_id));
+							if (is_undefined(previous_state) || previous_state < packet_sequence) {
+								ds_map_set(oNetworkManager.receive_sequences, "grenade:" + string(network_id), packet_sequence);
+								instance_destroy();
+							}
 						}
 					}
 				}
@@ -331,6 +336,8 @@ function handle_grenade_sync_client(packet_sequence) {
 				var previous_explosion = ds_map_find_value(receive_sequences, "explosion");
 				if (!is_undefined(previous_explosion) && packet_sequence <= previous_explosion) return;
 				ds_map_set(receive_sequences, "explosion", packet_sequence);
+                // Pozde doruceny spawn uz nesmi obnovit vybuchlou strelu.
+                if (exploded_projectile >= 0) ds_map_set(projectiles_seen, projectile_network_key(explosion_owner, exploded_projectile), current_time);
 				if (exploded_projectile >= 0) with (oBulletTracer) {
 					if (bullet_network_id == exploded_projectile && stats.Owner_id == explosion_owner && image_index == 1) instance_destroy();
 				}

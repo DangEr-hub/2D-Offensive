@@ -1,0 +1,7 @@
+Windows Registry Editor Version 5.00
+
+; Requires administrator privileges. Only affects GameMaker Runner.exe.
+; Full dumps are stored in the user's default %LOCALAPPDATA%\CrashDumps folder.
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\Runner.exe]
+"DumpType"=dword:00000002
+"DumpCount"=dword:00000003

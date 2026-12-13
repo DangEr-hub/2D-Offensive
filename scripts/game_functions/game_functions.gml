@@ -336,7 +336,7 @@ function input_check(keycode, pressed = false, release = false){
     if(is_mouse){
 		value = mouse_check_button(keycode);
         if(pressed){
-            value = mouse_check_button_pressed(keycode);
+            value = instance_exists(oDraw) ? oDraw.mouse_pressed[keycode] : mouse_check_button_pressed(keycode);
         }
         if(release){
             value = mouse_check_button_released(keycode);
@@ -378,6 +378,7 @@ function create_haze_effect(pos_x, pos_y, haze_timer, haze_follow_object, haze_t
 }
 
 function buy_item(ItemID){
+	if (ItemID == ITEM.Bomb && global.local_player.stats.Team != TEAM.TERRORIST) return;
 	if(global.player_stats.Money >= global.ItemIndex[#ItemID, ITEMSTATS.Cost] && !is_inventory_full(ItemID) && (IS_NET || global.ItemIndex[#ItemID, ITEMSTATS.is_locked] == false)){
 		if(IS_NET && instance_exists(oNetworkManager) && !oNetworkManager.is_server){
 			if(oNetworkManager.pending_buy_item != ITEM.None) return;
@@ -420,7 +421,8 @@ function has_attachment(item_id, slot, object = global.local_player, which_slot 
 	if(object == global.local_player){
 		item = global.Inventory[# global.local_player.WeaponID, slot];
 	}else{
-		item = object.attachments[which_slot][slot];	
+		if (which_slot < 0 || which_slot >= array_length(object.attachments)) return false;
+		item = object.attachments[which_slot][slot];
 	}
 	
 	with(object){
@@ -439,7 +441,8 @@ function create_bullet_tracer(pos, shot_pos, BulletImage, item_dir_spd_dist, Bul
 	if(remote == false){
 		var random_x = 0;
 		var random_y = 0;
-		if(!explosion && point_distance(pos[0], pos[1], shot_pos[0], shot_pos[1]) > item_dir_spd_dist[3]){
+		if(!explosion && !(instance_exists(BulletObject) && BulletObject.object_index == oTank)
+        && point_distance(pos[0], pos[1], shot_pos[0], shot_pos[1]) > item_dir_spd_dist[3]){
 			var inaccuracy = inaccuracy_formula(item_dir_spd_dist[0], BulletObject);
 			random_x = random_range(
 				shot_pos[0] - inaccuracy, 
@@ -471,7 +474,7 @@ function create_bullet_tracer(pos, shot_pos, BulletImage, item_dir_spd_dist, Bul
 	    bullet_tracer.bullet_network_id = proj_id;
 		
 		if(IS_NET){
-			bullet_tracer.stats.Owner_id = instance_exists(BulletObject) ? BulletObject.network_id : -1;
+			bullet_tracer.stats.Owner_id = instance_exists(BulletObject) && BulletObject.object_index != oTank ? BulletObject.network_id : -1;
 		}
 	}else{
 	    bullet_tracer.bullet_network_id = proj_own[0];
@@ -669,8 +672,10 @@ function get_wall_impact_color(wall_inst, pos_x, pos_y){
 
 	var hit_dx = pos_x - wall_inst.x;
 	var hit_dy = pos_y - wall_inst.y;
-	var hit_cos = dcos(wall_inst.image_angle);
-	var hit_sin = dsin(wall_inst.image_angle);
+    var hit_angle = wall_inst.image_angle;
+    if (wall_inst.object_index == oTank || wall_inst.object_index == oTankTop) hit_angle = wall_inst.RotationAngle;
+	var hit_cos = dcos(hit_angle);
+	var hit_sin = dsin(hit_angle);
 	var sprite_x = (hit_dx * hit_cos - hit_dy * hit_sin) / wall_inst.image_xscale + sprite_get_xoffset(wall_inst.sprite_index);
 	var sprite_y = (hit_dx * hit_sin + hit_dy * hit_cos) / wall_inst.image_yscale + sprite_get_yoffset(wall_inst.sprite_index);
 	var pixel_color = sprite_getpixel(wall_inst.sprite_index, wall_inst.image_index,
@@ -691,8 +696,8 @@ function create_impact_line_particles(pos_x, pos_y, impact_color, damage, impact
 	if(impact_alpha != 1) part_type_alpha3(oParticleSystem.blood_line, 1, .95, 0);
 }
 
-function process_bullet_collision(starting_x, starting_y, current_x, current_y, target_x, target_y, object_type, single_hit) {
-    var collision_info = find_collision_point(starting_x, starting_y, target_x, target_y, object_type);
+function process_bullet_collision(starting_x, starting_y, current_x, current_y, target_x, target_y, object_type, single_hit, ignored_instances = []) {
+    var collision_info = find_collision_point(starting_x, starting_y, target_x, target_y, object_type, ignored_instances);
     if (array_length(collision_info) > 0) {
         var collision_details = {
             "xx": collision_info[0],
@@ -745,7 +750,27 @@ function shot_hits_machine_gun_operator(machine_gun_floor, start_x, start_y, tar
 }
 
 
-function find_collision_point(x1, y1, x2, y2, object) {
+function find_collision_point(x1, y1, x2, y2, object, ignored_instances = []) {
+    // Vlastni casti vozidla vynechame pred vyberem nejblizsi skutecne prekazky.
+    if (array_length(ignored_instances) > 0) {
+        var candidates = ds_list_create();
+        var candidate_count = collision_line_list(x1, y1, x2, y2, object, true, false, candidates, false);
+        var nearest_hit = [];
+        var nearest_distance = point_distance(x1, y1, x2, y2) + 1;
+        for (var candidate_index = 0; candidate_index < candidate_count; candidate_index++) {
+            var candidate = candidates[| candidate_index];
+            if (!instance_exists(candidate) || array_contains(ignored_instances, candidate)) continue;
+            var candidate_hit = find_collision_point(x1, y1, x2, y2, candidate);
+            if (array_length(candidate_hit) == 0) continue;
+            var hit_distance = point_distance(x1, y1, candidate_hit[0], candidate_hit[1]);
+            if (hit_distance < nearest_distance) {
+                nearest_distance = hit_distance;
+                nearest_hit = candidate_hit;
+            }
+        }
+        ds_list_destroy(candidates);
+        return nearest_hit;
+    }
     var tolerance = 1;
     var startX = x1;
     var startY = y1;
@@ -826,6 +851,33 @@ function approach(value, target, spd) {
 	    return min(value + spd,target); 
 	}else{
 	    return max(value - spd,target);
+	}
+}
+
+function player_strafe_axis(axis_speed, target_speed, acceleration_step) {
+	var braking_step = acceleration_step;
+	// Při změně znaménka osa nejdřív dobrzdí na nulu.
+	if (target_speed == 0 || axis_speed * target_speed < 0) { /// začni brzdit pokud se má hráč přestat hýbat
+		return approach(axis_speed, 0, braking_step);
+	}
+	if (abs(axis_speed) > abs(target_speed)) { /// nepřekročuj maximálni povolenou rychlot
+		return approach(axis_speed, target_speed, braking_step);
+	}
+
+	var speed_ratio = abs(axis_speed / target_speed);
+	var acceleration_scale = .1 + .9 * power(1 - speed_ratio, 2);
+	var axis_step = acceleration_step * acceleration_scale * abs(target_speed) / MOVE_SPD;
+	return approach(axis_speed, target_speed, axis_step);
+}
+
+function get_player_parts() {
+	return [HeadHB, BodyHB, ArmHB, LegHB, Weapon, Shield, Legs, Knife];
+}
+
+function activate_player_parts(parts) {
+	for (var i = 0; i < array_length(parts); i++) {
+		var part = parts[i];
+		if (part != -1 && part != noone) instance_activate_object(part);
 	}
 }
 
@@ -930,30 +982,30 @@ function sum(array){
 	return array_sum;
 }
 
-function create_shooting_effects(object){
-	with(object){
+function create_shooting_effects(shooter, weapon_id){
+	if (weapon_id == ITEM.None) return;
+	with(shooter){
 		
 		#region Create smoke effect
-		create_fog(FlashLightX, FlashLightY, 20, other.RotationAngle - 180, 5, 5, 10, .1, .75, 
-			clamp(global.ItemIndex[#other.wpn_id, ITEMSTATS.ShootTimer], 10, 30),
+		create_fog(muzzle_flash_x, muzzle_flash_y, 20, RotationAngle - 180, 5, 5, 10, .1, .75,
+			clamp(global.ItemIndex[# weapon_id, ITEMSTATS.ShootTimer], 10, 30),
 			[lengthdir_x(5, RotationAngle - 180), lengthdir_y(5, RotationAngle - 180), true]
 		);
 		#endregion
 		
-		//create_haze_effect(FlashLightX, FlashLightY, 0.5 * game_get_speed(gamespeed_fps), self, "Circle", true, 32);
 						
 		#region Create bullet casing
-		if(global.ItemIndex[#wpn_id, ITEMSTATS.BulletCasingID] != -1){
-			particle_create(global.ItemIndex[#wpn_id, ITEMSTATS.Bullets], 0.75, random(360), spr_BulletCasing, random_range(10, 30),
-			0, RotationAngle - 180, 0, true, true, global.ItemIndex[#wpn_id, ITEMSTATS.BulletCasingID], [x, y], 1, 60);
+		if(global.ItemIndex[#weapon_id, ITEMSTATS.BulletCasingID] != -1){
+			particle_create(global.ItemIndex[#weapon_id, ITEMSTATS.Bullets], 0.75, random(360), spr_BulletCasing, random_range(10, 30),
+			0, RotationAngle - 180, 0, true, true, global.ItemIndex[#weapon_id, ITEMSTATS.BulletCasingID], [x, y], 1, 60);
 		}
 		#endregion
 				
 		#region Create flash effect
-		if(stats.Health_points > 0){
+		if(stats.Health_points > 0 && instance_exists(oLightRenderer)){
 			if(flash_effect_timer == -1){
-				flash_effect_timer = round(global.ItemIndex[#wpn_id, ITEMSTATS.ShootTimer] * 2);
-				MuzzleFlashLight = new BulbLight(oLightRenderer.lighting, sLightTorch, 0, FlashLightX, FlashLightY);
+				flash_effect_timer = round(global.ItemIndex[#weapon_id, ITEMSTATS.ShootTimer] * 2);
+				MuzzleFlashLight = new BulbLight(oLightRenderer.lighting, sLightTorch, 0, muzzle_flash_x, muzzle_flash_y);
 				MuzzleFlashLight.angle = RotationAngle;
 				MuzzleFlashLight.alpha = FLASHLIGHT_ALPHA * 2;
 				MuzzleFlashLight.blend = c_red;
@@ -963,7 +1015,7 @@ function create_shooting_effects(object){
 		
 		if(instance_exists(oParticleSystem)){
 			part_type_size(oParticleSystem.Spark, .05, .1,0,.1);
-			part_particles_create(global.ParticleSystem, FlashLightX, FlashLightY, oParticleSystem.Spark, global.ItemIndex[# wpn_id, ITEMSTATS.Damage]/5);
+			part_particles_create(global.ParticleSystem, muzzle_flash_x, muzzle_flash_y, oParticleSystem.Spark, global.ItemIndex[# weapon_id, ITEMSTATS.Damage]/5);
 			part_type_size(oParticleSystem.Spark, .1,.25,0,.1)
 		}
 		
@@ -980,7 +1032,7 @@ function player_shooting(){
 		oGameController.all_shots += projectiles_fired;
 	}
 	
-	create_shooting_effects(id);
+	create_shooting_effects(id, wpn_id);
 								
 	for(i=0;i<global.ItemIndex[#wpn_id, ITEMSTATS.Bullets];i++){
 						
@@ -1121,7 +1173,7 @@ function inaccuracy_formula(WID, ObjectType){
 	
 				var aim_speed_x = ObjectType.is_remote ? ObjectType.XSpeed : ObjectType.InaccuracyXSpeed;
 				var aim_speed_y = ObjectType.is_remote ? ObjectType.YSpeed : ObjectType.InaccuracyYSpeed;
-				var velocity = sqrt(power(aim_speed_x, 2) + power(aim_speed_y, 2)) * 1000000 / max(delta_time, 1);
+				var velocity = sqrt(power(aim_speed_x, 2) + power(aim_speed_y, 2)) * 1000000 / delta_time;
 				var max_velocity = MOVE_SPD * ObjectType.SpeedMul;
 				var threshold = 0.35;
 				if(max_velocity > 0){
@@ -1183,7 +1235,7 @@ function inaccuracy_formula(WID, ObjectType){
 					FlashedInaccuracy = 10;
 				}
 			
-				var bot_velocity = sqrt(power(ObjectType.InaccuracyXSpeed, 2) + power(ObjectType.InaccuracyYSpeed, 2));
+				var bot_velocity = sqrt(power(ObjectType.InaccuracyYSpeed, 2) + power(ObjectType.InaccuracyYSpeed, 2));
 				var bot_max_velocity = ObjectType.MaxSpeed * (ObjectType.walking ? WALK_SPD : 1);
 				if(bot_max_velocity > 0){
 					var bot_move_factor = clamp((bot_velocity / bot_max_velocity - 0.35), 0, 1);
@@ -1212,7 +1264,7 @@ function get_spatial_audio_x(_source_x, _listener) {
 	return _listener.x - (_source_x - _listener.x);
 }
 
-function play_sound(PositionX, PositionY, Sound, inst_id = id, falloff_ref_dist = 100, falloff_max_dist = 2500, falloff_factor = 1.5, Priority = 0) {
+function play_sound(PositionX, PositionY, Sound, inst_id = id, falloff_ref_dist = 50, falloff_max_dist = 1000, falloff_factor = 1, Priority = 0, reverb = false) {
 	var listener_instance = get_audio_listener_target();
 	if (!instance_exists(global.local_player) || !instance_exists(listener_instance)) {
 		return -1;
@@ -1291,12 +1343,18 @@ function smoke_setup(Radius, MoveDirection, MoveSpeed, RotateSpeed, Num, Alpha, 
 	move_speed = MoveSpeed;  //movement of particles
 	rotate_speed = RotateSpeed;
 	num_cloud_particles = Num;
-	cloud_particles[num_cloud_particles,9] = 0;
 	image_alpha = Alpha; //cloud alpha
 	cloud_fade = Fade;  //governs how quickly clouds particles fade in and out (should be near 1.0
 	alarm[0] = Time;
 	moving = move;
+	cloud_particles = [];
+    if (global.draw_fog) fog_create_cloud_particles();
+}
 
+// Stejne vytvoreni mraku pri vzniku mlhy i po opetovnem zapnuti efektu.
+function fog_create_cloud_particles() {
+    if (num_cloud_particles <= 0) return;
+    cloud_particles[num_cloud_particles,9] = 0;
 	for (var i = 0; i < num_cloud_particles; i++)
 	{
 	    cloud_particles[i,0] = ((i / num_cloud_particles)*2-1)*radius;  //x position

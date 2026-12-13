@@ -1,3 +1,6 @@
+if (!global.draw_fog) exit;
+// Konzole muze efekt zapnout az po Step mlhy v tomto snimku.
+if (array_length(cloud_particles) == 0) fog_create_cloud_particles();
 d3d_transform_set_rotation_z(move_dir);
 d3d_transform_add_translation(x,y,0);
 for (var i = 0; i < num_cloud_particles; i++){

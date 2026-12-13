@@ -2,6 +2,7 @@
 var blur_intensity = 0;
 var vignette_level = 0.75;
 var sniper_scope_active = false;
+var aim_punch_active = false;
 if(instance_exists(oPlayer)){
 	sniper_scope_active = global.local_player.ScopeIn && global.local_player.player_has_scope == 0;
 	if(global.local_player.ToggleNightVision == true || global.local_player.ToggleInfraVision == true) {
@@ -19,19 +20,18 @@ if(instance_exists(oPlayer)){
 		saturation_level = min(0 + global.local_player.stats.Health_points/100, global.saturation_level);
 	}
 	
+	var player_alive = global.local_player.stats.Health_points > 0;
+	aim_punch_active = player_alive && global.local_player.AimPunchTimer > -1;
+	var explosion_active = player_alive && global.local_player.near_explosion_timer > -1;
 	var vignette_aimpunch = 0;
 	var vignette_explosion = 0;
-	if(global.local_player.near_explosion_timer > -1){
+	if (explosion_active) {
 		aberration_level = 0.02;
 		vignette_explosion = 0.5;
-	}
-	
-	if(global.local_player.AimPunchTimer > -1 || global.local_player.near_explosion_timer > -1){
-		vignette_aimpunch = 0.25;
-	}
-	if(global.local_player.near_explosion_timer > -1){
 		blur_intensity = 0.05;
 	}
+
+	if (aim_punch_active || explosion_active) vignette_aimpunch = 0.25;
 	var hp_ratio = clamp(global.local_player.stats.Health_points / global.player_stats.Max_health, 0, 1);
 	var vignette_hp = lerp(1.05, 0, hp_ratio);
 	vignette_level = 0.75 + vignette_explosion + vignette_aimpunch + vignette_hp;
@@ -115,7 +115,7 @@ if(instance_exists(oPlayer)){
 		}
 
 		var scene_surface = application_surface;
-		if(global.local_player.AimPunchTimer > -1){
+		if (aim_punch_active) {
 			// Blur běží na čtvrtině pixelů; UV poloměr dál vychází z plného rozlišení.
 			if (!surface_exists(aimpunch_surface)) {
 				aimpunch_surface = surface_create(bloom_width, bloom_height);
@@ -412,7 +412,7 @@ if(instance_exists(oPlayer)){
 		}
 		#endregion
 		
-		if (global.local_player.AimPunchTimer <= -1 && haze_source_surface == -1) {
+		if (!aim_punch_active && haze_source_surface == -1) {
 			if (surface_exists(post_surface)) surface_free(post_surface);
 			post_surface = -1;
 		}

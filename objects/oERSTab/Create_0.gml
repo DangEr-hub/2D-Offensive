@@ -5,305 +5,153 @@ tab_height = max(512 * global.gui_scale, 768);
 draw_set_font(set_font("GUI_small"));
 zui_set_size(tab_width, tab_height);
 
-column_width = zui_get_width() / 3;
-column_padding = max(24 * global.gui_scale, 32);
-rating_row_gap = max(24 * global.gui_scale, 28);
-plot_button_width = max(56 * global.gui_scale, 64);
-plot_button_height = max(20 * global.gui_scale, 24);
-plot_button_y_offset = -(plot_button_height - font_get_size(draw_get_font())) * .25;
-plot_control_gap = max(24 * global.gui_scale, 32);
-rank_plot_gap = max(8 * global.gui_scale, 12);
-ratings_label_width = max(string_width(tr("Ratings") + ": "), string_width(tr("RDs") + ": "));
+rating_graph = noone;
+rating_graph_callback = function(_button) {
+	var same_plot = false;
+	if (instance_exists(rating_graph)) {
+		same_plot = rating_graph.plot_button == _button;
+		with (rating_graph) zui_destroy();
+		rating_graph = noone;
+	}
+	if (same_plot) return;
 
-rank_position = 0;
-if(global.game_struct.Played_games >= TRACKING_PERIOD / 2){
-	rank_position = get_rank(global.game_struct.Player_ep);
-}
-
-rank_image_position_y = max(96, 64 * global.gui_scale);
-rank_image_size_width = max(sprite_get_width(spr_ranks) / 2 * global.gui_scale, sprite_get_width(spr_ranks) / 2 * 1.5);
-rank_image_size_height = max(sprite_get_height(spr_ranks) / 2 * global.gui_scale, sprite_get_height(spr_ranks) / 2 * 1.5);
-rank_image_position_x = round(column_width * .5 - rank_image_size_width * .5);
-rank_image_gap = rank_image_size_height * 1.1;
-rank_title_y = rank_image_position_y - rank_image_gap;
-rank_title_string = tr("Rank") + ": " + string(global.RankIndex[#rank_position, RankStat.Name]);
-rank_title_width = string_width(rank_title_string);
-rank_title_x = round(column_width * .5 - rank_title_width * .5);
-rank_plot_x = rank_title_x + rank_title_width + rank_plot_gap;
-
-rank_rating_graph = noone;
-rank_rating_graph_callback = function(){
-	if(instance_exists(oERSTab.enemy_rating_graph)){
-		with(oERSTab.enemy_rating_graph){
-			zui_destroy();
-		}
+	var plot_kind = _button.plot_kind;
+	var multiplayer = _button.rating_multiplayer;
+	var values_x = [];
+	var values_y = [];
+	var game = global.game_struct;
+	var history = plot_kind == 1
+		? (multiplayer ? game.Enemy_player_ep : game.Enemy_ep)
+		: (multiplayer ? game.Enemy_player_rd : game.Enemy_rd);
+	for (var game_offset = 0; game_offset < array_length(history); game_offset++) {
+		if (history[game_offset] < 0) continue;
+		array_push(values_x, game_offset + 1);
+		array_push(values_y, convert_back(history[game_offset], plot_kind == 2));
 	}
 
-	if(instance_exists(oERSTab.enemy_rd_graph)){
-		with(oERSTab.enemy_rd_graph){
-			zui_destroy();
-		}
+	if (array_length(values_x) == 0) {
+		ui_show_popup("No_opponent_rating_history", "Eggy Rating System", "OK", -1, 320 * global.gui_scale, 128, -1, -1);
+		return;
 	}
 
-	if(!instance_exists(oERSTab.rank_rating_graph)){
-		oERSTab.rank_rating_graph = zui_create(zui_get_width() * .5, zui_get_height() * .5, objUIGraph);
-
-		with(oERSTab.rank_rating_graph){
-			zui_set_depth(-1000);
-			values_x = [];
-			values_y = [];
-			line_color = c_lime;
-			point_color = c_green;
-			x_label_decimals = 0;
-			y_label_decimals = 0;
-			x_axis_name = "Rank";
-			y_axis_name = "Rating";
-			grid_x_steps = min(5, RankType.Total - 2);
-
-			for(var rank_id = 1; rank_id < RankType.Total; rank_id++){
-				array_push(values_x, rank_id);
-				array_push(values_y, global.RankIndex[#rank_id, RankStat.Ep]);
-			}
-		}
-	}else{
-		with(oERSTab.rank_rating_graph){
-			zui_destroy();
-		}
-	}
-};
-
-for(var i = 0; i < RankType.Total; i++){
-	var rank_image = zui_create(rank_image_position_x, rank_image_position_y + i * rank_image_gap, objUIImage);
-	rank_image.rank_id = i;
-
-	with(rank_image){
+	var graph_x = _button.__x + rating_graph_margin;
+	var graph = zui_create(graph_x, rating_graph_top, objUIGraph);
+	rating_graph = graph;
+	graph.plot_button = _button;
+	graph.values_x = values_x;
+	graph.values_y = values_y;
+	graph.g_width = rating_graph_width;
+	graph.g_height = tab_height - rating_graph_top - rating_graph_margin * 2;
+	graph.background_margin = 0;
+	graph.x_axis_name = "Game";
+	graph.y_axis_name = plot_kind == 2 ? "RD" : "Rating";
+	graph.x_label_decimals = 0;
+	graph.y_label_decimals = plot_kind == 2 ? 1 : 0;
+	graph.grid_x_steps =  max(1, array_length(values_x) - 1);
+	var line_colors = [c_lime, c_yellow, c_aqua];
+	var point_colors = [c_green, c_orange, c_blue];
+	graph.line_color = line_colors[plot_kind];
+	graph.point_color = point_colors[plot_kind];
+	with (graph) {
 		zui_set_anchor(0, 0);
-		zui_set_size(other.rank_image_size_width, other.rank_image_size_height);
-		sprite = spr_ranks;
-		sprite_image_index = rank_id;
-		sprite_width_size = other.rank_image_size_width;
-		sprite_height_size = other.rank_image_size_height;
-		callback = function(_image){
-			ui_show_popup(
-				global.RankIndex[#_image.rank_id, RankStat.Name],
-				"Min R: " + string(global.RankIndex[#_image.rank_id, RankStat.Ep]),
-				"OK",
-				-1,
-				288 * global.gui_scale,
-				64 * global.gui_scale,
-				-1,
-				-1
-			);
-		};
-	}
-}
-
-with(zui_create(rank_image_position_x, rank_image_position_y + rank_position * rank_image_gap, objUIImage)){
-	zui_set_anchor(0, 0);
-	zui_set_size(other.rank_image_size_width, other.rank_image_size_height);
-	sprite = spr_current_rank;
-	sprite_image_index = 0;
-	sprite_width_size = other.rank_image_size_width;
-	sprite_height_size = other.rank_image_size_height;
-	rank_id = other.rank_position;
-	callback = function(_image){
-		ui_show_popup(
-			global.RankIndex[#_image.rank_id, RankStat.Name],
-			"Min R: " + string(global.RankIndex[#_image.rank_id, RankStat.Ep]),
-			"OK",
-			-1,
-			288 * global.gui_scale,
-			64 * global.gui_scale,
-			-1,
-			-1
-		);
-	};
-}
-
-with(zui_create(rank_title_x, rank_title_y, objUILabel)){
-	color = MAIN_COLOR;
-	caption = other.rank_title_string;
-}
-
-with(zui_create(rank_plot_x * 1.15, rank_title_y + plot_button_y_offset, objUIButton)){
-	zui_set_size(other.plot_button_width, other.plot_button_height);
-	caption = "Plot";
-	callback = oERSTab.rank_rating_graph_callback;
-}
-enemy_rating_graph = noone;
-enemy_rating_graph_callback = function(){
-	if(instance_exists(oERSTab.rank_rating_graph)){
-		with(oERSTab.rank_rating_graph){
-			zui_destroy();
-		}
-	}
-
-	if(instance_exists(oERSTab.enemy_rd_graph)){
-		with(oERSTab.enemy_rd_graph){
-			zui_destroy();
-		}
-	}
-
-	if(!instance_exists(oERSTab.enemy_rating_graph)){
-		oERSTab.enemy_rating_graph = zui_create(zui_get_width() * .5, zui_get_height() * .5, objUIGraph);
-
-		with(oERSTab.enemy_rating_graph){
-			zui_set_depth(-1000);
-			values_x = [];
-			values_y = [];
-			line_color = c_yellow;
-			point_color = c_orange;
-			x_axis_name = "Game";
-			y_axis_name = "Rating";
-
-			grid_x_steps = max(1, TRACKING_PERIOD - 1);
-
-			for(var game_offset = 0; game_offset < TRACKING_PERIOD; game_offset++){
-				var enemy_index = game_offset;
-				var enemy_ep = global.game_struct.Enemy_ep[enemy_index];
-
-				if(enemy_ep >= 0){
-					array_push(values_x, game_offset + 1);
-					array_push(values_y, convert_back(enemy_ep));
-				}
-			}
-		}
-	}else{
-		with(oERSTab.enemy_rating_graph){
-			zui_destroy();
-		}
+		zui_set_size(g_width, g_height);
+		zui_set_enabled(false);
 	}
 };
 
-enemy_rd_graph = noone;
-enemy_rd_graph_callback = function(){
-	if(instance_exists(oERSTab.rank_rating_graph)){
-		with(oERSTab.rank_rating_graph){
-			zui_destroy();
+var column_width = tab_width * .5;
+var padding = max(24 * global.gui_scale, 32);
+var title_y = max(48, 32 * global.gui_scale);
+var button_height = max(20 * global.gui_scale, 24);
+var row_gap = max(24 * global.gui_scale, button_height + 16);
+var ladder_y = title_y + row_gap * 2;
+var rank_height = min(sprite_get_height(spr_ranks) * global.gui_scale, floor((tab_height - ladder_y - padding) / (RankType.Total * 1.1)));
+var rank_width = rank_height * sprite_get_width(spr_ranks) / sprite_get_height(spr_ranks);
+var rank_gap = rank_height * 1.1;
+var button_width = max(56 * global.gui_scale, 64);
+rating_graph_margin = max(24, string_height("Ag") + 4);
+rating_graph_width = column_width - rank_width - padding * 3 - rating_graph_margin * 2;
+var game = global.game_struct;
+
+for (var mode = 0; mode < 2; mode++) {
+	var multiplayer = mode == 1;
+	var history = multiplayer ? game.Multi_history : game;
+	var rating_es = multiplayer ? game.Multi_ep : game.Single_ep;
+	var rd_es = multiplayer ? game.Multi_rd : game.Single_rd;
+	var rank = ers_player_rank(multiplayer);
+	var column_x = mode * column_width + padding;
+	var details_x = column_x + rank_width + padding;
+	var title = multiplayer ? "Multiplayer_rating" : "Singleplayer_rating";
+
+	with (zui_create(column_x, title_y, objUILabel)) {
+		color = MAIN_COLOR;
+		caption = title;
+	}
+	with (zui_create(details_x, title_y + row_gap, objUILabel)) {
+		color = MAIN_COLOR;
+		caption = tr("Rank") + ": " + string(global.RankIndex[#rank, RankStat.Name]);
+	}
+
+	for (var i = 0; i <= RankType.Total; i++) {
+		var is_frame = i == RankType.Total;
+		var rank_id = is_frame ? rank : i;
+		with (zui_create(column_x, ladder_y + rank_id * rank_gap, objUIImage)) {
+			zui_set_anchor(0, 0);
+			zui_set_size(rank_width, rank_height);
+			sprite = is_frame ? spr_current_rank : spr_ranks;
+			sprite_image_index = is_frame ? 0 : rank_id;
+			sprite_width_size = rank_width;
+			sprite_height_size = rank_height;
+			rank_value = rank_id;
+			callback = function(_image) {
+				ui_show_popup(
+					global.RankIndex[#_image.rank_value, RankStat.Name],
+					"Min R: " + string(global.RankIndex[#_image.rank_value, RankStat.Ep]),
+					"OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1
+				);
+			};
 		}
 	}
 
-	if(instance_exists(oERSTab.enemy_rating_graph)){
-		with(oERSTab.enemy_rating_graph){
-			zui_destroy();
+	var played_rounds = array_create(TRACKING_PERIOD, 0);
+	for (var i = 0; i < TRACKING_PERIOD; i++) {
+		played_rounds[i] = history.Winned_rounds[i] + history.Lost_rounds[i];
+	}
+	var predictive = history.Predictive_volatility;
+	var game_volatility = average(history.Game_volatility, true, true, played_rounds);
+	var volatility = calculate_volatility(history.Game_volatility, predictive, played_rounds);
+	var details = [
+		"EP: " + string_format(convert_back(rating_es), 0, 2) + " (" + string_format(rating_es, 0, 2) + " ES)",
+		"RD: " + string_format(convert_back(rd_es, true), 0, 2) + " (" + string_format(rd_es, 0, 2) + " ES)",
+		"Volatility: " + string_format(volatility, 0, 2),
+		"Predictive volatility: " + string_format(predictive, 0, 2),
+		"Game volatility: " + string_format(game_volatility, 0, 2)
+	];
+	for (var i = 0; i < array_length(details); i++) {
+		with (zui_create(details_x, ladder_y + i * row_gap, objUILabel)) {
+			color = c_white;
+			caption = details[i];
 		}
 	}
 
-	if(!instance_exists(oERSTab.enemy_rd_graph)){
-		oERSTab.enemy_rd_graph = zui_create(zui_get_width() * .5, zui_get_height() * .5, objUIGraph);
-
-		with(oERSTab.enemy_rd_graph){
-			zui_set_depth(-1000);
-			values_x = [];
-			values_y = [];
-			line_color = c_aqua;
-			point_color = c_blue;
-			x_axis_name = "Game";
-			y_axis_name = "RD";
-
-			grid_x_steps = max(1, TRACKING_PERIOD - 1);
-
-			for(var game_offset = 0; game_offset < TRACKING_PERIOD; game_offset++){
-				var enemy_index = game_offset;
-				var enemy_rd = global.game_struct.Enemy_rd[enemy_index];
-
-				if(enemy_rd >= 0){
-					array_push(values_x, game_offset + 1);
-					array_push(values_y, convert_back(enemy_rd, true));
-				}
-			}
+	var plot_labels = ["Opponent_rating", "Opponent_RD"];
+	var plots_top = ladder_y + (array_length(details) + 1) * row_gap;
+	rating_graph_top = plots_top + array_length(plot_labels) * row_gap + rating_graph_margin;
+	for (var i = 0; i < array_length(plot_labels); i++) {
+		var plot_y = plots_top + i * row_gap;
+		with (zui_create(details_x + button_width + 16, plot_y + button_height/2, objUILabel)) {
+			color = c_white;
+			caption = plot_labels[i];
 		}
-	}else{
-		with(oERSTab.enemy_rd_graph){
-			zui_destroy();
+		with (zui_create(details_x, plot_y, objUIButton)) {
+			zui_set_anchor(0, 0);
+			zui_set_size(button_width, button_height);
+			caption = "Plot";
+			rating_multiplayer = multiplayer;
+			plot_kind = i;
+			callback = other.rating_graph_callback;
 		}
 	}
-};
-
-var rating_es = global.game_struct.Player_ep;
-var rd_es = global.game_struct.Player_rd;
-var rating = convert_back(rating_es);
-var rd = convert_back(rd_es, true);
-
-var played_rounds = array_create(TRACKING_PERIOD, 0);
-for(var i = 0; i < TRACKING_PERIOD; i++){
-	played_rounds[i] = global.game_struct.Winned_rounds[i] + global.game_struct.Lost_rounds[i];
-}
-
-var predictive_volatility = global.game_struct.Predictive_volatility;
-var game_volatility = average(global.game_struct.Game_volatility, true, true, played_rounds);
-var volatility = calculate_volatility(global.game_struct.Game_volatility, predictive_volatility, played_rounds);
-
-e_string = "Evaluation: " + string_format(rating, 0, 2) + " EP (" + string_format(rd * 2, 0, 2) + " RD) - "
-	+ string_format(rating_es, 0, 2) + " (" + string_format(rd_es * 2, 0, 2) + " RD) ES";
-r_string = "Rating: " + string_format(rating, 0, 2) + " EP - " + string_format(rating_es, 0, 2) + " ES";
-rd_string = "Rating deviation: " + string_format(rd, 0, 2) + " EP - " + string_format(rd_es, 0, 2) + " ES";
-v_string = "Volatility: " + string_format(volatility, 0, 2);
-vp_string = "Predictive volatility: " + string_format(predictive_volatility, 0, 2);
-vg_string = "Game volatility: " + string_format(game_volatility, 0, 2);
-
-var player_x = column_width + column_padding;
-with(zui_create(player_x, rank_title_y, objUILabel)){
-	color = MAIN_COLOR;
-	caption = "Player rating";
-}
-
-with(zui_create(player_x * .75, rank_title_y + rating_row_gap, objUILabel)){
-	color = c_white;
-	caption = other.e_string;
-}
-
-with(zui_create(player_x * .85, rank_title_y + rating_row_gap * 2, objUILabel)){
-	color = c_white;
-	caption = other.r_string;
-}
-
-with(zui_create(player_x * .85, rank_title_y + rating_row_gap * 3, objUILabel)){
-	color = c_white;
-	caption = other.rd_string;
-}
-
-with(zui_create(player_x * .85, rank_title_y + rating_row_gap * 4, objUILabel)){
-	color = c_white;
-	caption = other.v_string;
-}
-
-with(zui_create(player_x * .85, rank_title_y + rating_row_gap * 5, objUILabel)){
-	color = c_white;
-	caption = other.vp_string;
-}
-
-with(zui_create(player_x * .85, rank_title_y + rating_row_gap * 6, objUILabel)){
-	color = c_white;
-	caption = other.vg_string;
-}
-
-var enemy_rating_x = column_width * 2 + column_padding;
-with(zui_create(enemy_rating_x, rank_title_y, objUILabel)){
-	color = MAIN_COLOR;
-	caption = "Bot enemy rating";
-}
-
-with(zui_create(enemy_rating_x, rank_title_y + rating_row_gap, objUILabel)){
-	color = c_white;
-	caption = "Ratings: ";
-}
-
-with(zui_create(enemy_rating_x + ratings_label_width + plot_control_gap, rank_title_y + rating_row_gap + plot_button_y_offset, objUIButton)){
-	zui_set_size(other.plot_button_width, other.plot_button_height);
-	caption = "Plot";
-	callback = oERSTab.enemy_rating_graph_callback;
-}
-
-with(zui_create(enemy_rating_x, rank_title_y + rating_row_gap * 2, objUILabel)){
-	color = c_white;
-	caption = "RDs: ";
-}
-
-with(zui_create(enemy_rating_x + ratings_label_width + plot_control_gap, rank_title_y + rating_row_gap * 2 + plot_button_y_offset, objUIButton)){
-	zui_set_size(other.plot_button_width, other.plot_button_height);
-	caption = "Plot";
-	callback = oERSTab.enemy_rd_graph_callback;
 }
 
 with(zui_create(0, 0, objUIWindowCaption)){

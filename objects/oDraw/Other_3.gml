@@ -1,3 +1,4 @@
+shutdown_trace("oDraw Game End begin");
 /// @description Insert description here
 // You can write your code in this editor
 if(player_has_machine_gun()){
@@ -16,3 +17,5 @@ for(var i=0;i<ds_grid_width(global.ItemIndex);i++){
 	// Globální seznam se uvolní jen jednou, i kdyby existovalo více oDraw.
 	global.ItemIndex[#i, ITEMSTATS.ShootingMode] = 0;
 }
+
+shutdown_trace("oDraw Game End finished");

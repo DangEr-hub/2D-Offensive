@@ -10,6 +10,7 @@ network_visual_only = (IS_NET && !network_authority);
 network_target_x = x;
 network_target_y = y;
 network_target_direction = direction;
+network_move_speed = base_spd;
 network_sync_timer = irandom_range(5, 15);
 airplane_sound = -1;
 if (audio_emitter_exists(Emitter)) {

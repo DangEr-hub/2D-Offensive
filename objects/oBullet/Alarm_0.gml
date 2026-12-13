@@ -1,4 +1,21 @@
 var impact_wall = instance_place(x, y, oParentTile);
+// Otisk patri presne do bodu dopadu oBullet, ne na vstup traceru do tanku.
+// Vez je vykreslena nad podvozkem, proto nejprve hledame jeji nepruhledny pixel.
+var tank_types = [oTankTop, oTank];
+var tank_impact = false;
+for (var type_index = 0; type_index < 2 && !tank_impact; type_index++) {
+    for (var part_index = 0; part_index < instance_number(tank_types[type_index]); part_index++) {
+        var part = instance_find(tank_types[type_index], part_index);
+        if (!part.visible) continue;
+        if (instance_exists(stats.Object) && stats.Object.object_index == oTank
+        && (stats.Object == part || stats.Object.top_part == part)) continue;
+        if (tank_add_impact(part, x, y, stats.Damage)) {
+            impact_wall = part;
+            tank_impact = true;
+            break;
+        }
+    }
+}
 var water_impact = position_meeting(x, y, oWater);
 if(instance_exists(impact_wall) && instance_exists(oParticleSystem)){
 	var wall_color = water_impact ? c_aqua : get_wall_impact_color(impact_wall, x, y);
@@ -7,7 +24,9 @@ if(instance_exists(impact_wall) && instance_exists(oParticleSystem)){
 
 image_alpha = water_impact ? 0.75 : 1;
 
-if(global.draw_other_models || global.draw_bullet_impact){
+// Na tanku jsou otisky v jeho vlastnim surfacu, ne na zemi pod nim.
+if((global.draw_other_models || global.draw_bullet_impact)
+&& !tank_impact){
 	if(instance_exists(oParticleSurface)){
 		if(surface_exists(oParticleSurface.ParticleSurface)){
 			var impact_col = c_black;

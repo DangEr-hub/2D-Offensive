@@ -1,5 +1,6 @@
 // Use the same movement footprint as the other characters, not the full sprite.
 mask_index = spr_BotMask;
+slim_modifier = 0.9;
 Legs = instance_create_depth(x,y,depth + 2,oObjectLegs);
 Legs.Object = id;
 Legs.Visible = false;
@@ -55,6 +56,11 @@ network_target_x = x;
 network_target_y = y;
 network_target_angle = RotationAngle;
 image_speed = 0;
+
+body_surface = -1;
+body_blood_stains = [];
+body_visual_scale = 1;
+br_phase = 0;
 
 #region Hitbox
 HeadHB = instance_create_depth(x, y, depth - 1, oHitBox);

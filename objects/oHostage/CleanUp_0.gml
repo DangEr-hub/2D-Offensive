@@ -8,5 +8,7 @@ if (instance_exists(HeadHB)) instance_destroy(HeadHB);
 if (instance_exists(BodyHB)) instance_destroy(BodyHB);
 if (instance_exists(ArmHB)) instance_destroy(ArmHB);
 
+if (surface_exists(body_surface)) surface_free(body_surface);
+
 if (follow_path != -1) path_delete(follow_path);
 if (follow_grid != -1) mp_grid_destroy(follow_grid);

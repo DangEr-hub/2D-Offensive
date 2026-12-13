@@ -313,7 +313,7 @@ function create_blood_gui(world_x, world_y, splash_number, color = c_red, spray_
 
 
 function add_body_blood(hit_object, hit_damage, body_part, impact_x, impact_y) {
-	if(!instance_exists(hit_object) || (hit_object.object_index != oPlayer && hit_object.object_index != oBot) || hit_damage <= 0) return;
+	if(!instance_exists(hit_object) || (hit_object.object_index != oPlayer && hit_object.object_index != oBot && hit_object.object_index != oHostage) || hit_damage <= 0) return;
 
 	var hit_delta_x = impact_x - hit_object.x;
 	var hit_delta_y = impact_y - hit_object.y;
@@ -329,7 +329,7 @@ function add_body_blood(hit_object, hit_damage, body_part, impact_x, impact_y) {
 		pos_x: stain_pos_x,
 		pos_y: stain_pos_y,
 		body_part: body_part,
-		prone: hit_object.image_index >= TEXTURES.prone && hit_object.image_index < TEXTURES.grenade_throw,
+		prone: hit_object.object_index != oHostage && hit_object.image_index >= TEXTURES.prone && hit_object.image_index < TEXTURES.grenade_throw,
 		frame: irandom(sprite_get_number(spr_BloodSplash) - 1),
 		scale: stain_scale,
 		angle: irandom(359),
@@ -412,12 +412,15 @@ function hit_living_object(hit_object, BodyPart, attacking_item, ArmourID, Helme
 	var data = -1;
 	var hp = hit_object.stats.Health_points;
 	var attacker = attacking_item.stats.Object;
+	var attacker_team = TEAM.NONE;
+	if (instance_exists(attacker)) attacker_team = attacker.object_index == oTank ? attacker.Team : attacker.stats.Team;
 	if (global.ItemIndex[# attacking_item.stats.Item_id, ITEMSTATS.WeaponTypeClass] == WEAPON_CLASS.KNIFE
 	&& instance_exists(attacker)) {
 		attacking_item.stats.Starting_x = attacker.x;
 		attacking_item.stats.Starting_y = attacker.y;
 	}
 	var is_bomb_damage = attacking_item.stats.Item_id == ITEM.Bomb;
+	var is_tank_damage = attacking_item.object_index == oTank;
 
 	if (IS_NET && is_hostage && (!instance_exists(oNetworkManager) || !oNetworkManager.is_server)) {
 		return;
@@ -430,11 +433,11 @@ function hit_living_object(hit_object, BodyPart, attacking_item, ArmourID, Helme
 
 	if(IS_NET && (is_player || is_bot) && oNetworkManager.is_server){
 		// An environmental laser has no player owner to pass through send_hit.
-		if(attacking_item.object_index == oLaserEmitter){
+		if(attacking_item.object_index == oLaserEmitter || is_tank_damage){
 			server_process_hit(attacking_item.stats.Owner_id, hit_object.network_id,
 				attacking_item.stats.Damage, BodyPart, [impact_x, impact_y], 1, 0, [0, 0, 0],
 				attacking_item.stats.Item_id, attacking_item.stats.Penetration_damage,
-				[attacking_item.x, attacking_item.y], -1, true);
+				[attacking_item.x, attacking_item.y], -1, true, is_tank_damage ? attacking_item : noone);
 			return;
 		}
 		send_hit(attacking_item, hit_object, BodyPart, [impact_x, impact_y], [0, 0, 0]);
@@ -497,7 +500,7 @@ function hit_living_object(hit_object, BodyPart, attacking_item, ArmourID, Helme
 
 	if(hp > 0 && has_godmode == false){
 		var Damage = attacking_item.stats.Damage;
-		var penetration_power = global.ItemIndex[# attacking_item.stats.Item_id, ITEMSTATS.PenetrationPower];
+		var penetration_power = is_tank_damage ? 1 : global.ItemIndex[# attacking_item.stats.Item_id, ITEMSTATS.PenetrationPower];
 		var aim_punch_modifier = clamp(penetration_power / (attacking_item.stats.Penetration_damage + 1), 0, 1);
 		hit_object.attack_damage = Damage;
 		
@@ -512,7 +515,7 @@ function hit_living_object(hit_object, BodyPart, attacking_item, ArmourID, Helme
 		
 		if(is_bot && instance_exists(attacker)
 		&& variable_instance_exists(attacker, "stats")
-		&& attacker.stats.Team != hit_object.stats.Team){
+		&& attacker_team != hit_object.stats.Team){
 			hit_object.ChasingObject = attacker;
 			with(hit_object){
 				ChasingObjectSpot(chasing_time);
@@ -551,7 +554,7 @@ function hit_living_object(hit_object, BodyPart, attacking_item, ArmourID, Helme
 			shield_source_x = attacker.x;
 			shield_source_y = attacker.y;
 		}
-		var shield_blocks = hit_object.shield_equip && shield_durability > 0
+		var shield_blocks = !is_tank_damage && hit_object.shield_equip && shield_durability > 0
 			&& shield_blocks_hit(hit_object, shield_source_x, shield_source_y);
 		if(shield_blocks){
 			shield_modifier = global.ItemIndex[# shield_id, ITEMSTATS.Defense];
@@ -560,6 +563,12 @@ function hit_living_object(hit_object, BodyPart, attacking_item, ArmourID, Helme
 		
 		hit_object.attack_damage = ceil(hit_object.attack_damage * DamageMultiplier * (global.hard_mode == true ? 2 : 1) * shield_modifier);
 		
+		if (is_tank_damage) {
+			hit_object.attack_damage = attacking_item.stats.Damage;
+			aim_punch_modifier = 1;
+			hit_object.AimPunchMultiplier = 1;
+			hit_object.aimpunch_speed_multiplier = 0;
+		}
 		if(hit_object.attack_damage < 5){
 			aim_punch_modifier = 0;
 			hit_object.AimPunchMultiplier = 0;
@@ -603,7 +612,7 @@ function hit_living_object(hit_object, BodyPart, attacking_item, ArmourID, Helme
 		    } else {
 				///Bot
 		        attacker_key  = attacker.id;
-		        attacker_name = attacker.stats.Name;
+		        attacker_name = attacker.object_index == oTank ? attacking_item.stats.Owner_name : attacker.stats.Name;
 		    }
 		} else {
 		    // Attacker neexistuje, respektive je přes siť
@@ -626,7 +635,7 @@ function hit_living_object(hit_object, BodyPart, attacking_item, ArmourID, Helme
 		}
 
 		if (should_record_hitmap) {
-			var hitmap_attacker = is_bomb_damage ? noone : attacker;
+			var hitmap_attacker = is_bomb_damage || (instance_exists(attacker) && attacker.object_index == oTank) ? noone : attacker;
 			hitmap_record_hit(hit_object, hitmap_attacker, attacker_key, attacker_name, victim_key, victim_name, min(hit_object.attack_damage, hp));
 		}
 		
@@ -646,13 +655,13 @@ function hit_living_object(hit_object, BodyPart, attacking_item, ArmourID, Helme
 		var reward = global.ItemIndex[# attacking_item.stats.Item_id, ITEMSTATS.reward];
 
 		if (hp <= hit_object.attack_damage) {
-			if (!is_hostage && !(instance_exists(attacker) && attacker.stats.Team == hit_object.stats.Team)) {
+			if (!is_hostage && !(instance_exists(attacker) && attacker_team == hit_object.stats.Team)) {
 				award_damage_assists(hit_object, attacker_key);
 			}
 
 			if (!IS_NET) {
 				if(!is_hostage && instance_exists(attacker) && attacker.object_index == oPlayer && attacker.is_local){
-					if (attacker.stats.Team == hit_object.stats.Team && attacker_key != victim_key) { /// Nesmi dostat penalizaci za zabiti sebe
+					if (attacker_team == hit_object.stats.Team && attacker_key != victim_key) { /// Nesmi dostat penalizaci za zabiti sebe
 						global.player_stats.Money = max(0, global.player_stats.Money - TEAM_KILL_PENALTY);
 					} else {
 						global.player_stats.Money += reward;
@@ -664,7 +673,7 @@ function hit_living_object(hit_object, BodyPart, attacking_item, ArmourID, Helme
 						}
 					}
 				}else if(!is_hostage && instance_exists(attacker) && attacker.object_index == oBot){
-					if (attacker.stats.Team != hit_object.stats.Team) {
+					if (attacker_team != hit_object.stats.Team) {
 						attacker.stats.Kills++;
 						attacker.stats.Money += reward;
 					}
@@ -710,7 +719,7 @@ function hit_living_object(hit_object, BodyPart, attacking_item, ArmourID, Helme
 		    }
 
 		    hit_object.KilledByName = attacking_item.stats.Owner_name;
-		    hit_object.KilledByWeapon = tr_name(attacking_item.stats.Item_id);
+		    hit_object.KilledByWeapon = is_tank_damage ? "Tank" : tr_name(attacking_item.stats.Item_id);
 			if(is_bot){
 				hit_object.death_timestamp = current_time;
 			}
@@ -768,7 +777,7 @@ function hit_living_object(hit_object, BodyPart, attacking_item, ArmourID, Helme
 		hit_effects(BodyPart, armour_id, helmet_id, shield_id, armour_durability, helmet_durability, shield_durability, impact_x, impact_y, attacking_item.stats.Object, hit_object, is_player, shield_blocks);
 
 		if (IS_NET && is_hostage && oNetworkManager.is_server) {
-			server_hostage_damage_broadcast(hit_object, hit_object.attack_damage, BodyPart, impact_x, impact_y);
+			server_hostage_damage_broadcast(hit_object, hit_object.attack_damage, BodyPart, impact_x, impact_y, attacking_item.object_index == oBullet);
 		}
 		
         if (IS_NET && is_player) {
@@ -843,10 +852,12 @@ function hit_effects(BodyPart, armour_id, helmet_id, shield_id, armour_durabilit
                 hit_object.ArmourDurability[0] = max(hit_object.ArmourDurability[0] - dmg_loss, 0);
             }
 
-            for (var i = 0; i < round(max(hit_object.attack_damage / 5, 10)); i++) {
-                part_type_direction(oParticleSystem.headshot_particle, randomDirection, randomDirection, 0, 0);
-                part_type_orientation(oParticleSystem.headshot_particle, randomDirection, randomDirection, 0, 0, false);
-                part_particles_create_colour(global.ParticleSystem, impact_x, impact_y, oParticleSystem.headshot_particle, c_gray, 1);
+            if (global.DrawParticles && instance_exists(oParticleSystem)) {
+                for (var i = 0; i < round(max(hit_object.attack_damage / 5, 10)); i++) {
+                    part_type_direction(oParticleSystem.headshot_particle, randomDirection, randomDirection, 0, 0);
+                    part_type_orientation(oParticleSystem.headshot_particle, randomDirection, randomDirection, 0, 0, false);
+                    part_particles_create_colour(global.ParticleSystem, impact_x, impact_y, oParticleSystem.headshot_particle, c_gray, 1);
+                }
             }
 
             var sound_effect = snd_BulletHitArmour1;
@@ -874,10 +885,12 @@ function hit_effects(BodyPart, armour_id, helmet_id, shield_id, armour_durabilit
                 hit_object.ArmourDurability[1] = max(hit_object.ArmourDurability[1] - dmg_loss2, 0);
             }
 
-            for (var j = 0; j < round(max(hit_object.attack_damage / 5, 10)); j++) {
-                part_type_direction(oParticleSystem.headshot_particle, randomDirection, randomDirection, 0, 0);
-                part_type_orientation(oParticleSystem.headshot_particle, randomDirection, randomDirection, 0, 0, false);
-                part_particles_create(global.ParticleSystem, impact_x, impact_y, oParticleSystem.headshot_particle, 1);
+            if (global.DrawParticles && instance_exists(oParticleSystem)) {
+                for (var j = 0; j < round(max(hit_object.attack_damage / 5, 10)); j++) {
+                    part_type_direction(oParticleSystem.headshot_particle, randomDirection, randomDirection, 0, 0);
+                    part_type_orientation(oParticleSystem.headshot_particle, randomDirection, randomDirection, 0, 0, false);
+                    part_particles_create(global.ParticleSystem, impact_x, impact_y, oParticleSystem.headshot_particle, 1);
+                }
             }
 
 			play_sound(impact_x, impact_y, snd_HeadShotHelmet, attacking_object);

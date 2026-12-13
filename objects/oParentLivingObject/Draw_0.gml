@@ -25,6 +25,12 @@ if(Visible == true){
 		draw_sprite_ext(sprite_index, image_index, sprite_origin_x, sprite_origin_y, 1, 1, 0, image_blend, 1);
 	}
 
+	var surface_pos_x = x - body_visual_scale * (sprite_origin_x * dcos(RotationAngle) + sprite_origin_y * slim_modifier * dsin(RotationAngle));
+	var surface_pos_y = y + body_visual_scale * (sprite_origin_x * dsin(RotationAngle) - sprite_origin_y * slim_modifier * dcos(RotationAngle));
+	// Vystroj ma zakladni velikost spr_Helmet; varianty postavy mohou byt mensi uz v samotnem spritu.
+	var equipment_scale_x = body_width / sprite_get_width(spr_Helmet);
+	var equipment_scale_y = body_height / sprite_get_height(spr_Helmet);
+	// Slim modifier a dychani se pak spolecne aplikuji az na cely surface.
 	var armour_sprite_index = 0;
 	var helmet_sprite_index = 0;
 	if(object_index == oPlayer){
@@ -42,9 +48,9 @@ if(Visible == true){
 		else if(image_index == TEXTURES.knife_attack) armour_sprite_index = 9;
 
 		if(armour_id == ITEM.KevlarVest){
-			draw_sprite_ext(spr_KevlarVest, armour_sprite_index, sprite_origin_x, sprite_origin_y, 1, 1, 0, image_blend, 1);
+			draw_sprite_ext(spr_KevlarVest, armour_sprite_index, sprite_origin_x, sprite_origin_y, equipment_scale_x, equipment_scale_y, 0, image_blend, 1);
 		}else if(armour_id == ITEM.MilitaryVest){
-			draw_sprite_ext(spr_MilitaryVest, armour_sprite_index, sprite_origin_x, sprite_origin_y, 1, 1, 0, image_blend, 1);
+			draw_sprite_ext(spr_MilitaryVest, armour_sprite_index, sprite_origin_x, sprite_origin_y, equipment_scale_x, equipment_scale_y, 0, image_blend, 1);
 		}
 
 		if((image_index >= TEXTURES.prone && image_index < TEXTURES.grenade_throw) || image_index == TEXTURES.death){
@@ -56,13 +62,13 @@ if(Visible == true){
 		if(stats.Health_points <= 0) helmet_id = ITEM.None;
 
 		if(helmet_id == ITEM.KevlarHelm){
-			draw_sprite_ext(spr_Helmet, helmet_sprite_index, sprite_origin_x, sprite_origin_y, 1, 1, 0, image_blend, 1);
+			draw_sprite_ext(spr_Helmet, helmet_sprite_index, sprite_origin_x, sprite_origin_y, equipment_scale_x, equipment_scale_y, 0, image_blend, 1);
 		}else if(helmet_id == ITEM.MilitaryHelm){
-			draw_sprite_ext(spr_Helmet, helmet_sprite_index + 1, sprite_origin_x, sprite_origin_y, 1, 1, 0, image_blend, 1);
+			draw_sprite_ext(spr_Helmet, helmet_sprite_index + 1, sprite_origin_x, sprite_origin_y, equipment_scale_x, equipment_scale_y, 0, image_blend, 1);
 		}else if(helmet_id == ITEM.NightVision){
-			draw_sprite_ext(spr_Helmet, helmet_sprite_index + 2, sprite_origin_x, sprite_origin_y, 1, 1, 0, image_blend, 1);
+			draw_sprite_ext(spr_Helmet, helmet_sprite_index + 2, sprite_origin_x, sprite_origin_y, equipment_scale_x, equipment_scale_y, 0, image_blend, 1);
 		}else if(helmet_id == ITEM.InfraredVision){
-			draw_sprite_ext(spr_Helmet, helmet_sprite_index + 3, sprite_origin_x, sprite_origin_y, 1, 1, 0, image_blend, 1);
+			draw_sprite_ext(spr_Helmet, helmet_sprite_index + 3, sprite_origin_x, sprite_origin_y, equipment_scale_x, equipment_scale_y, 0, image_blend, 1);
 		}
 	}else if(object_index == oBot){
 		if(image_index == TEXTURES.no_weapon) armour_sprite_index = 0;
@@ -78,9 +84,9 @@ if(Visible == true){
 		if(image_index == TEXTURES.knife_prone || image_index == TEXTURES.knife_prone_second || image_index == TEXTURES.knife_prone_third) armour_sprite_index = 8;
 
 		if(ArmourID == ITEM.KevlarVest){
-			draw_sprite_ext(spr_KevlarVest, armour_sprite_index, sprite_origin_x, sprite_origin_y, 1, 1, 0, image_blend, 1);
+			draw_sprite_ext(spr_KevlarVest, armour_sprite_index, sprite_origin_x, sprite_origin_y, equipment_scale_x, equipment_scale_y, 0, image_blend, 1);
 		}else if(ArmourID == ITEM.MilitaryVest){
-			draw_sprite_ext(spr_MilitaryVest, armour_sprite_index, sprite_origin_x, sprite_origin_y, 1, 1, 0, image_blend, 1);
+			draw_sprite_ext(spr_MilitaryVest, armour_sprite_index, sprite_origin_x, sprite_origin_y, equipment_scale_x, equipment_scale_y, 0, image_blend, 1);
 		}
 
 		helmet_sprite_index = -1;
@@ -93,35 +99,11 @@ if(Visible == true){
 		if(helmet_sprite_index != -1){
 			var helmet_index = helmet_sprite_index;
 			if(State == STATES.Prone) helmet_index += 4;
-			draw_sprite_ext(spr_Helmet, helmet_index, sprite_origin_x, sprite_origin_y, 1, 1, 0, image_blend, 1);
+			draw_sprite_ext(spr_Helmet, helmet_index, sprite_origin_x, sprite_origin_y, equipment_scale_x, equipment_scale_y, 0, image_blend, 1);
 		}
 	}
-	if(array_length(body_blood_stains) > 0){
-		var previous_blend = gpu_get_blendmode_ext_sepalpha();
-		gpu_set_blendmode_ext_sepalpha(bm_src_alpha, bm_inv_src_alpha, bm_zero, bm_one);
-		var body_is_prone = image_index >= TEXTURES.prone && image_index < TEXTURES.grenade_throw;
-		for(var stain_index = 0; stain_index < array_length(body_blood_stains); stain_index++){
-			var stain = body_blood_stains[stain_index];
-			var stain_x = stain.pos_x;
-			var stain_y = stain.pos_y;
-			if(stain.prone != body_is_prone){
-				var pose_shift_x = 0;
-				var pose_shift_y = 0;
-				if(stain.body_part <= HITBOX.HeadProne){ pose_shift_x = 70; pose_shift_y = 5; }
-				else if(stain.body_part <= HITBOX.BodyProne){ pose_shift_x = 27; pose_shift_y = -7; }
-				else if(stain.body_part <= HITBOX.ArmProneGrenade){ pose_shift_x = 50; pose_shift_y = -8; }
-				else { pose_shift_x = -12; pose_shift_y = -17; }
-				var pose_direction = body_is_prone ? 1 : -1;
-				stain_x += pose_shift_x * pose_direction;
-				stain_y += pose_shift_y * pose_direction;
-			}
-			draw_sprite_ext(spr_BloodSplash, stain.frame, stain_x, stain_y,
-				stain.scale, stain.scale, stain.angle, stain.blend, stain.alpha);
-		}
-		gpu_set_blendmode_ext_sepalpha(previous_blend[0], previous_blend[1], previous_blend[2], previous_blend[3]);
-	}
+	var body_is_prone = image_index >= TEXTURES.prone && image_index < TEXTURES.grenade_throw;
+	draw_body_blood_stains(body_blood_stains, body_is_prone);
 	surface_reset_target();
-	var surface_pos_x = x - body_visual_scale * (sprite_origin_x * dcos(RotationAngle) + sprite_origin_y * dsin(RotationAngle));
-	var surface_pos_y = y + body_visual_scale * (sprite_origin_x * dsin(RotationAngle) - sprite_origin_y * dcos(RotationAngle));
-	draw_surface_ext(body_surface, surface_pos_x, surface_pos_y, body_visual_scale, body_visual_scale, RotationAngle, c_white, image_alpha);
+	draw_surface_ext(body_surface, surface_pos_x, surface_pos_y, body_visual_scale, body_visual_scale * slim_modifier, RotationAngle, c_white, image_alpha);
 }

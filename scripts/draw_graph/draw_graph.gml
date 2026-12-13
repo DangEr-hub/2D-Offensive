@@ -15,7 +15,7 @@ function draw_graph(x_values, y_values, xx, yy, width, height, options)
 
     var x_count = array_length(x_values);
 
-    if(x_count < 2){ return false; }
+    if(x_count == 0){ return false; }
     if(x_count != array_length(y_values)){ return false; }
     if(width <= 0 || height <= 0){ return false; }
 

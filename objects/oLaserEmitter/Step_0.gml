@@ -2,22 +2,10 @@ if(emitting_time == -1){
 	exit;
 }
 
-// Multiplayer clients advance only the visual timers; the server supplies each ray.
-if(IS_NET && instance_exists(oNetworkManager) && !oNetworkManager.is_server){
-	if(!active) exit;
-	if(laser_timer > -1) laser_timer--;
-	if(emitting_timer > -1){
-		if(emitting_timer > 0) l_dist = min(len, l_dist + l_spd);
-		emitting_timer--;
-	}
-	if(emitting_timer == 0){
-		laser_timer = laser_time;
-		l_dist = 1;
-		l_n = 0;
-		l_points = [];
-		l_stops = [];
-	}
-	
+// V multiplayeru meri oba konce skutecne uplynuly cas, pauza hosta laser nezastavi.
+var laser_frame_step = IS_NET ? delta_time * game_get_speed(gamespeed_fps) / 1000000 : 1;
+if (IS_NET && !oNetworkManager.is_server) {
+	if (laser_last_sync_sequence >= 0) advance_network_visual(laser_frame_step);
 	exit;
 }
 
@@ -37,7 +25,8 @@ if(!active){
 }
 
 
-if(laser_timer == 0){ 
+if (laser_timer >= 0 && (IS_NET ? laser_timer <= laser_frame_step : laser_timer == 0)) {
+	laser_timer = -1;
 	laser_state_changed = true;
 	emitting_timer = emitting_time;
 	var listener_target = get_audio_listener_target();
@@ -62,14 +51,14 @@ if(laser_timer == 0){
 	}
 }
 
-if(laser_timer > -1){ laser_timer --; }
+if(laser_timer > -1){ laser_timer = max(-1, laser_timer - laser_frame_step); }
 
 if(emitting_timer > -1){ 
 	if(emitting_timer > 0){
 		///Emit laser
-		l_dist = min(len, l_dist + l_spd);
+		l_dist = min(len, l_dist + l_spd * min(laser_frame_step, emitting_timer));
 	}
-	emitting_timer --;
+	emitting_timer = max(0, emitting_timer - laser_frame_step);
 }
 
 laser_hit = noone;
@@ -182,6 +171,7 @@ if(emitting_timer > 0){
 }
 // Start the pause once when emission ends; let it count down afterward.
 if(emitting_timer == 0){ 
+	emitting_timer = -1;
 	laser_state_changed = true;
 	laser_timer = round(laser_time);
 	l_dist = 1; 
@@ -191,7 +181,7 @@ if(emitting_timer == 0){
 }
 
 if(IS_NET){
-	laser_sync_timer += global.time_step;
+	laser_sync_timer += laser_frame_step;
 	if(laser_state_changed || laser_sync_timer >= game_get_speed(gamespeed_fps)){
 		server_send_laser_state(id);
 		laser_sync_timer = 0;

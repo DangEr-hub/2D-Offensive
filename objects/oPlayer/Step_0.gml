@@ -1,9 +1,54 @@
 event_inherited();
 if(laser_respawn_timer > 0) laser_respawn_timer--;
 
+// Zavrene ovladani nesmi ponechat posledni pohyb ani rozbehnutou animaci nohou.
+if (is_local && (oDraw.PauseMenu || global.my_console[? "active"])) {
+    Moving = false;
+    XSpeed = 0; YSpeed = 0;
+    InaccuracyXSpeed = 0; InaccuracyYSpeed = 0;
+    RelativeSpeedX = 0; RelativeSpeedY = 0;
+    FootStepTimer = -1;
+    FootSteps = 0;
+    if (instance_exists(Legs)) {
+        Legs.image_speed = 0;
+        Legs.image_index = Legs.first_frame;
+        Legs.footstep_progress = 0;
+    }
+}
+
+if (IS_NET) {
+	visible = stats.Team != TEAM.NONE && stats.Health_points > 0 && !death_handled;
+	if (stats.Team == TEAM.NONE) {
+		Visible = false;
+		Weapon.Visible = false;
+		Shield.Visible = false;
+		Legs.Visible = false;
+		HeadHB.Visible = false;
+		BodyHB.Visible = false;
+		ArmHB.Visible = false;
+		LegHB.Visible = false;
+		if (FlashLight != noone) FlashLight.visible = false;
+	} else if (is_local) {
+		Visible = true;
+	}
+}
+
 if (is_local && stats.Team == TEAM.NONE) {
 	player_can_shoot = false;
 	exit;
+}
+
+// Stav kulometu musi mit skutecne pridelenou obsluhu, i po smrti nebo respawnu.
+if (IS_NET && is_local
+&& (moving_state == STATES_PLAYER.machine_gun_state || global.Inventory[# OtherSlot.Primary, INDEX.slot_id] == ITEM.basic_machine_gun)
+&& !instance_exists(find_machine_gun_by_pid(network_id))) {
+	if (global.Inventory[# OtherSlot.Primary, INDEX.slot_id] == ITEM.basic_machine_gun) {
+		for (var slot_stat = 0; slot_stat < INDEX.Total; slot_stat++) global.Inventory[# OtherSlot.Primary, slot_stat] = 0;
+	}
+	if (moving_state == STATES_PLAYER.machine_gun_state) moving_state = STATES_PLAYER.none_state;
+	network_moving_state = moving_state;
+	player_can_shoot = stats.Health_points > 0;
+	CanShoot = ShootTimer <= 0;
 }
 
 if (is_local && dilatation_timer > -1) {
@@ -55,9 +100,11 @@ if (is_local && !IS_NET) {
 				break; // Vystoupíme pouze jednou; pokud není volný bod, zůstaneme v autě.
 			}
 		} else if (moving_state == STATES_PLAYER.none_state) {
+			var nearby_item = instance_nearest(x, y, oItems);
+			var item_in_pickup_range = instance_exists(nearby_item) && distance_to_object(nearby_item) <= PickUpDistance;
 			var nearby_car = instance_nearest(x, y, oCars);
 			// Stejný dosah používá také nápověda v GUI.
-			if (instance_exists(nearby_car) && point_distance(x, y, nearby_car.x, nearby_car.y) <= 160) {
+			if (!item_in_pickup_range && instance_exists(nearby_car) && point_distance(x, y, nearby_car.x, nearby_car.y) <= 160) {
 				car_object = nearby_car;
 				moving_state = STATES_PLAYER.car_state;
 			}
@@ -178,6 +225,13 @@ if (is_local) {
 /* Player Object - Step Event */
 
 if (is_remote) {
+	// HP prichazeji ze serveru; dobihani zluteho pruhu je pouze lokalni animace.
+    if (HPTimer > 0) HPTimer = max(0, HPTimer - global.time_step);
+    if (HPTimer <= 0) {
+        stats.Damage_health_points = max(stats.Health_points,
+            stats.Damage_health_points - stats.Max_health_points / 100 * global.time_step);
+        if (stats.Damage_health_points <= stats.Health_points) HPTimer = -1;
+    }
 	wpn_id = network_weapon_id;
 	moving_state = network_moving_state;
 	if (network_item_action_timer > -1) {
@@ -193,7 +247,7 @@ if (is_remote) {
 	}
 
 	if(network_shoot_timer == 0){
-		create_shooting_effects(id);
+		create_shooting_effects(id, wpn_id);
 	}
 	
 	if (network_shoot_timer > -1) {
@@ -236,13 +290,13 @@ if (is_remote) {
 		if(network_suppressor != ITEM.None){
 			suppressor_len = 1.1;
 		}
-		FlashLightX = Weapon.x + lengthdir_x(WeaponDistance * suppressor_len, RotationAngle); FlashLightY = Weapon.y + lengthdir_y(WeaponDistance * suppressor_len, RotationAngle);
-	}else{
-		FlashLightX = x; FlashLightY = y;
-	}
+		//FlashLightX = Weapon.x + lengthdir_x(WeaponDistance * suppressor_len, RotationAngle); FlashLightY = Weapon.y + lengthdir_y(WeaponDistance * suppressor_len, RotationAngle);
+	}//else{
+	FlashLightX = headshot_x; FlashLightY = headshot_y;
+	
 	
 	if(FlashLight != undefined){
-		FlashLight.angle = RotationAngle; FlashLight.x = FlashLightX; FlashLight.y = FlashLightY;
+		FlashLight.angle = RotationAngle - flashlight_offset; FlashLight.x = FlashLightX; FlashLight.y = FlashLightY;
 	}
 
 	var remote_reload_duration = max(1, global.ItemIndex[# wpn_id, ITEMSTATS.ReloadSpeed]);
@@ -663,7 +717,7 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 	if(!oDraw.RespawnMenu && (!oDraw.PauseMenu || IS_NET)){
 	
 		if(is_local == true){
-			var gameplay_input_allowed = !oDraw.PauseMenu && !oDraw.GameEndMenu;
+			var gameplay_input_allowed = !oDraw.PauseMenu && !oDraw.GameEndMenu && (!IS_NET || !oNetworkManager.round_resolved);
 			if (!gameplay_input_allowed) player_can_shoot = false;
 
 			
@@ -690,11 +744,15 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 			if(ScopeInaccuracyTimer > -1){ScopeInaccuracyTimer -= global.time_step;}
 			if(EquippedGrenadeTimer > -1){EquippedGrenadeTimer -= global.time_step;}
 			if(near_explosion_timer > -1){near_explosion_timer -= global.time_step;}
-			if(shooting_reset_timer > -1){shooting_reset_timer -= global.time_step;}
+			if (shooting_reset_timer > 0) {
+				shooting_reset_timer = max(0, shooting_reset_timer - global.time_step);
+			} else if (shooting_reset_timer == 0) {
+				shooting_reset_timer = -1;
+			}
 			if(burst_fire_timer > -1){burst_fire_timer -= global.time_step;}
 			if(ShootTimer > -1){ShootTimer -= global.time_step;}
 			if(ShootTimer <= 0){CanShoot = true;}
-			if(kick_back_timer > -1){kick_back_timer -= global.time_step;}
+			if(kick_back_timer > -1){kick_back_timer = max(-1, kick_back_timer - global.time_step);}
 			// Nula čeká na dokončení přepnutí; desetinný timer ji nesmí přeskočit.
 			if(equip_timer > 0){
 				var equip_step = min(equip_timer, global.time_step == 1 ? 1 : 0.5);
@@ -704,12 +762,13 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 			if(ReloadTimer > 0){ReloadTimer = max(0, ReloadTimer - reload_frame_step);}
 			ReloadTimer = clamp(ReloadTimer, -1, global.ItemIndex[# wpn_id, ITEMSTATS.ReloadSpeed]); ///Kvůli problémum s bullet time efektem
 			
-			if(FlashedAlpha > 0.075 || near_explosion_timer > -1 || stats.Health_points <= 0){
-				muffled_sounds = MUFFLE_VALUE;	
-				if(stats.Health_points > 0){
-					if!(audio_is_playing(snd_EarRing)){ audio_play_sound(snd_EarRing, 0, false); }
-				}
-			}else{ muffled_sounds = 1; audio_stop_sound(snd_EarRing); }
+			if (stats.Health_points > 0 && (FlashedAlpha > 0.075 || near_explosion_timer > -1)) {
+				muffled_sounds = MUFFLE_VALUE;
+				if (!audio_is_playing(snd_EarRing)) audio_play_sound(snd_EarRing, 0, false);
+			} else {
+				muffled_sounds = 1;
+				audio_stop_sound(snd_EarRing);
+			}
 	
 			if(HPTimer == 0){
 				var points = stats.Health_points;
@@ -728,10 +787,12 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 			if(!IS_NET && HPHealingTimer == -1){
 				if(HPTimer == -1){
 					if(stats.Health_points >= 0 && stats.Health_points < global.player_stats.Max_health){
-						var HealingPower = BaseHealingPower;
-						stats.Health_points += HealingPower;	
-						stats.Damage_health_points = stats.Health_points;
-						HPHealingTimer = HealingTimer;
+						if(global.healing == true){
+							var HealingPower = BaseHealingPower;
+							stats.Health_points += HealingPower;	
+							stats.Damage_health_points = stats.Health_points;
+							HPHealingTimer = HealingTimer;
+						}
 					}
 				}
 			}	
@@ -840,22 +901,9 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 			#endregion
 	
 	
-			#region Drop weapon
-			if(gameplay_input_allowed && keyboard_check_pressed(global.KeyBinds[| KEY.DropWeapon]) && player_can_shoot == true && !global.my_console[? "active"] && !is_inventory_full() && moving_state != STATES_PLAYER.machine_gun_state){
-				player_has_scope = -1; ScopeIn = false;	
-				gain_item(
-					wpn_id, 1, global.Inventory[# WeaponID, INDEX.slot_ammo], global.Inventory[# WeaponID, INDEX.slot_clip_ammo], 
-					global.Inventory[# WeaponID, INDEX.slot_durability], global.Inventory[# WeaponID, INDEX.slot_scope], global.Inventory[# WeaponID, INDEX.slot_barrel],
-					global.Inventory[# WeaponID, INDEX.slot_grip], global.Inventory[# WeaponID, INDEX.slot_suppressor], false
-				);
-				WeaponDrop(WeaponID, id);
-			}
-			#endregion	
-	
-	
 			#region Legs animation
 			var leg_movement_speed = walking ? (WALK_SPD * Legs.spd) : (running ? (RUN_SPD * Legs.spd) : (1.0 * Legs.spd));
-			Legs.image_speed = (global.my_console[$ "active"] || moving_state == STATES_PLAYER.prone_state || moving_state == STATES_PLAYER.machine_gun_state || 
+			Legs.image_speed = (global.my_console[? "active"] || moving_state == STATES_PLAYER.prone_state || moving_state == STATES_PLAYER.machine_gun_state ||
 			moving_state == STATES_PLAYER.mortar_state || instance_exists(oInventory) || Moving == false) ? 0 : (global.time_step == 1 ? leg_movement_speed : leg_movement_speed * 0.5);
 			#endregion
 	
@@ -868,6 +916,16 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 			#endregion
 	
 			#region Camera shake
+			var gun_cs_freq = 0;
+			var gun_cs_amp = 0;
+			var aimpunch_cs_freq = 0;
+			var aimpunch_cs_amp = 0;
+			var explosion_cs_freq = 0;
+			var explosion_cs_amp = 0;
+			var low_hp_cs_freq = 0;
+			var low_hp_cs_amp = 0;
+			var low_stamina_cs_freq = 0;
+			var low_stamina_cs_amp = 0;
 			if(oDraw.RespawnMenu == false && oDraw.PauseMenu == false && stats.Health_points > 0 && global.ViewShake == true){
 		
 				#region Camera shake variables
@@ -878,10 +936,6 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 				var LowHPViewAngleFrequency = 0;
 				var ExplosionViewAngleFrequency = 0;
 				var AimPunchStrength = 2;
-				var GunCrossShake = 0;
-				var AimPunchCrossShake = 0;
-				var ExplosionCrossShake = 0;
-				var LowHPCrossShake = 0;
 				var ViewAngleAmplitude = 0;
 				var ViewAngleDamping = 0.98;
 				var ViewAngleCurrent = 0;
@@ -893,7 +947,8 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 		
 					#region Knife camera shake
 					if(knife_attack_timer >= global.ItemIndex[# wpn_id, ITEMSTATS.ReloadSpeed] * .5){
-						GunCrossShake = global.ItemIndex[#wpn_id, ITEMSTATS.CrosshairShake];
+						gun_cs_freq = global.ItemIndex[#wpn_id, ITEMSTATS.CrosshairShake];
+						gun_cs_amp = global.ItemIndex[#wpn_id, ITEMSTATS.CrosshairShake];
 					    ViewAngleAmplitude += global.ItemIndex[#wpn_id, ITEMSTATS.CameraShake];
 					    GunViewAngleFrequency = global.ItemIndex[#wpn_id, ITEMSTATS.CameraShake];
 					}
@@ -901,6 +956,8 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 		
 					#region Low stamina camera shake
 					if(stats.Stamina_points <= global.player_stats.Max_stamina * .75){
+						low_stamina_cs_freq = min(10 * (global.player_stats.Max_health/stats.Health_points), 50);
+						low_hp_cs_amp = 1;
 						LowStaminaViewAngleFrequency = 5 - ((stats.Stamina_points/global.player_stats.Max_stamina));
 						ViewAngleAmplitude += .5 * (stats.Stamina_points/global.player_stats.Max_stamina);
 					}
@@ -908,7 +965,8 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 		
 					#region Gun camera shake
 					if (CanShoot == false && ShootTimer >= global.ItemIndex[#wpn_id, ITEMSTATS.ShootTimer]/2) {
-						GunCrossShake = global.ItemIndex[#wpn_id, ITEMSTATS.CrosshairShake] * bipod_mod;
+						gun_cs_freq = global.ItemIndex[#wpn_id, ITEMSTATS.CrosshairShake] * bipod_mod;
+						gun_cs_amp = global.ItemIndex[#wpn_id, ITEMSTATS.CrosshairShake] * bipod_mod;
 					    ViewAngleAmplitude += global.ItemIndex[#wpn_id, ITEMSTATS.CameraShake] * bipod_mod;
 					    GunViewAngleFrequency = global.ItemIndex[#wpn_id, ITEMSTATS.CameraShake] * bipod_mod;
 					}
@@ -916,33 +974,40 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 		
 					#region Aimpunch camera shake
 					if(AimPunchTimer > -1){
-						AimPunchCrossShake = AimPunchStrength*2 * AimPunchMultiplier;
+						aimpunch_cs_freq = AimPunchStrength * 2 * AimPunchMultiplier + AimPunchTimer * .25;
+						aimpunch_cs_amp = AimPunchStrength*4 * AimPunchMultiplier + AimPunchTimer * AimPunchMultiplier;
 						ViewAngleAmplitude += AimPunchStrength * AimPunchMultiplier;
 						AimPunchViewAngleFrequency = AimPunchStrength*.5 * AimPunchMultiplier;
 					}
 					#endregion
 		
 					#region Explosion camera shake
-					var explosion = instance_nearest(x, y, oExplosion);
-					var max_dist = 512;
-					var d = clamp(distance_to_object(explosion), 0, max_dist);
-					var t = 1 - (d / max_dist);
-					if(distance_to_object(explosion) <= max_dist && explosion.alarm[1] > explosion.explosion_timer*.75){
-						if(near_explosion_timer <= -1){
-							var max_time = 4 * game_get_speed(gamespeed_fps);
-							var min_time = 0.25 * game_get_speed(gamespeed_fps);
-
-							near_explosion_timer = lerp(min_time, max_time, power(t, 2));
+					if (stats.Health_points > 0 && !death_handled) {
+						var explosion = instance_nearest(x, y, oExplosion);
+						if (instance_exists(explosion) && explosion.alarm[1] > explosion.explosion_timer * .75) {
+							var max_dist = 512;
+							var explosion_dist = distance_to_object(explosion);
+							if (explosion_dist <= max_dist) {
+								var proximity = 1 - explosion_dist / max_dist;
+								if (near_explosion_timer <= -1) {
+									var max_time = 4 * game_get_speed(gamespeed_fps);
+									var min_time = 0.25 * game_get_speed(gamespeed_fps);
+									near_explosion_timer = lerp(min_time, max_time, sqr(proximity));
+								}
+								var shake = max(10 * proximity, 5);
+								explosion_cs_freq = shake;
+								explosion_cs_amp = shake;
+								ViewAngleAmplitude += shake;
+								ExplosionViewAngleFrequency = 1;
+							}
 						}
-						ExplosionCrossShake = max(10 * (1 - distance_to_object(explosion)/max_dist), 5);
-						ViewAngleAmplitude += max(10 * (1 - distance_to_object(explosion)/max_dist), 5);
-						ExplosionViewAngleFrequency = 1;
 					}
 					#endregion
 		
 					#region Low health camera shake
-					if(stats.Health_points <= round(global.player_stats.Max_health/2)){
-						LowHPCrossShake = 1;
+					if(stats.Health_points <= round(global.player_stats.Max_health/3)){
+						low_hp_cs_freq = min(10 * (global.player_stats.Max_health/stats.Health_points), 50);
+						low_hp_cs_amp = min(1 * (global.player_stats.Max_health/stats.Health_points), 20);
 						ViewAngleAmplitude += 0.5;
 						LowHPViewAngleFrequency = 75;
 					}
@@ -997,10 +1062,9 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 				if (abs(ViewShakeValuePower) < 1) {
 				    ViewShakeValuePower = 0;
 				}
-				CrosshairShake = GunCrossShake + AimPunchCrossShake + ExplosionCrossShake + LowHPCrossShake;
 				ViewAngle = ViewAngleCurrent;
 				camera_set_view_angle(CAM, ViewAngle);
-				camera_set_view_pos(CAM, camera_get_view_x(CAM) + ViewShakeValuePower, camera_get_view_y(CAM) + ViewShakeValuePower); 
+                // Pozicni otres aplikuje oCamera az v End Step, oddelene od mireni.
 				#endregion
 		
 				#region Moving camera shake (different approach)
@@ -1071,6 +1135,15 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 		
 			}
 		
+			// Stejne poradi efektu v obou polich: zbran, aim punch, vybuch, nizke HP.
+			cs_freq[0] = gun_cs_freq;
+			cs_amp[0] = gun_cs_amp;
+			cs_freq[1] = aimpunch_cs_freq;
+			cs_amp[1] = aimpunch_cs_amp;
+			cs_freq[2] = explosion_cs_freq;
+			cs_amp[2] = explosion_cs_amp;
+			cs_freq[3] = low_hp_cs_freq;
+			cs_amp[3] = low_hp_cs_amp;
 			#endregion
 
 			#region Flashlight
@@ -1079,19 +1152,19 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 				if(global.Inventory[# WeaponID, INDEX.slot_suppressor] != ITEM.None){
 					suppressor_len = 1.1;
 				}
-				FlashLightX = Weapon.x + lengthdir_x(WeaponDistance * suppressor_len, RotationAngle); FlashLightY = Weapon.y + lengthdir_y(WeaponDistance * suppressor_len, RotationAngle);
-			}else{
-				FlashLightX = x; FlashLightY = y;
-			}
+				//FlashLightX = Weapon.x + lengthdir_x(WeaponDistance * suppressor_len, RotationAngle); FlashLightY = Weapon.y + lengthdir_y(WeaponDistance * suppressor_len, RotationAngle);
+			}//else{
+			FlashLightX = headshot_x; FlashLightY = headshot_y;//FlashLightX = x; FlashLightY = y;
+			//}
 			if(FlashLight != undefined){
-				FlashLight.angle = RotationAngle; FlashLight.x = FlashLightX; FlashLight.y = FlashLightY;
+				FlashLight.angle = RotationAngle - flashlight_offset; FlashLight.x = FlashLightX; FlashLight.y = FlashLightY;
 			}
 			Weapon.FlashLightX = FlashLightX; Weapon.FlashLightY = FlashLightY;
 			cx = Weapon.FlashLightX; cy = Weapon.FlashLightY;
-			ax = cx + triangle_point_distance * dcos(point_direction(cx, cy, oCrosshair.visual_x, oCrosshair.visual_y) - global.FieldOfView);
-			ay = cy - triangle_point_distance * dsin(point_direction(cx, cy, oCrosshair.visual_x, oCrosshair.visual_y) - global.FieldOfView);
-			bx = cx + triangle_point_distance * dcos(point_direction(cx, cy, oCrosshair.visual_x, oCrosshair.visual_y) + global.FieldOfView);
-			by = cy - triangle_point_distance * dsin(point_direction(cx, cy, oCrosshair.visual_x, oCrosshair.visual_y) + global.FieldOfView);
+			ax = cx + triangle_point_distance * dcos(point_direction(cx, cy, oCrosshair.aim_x, oCrosshair.aim_y) - global.field_view);
+			ay = cy - triangle_point_distance * dsin(point_direction(cx, cy, oCrosshair.aim_x, oCrosshair.aim_y) - global.field_view);
+			bx = cx + triangle_point_distance * dcos(point_direction(cx, cy, oCrosshair.aim_x, oCrosshair.aim_y) + global.field_view);
+			by = cy - triangle_point_distance * dsin(point_direction(cx, cy, oCrosshair.aim_x, oCrosshair.aim_y) + global.field_view);
 			#endregion
 	
 			#region Knife texture
@@ -1147,6 +1220,8 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 						player_shooting();		
 						Weapon.KickBackEffect = global.ItemIndex[#wpn_id, ITEMSTATS.KickBackPower];
 						KickBackAngle = random_range(-Weapon.KickBackEffect, Weapon.KickBackEffect);
+						curve_x = curve_peak_x;
+						RotationAngle = (RotationAngle + clamp(KickBackAngle, -45, 45) + 360) mod 360;
 						KickBack ++;
 						global.Inventory[# WeaponID, INDEX.slot_ammo] --;
 						CanShoot = false;
@@ -1199,6 +1274,8 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 										player_shooting();
 										Weapon.KickBackEffect = global.ItemIndex[#wpn_id, ITEMSTATS.KickBackPower];
 										KickBackAngle = random_range(-Weapon.KickBackEffect, Weapon.KickBackEffect);
+										curve_x = curve_peak_x;
+										RotationAngle = (RotationAngle + clamp(KickBackAngle, -45, 45) + 360) mod 360;
 										KickBack ++;
 										global.Inventory[# WeaponID, INDEX.slot_ammo] --;
 										CanShoot = false;
@@ -1223,7 +1300,7 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 				}
 			}
 			if(shooting == false){
-				if(kick_back_timer == -1){
+				if(kick_back_timer <= -1){
 					KickBack = max(0, KickBack - (global.ItemIndex[#wpn_id, ITEMSTATS.KBStabilization] + 1));
 					KickBackAngle = 0;
 				}
@@ -1239,31 +1316,18 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 				var Right = keyboard_check(global.KeyBinds[| KEY.Right]);
 				var Left = keyboard_check(global.KeyBinds[| KEY.Left]);
 				var Down = keyboard_check(global.KeyBinds[| KEY.Down]);
-				MoveDirection = point_direction(Left, Up, Right, Down);
 				// Zásek nesmí znamenat jediný obrovský pohyb skrz místnost.
 				var Delta = min(delta_time / 1000000, 0.05);
-				// Zrychlení a zpomalování mají stejný průběh při různém FPS.
-				var acceleration_step = RelativeSpeedValue * Delta * game_get_speed(gamespeed_fps);
-				var xpos = Right - Left;
-				var ypos = Down - Up;
-				var move_xpos = abs(xpos);
-				var move_ypos = abs(ypos);
-				if(xpos != 0){
-					if(xpos != last_move_xpos){ RelativeSpeedX = 0; }
-					last_move_xpos = xpos;
-				}
-				if(ypos != 0){
-					if(ypos != last_move_ypos){ RelativeSpeedY = 0; }
-					last_move_ypos = ypos;
-				}
-	
+				var move_input_x = Right - Left;
+				var move_input_y = Down - Up;
+
 				#region Move speed multiplier
 				var ShootingSpeedMultiplier = 1;
 				var ReloadingSpeedMultiplier = 1;
 				var moving_speed_multiplier = 1;
-				var WeightSpeedMultiplier = 1 / (global.player_stats.Weight/150 + 1);
 				var WeaponSpeedMultiplier = 1;
 				
+
 				if(AimPunchTimer == -1){ aimpunch_speed_multiplier = 1; }
 				if(CanShoot == false && ShootTimer >= global.ItemIndex[#wpn_id, ITEMSTATS.ShootTimer]/2){ ShootingSpeedMultiplier = global.ItemIndex[#wpn_id, ITEMSTATS.ShootSpdMul]; }
 				if(Reloading == true){ ReloadingSpeedMultiplier = global.ItemIndex[#wpn_id, ITEMSTATS.ReloadSpdMul]; }
@@ -1279,70 +1343,59 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 					WeaponSpeedMultiplier = global.ItemIndex[#wpn_id, ITEMSTATS.MovingSpdMul];
 				}
 	
-				SpeedMul = ReloadingSpeedMultiplier * ShootingSpeedMultiplier * aimpunch_speed_multiplier * moving_speed_multiplier * WeightSpeedMultiplier *
+				SpeedMul = ReloadingSpeedMultiplier * ShootingSpeedMultiplier * aimpunch_speed_multiplier * moving_speed_multiplier *
 						   WeaponSpeedMultiplier / (ScopeIn + 1) / (Healing + 1) * min(global.time_step * 2, 1);
 				if (adrenaline_timer > 0) SpeedMul *= ADRENALINE_MOD;
 
 				#endregion
 
-				if(Left || Right || Down || Up){
-				    Moving = true;
-				} else {
-					Moving = false;
+				var diagonal_movement = (move_input_x != 0 && move_input_y != 0);
+				var diagonal_scale = diagonal_movement ? sqrt(2) : 1;
+				var target_speed_x = move_input_x * MOVE_SPD / diagonal_scale;
+				var target_speed_y = move_input_y * MOVE_SPD / diagonal_scale;
+				var acceleration_step = RelativeSpeedValue * Delta * game_get_speed(gamespeed_fps);
+
+				RelativeSpeedX = player_strafe_axis(RelativeSpeedX, target_speed_x, acceleration_step);
+				RelativeSpeedY = player_strafe_axis(RelativeSpeedY, target_speed_y, acceleration_step);
+				var current_velocity = point_distance(0, 0, RelativeSpeedX, RelativeSpeedY);
+				if (current_velocity > MOVE_SPD) {
+					var speed_limit = MOVE_SPD / current_velocity; /// omez maximální rychlost
+					RelativeSpeedX *= speed_limit;
+					RelativeSpeedY *= speed_limit;
 				}
 
+				XSpeed = RelativeSpeedX * Delta * SpeedMul;
+				YSpeed = RelativeSpeedY * Delta * SpeedMul;
+				InaccuracyXSpeed = XSpeed; // Promenne pro nepresnost
+				InaccuracyYSpeed = YSpeed; // Promenne pro nepresnost
 
-				if!(Left || Right){ RelativeSpeedX = max(0, RelativeSpeedX - acceleration_step); }
-
-				if!(Up || Down){ RelativeSpeedY = max(0, RelativeSpeedY - acceleration_step); }
-				if(!move_xpos){ XSpeed = 0; }
-				if(!move_ypos){ YSpeed = 0; }
-
-				if(Moving == true){
-				    if(move_xpos){
-						XSpeed = min(RelativeSpeedX, MOVE_SPD) * dcos(MoveDirection) * Delta * SpeedMul;
-						InaccuracyXSpeed = XSpeed != 0 ? XSpeed : min(RelativeSpeedValue, MOVE_SPD) * dcos(MoveDirection) * Delta * SpeedMul;
-				        if (place_meeting(x + XSpeed, y, oParentTile)){
-							InaccuracyXSpeed = MOVE_SPD * dcos(MoveDirection) * Delta * SpeedMul;
-				            while (!place_meeting(x + sign(XSpeed),y,oParentTile))
-								x += sign(XSpeed); XSpeed = 0;
-						}else{
-							RelativeSpeedX = min(RelativeSpeedX + acceleration_step, MOVE_SPD);
-							x += XSpeed;
-						}
-				    }
-				    if(move_ypos){
-						YSpeed =  min(RelativeSpeedY, MOVE_SPD) * -dsin(MoveDirection) * Delta * SpeedMul;
-						InaccuracyYSpeed = YSpeed != 0 ? YSpeed : min(RelativeSpeedValue, MOVE_SPD) * -dsin(MoveDirection) * Delta * SpeedMul;
-				        if(place_meeting(x, y + YSpeed, oParentTile)){
-							InaccuracyYSpeed = MOVE_SPD * -dsin(MoveDirection) * Delta * SpeedMul;
-				            while (!place_meeting(x,y + sign(YSpeed),oParentTile))
-								y += sign(YSpeed); YSpeed = 0;
-						}else{
-							RelativeSpeedY = min(RelativeSpeedY + acceleration_step, MOVE_SPD);
-							y += YSpeed;
-						}
+				if (XSpeed != 0 && place_meeting(x + XSpeed, y, oParentTile)) {
+					if (move_input_x == sign(XSpeed)){
+						// Nastav nepresnost i pri pohybu do zdi
+						InaccuracyXSpeed = target_speed_x * Delta * SpeedMul;
 					}
-				}else{
-		
-					#region Knockback
-					XSpeed = -lengthdir_x(Weapon.KickBackEffect / 10 * bipod_mod, RotationAngle);
-				    if (place_meeting(x + XSpeed, y, oParentTile)){
-				        while (!place_meeting(x + sign(XSpeed),y,oParentTile))
+					while (!place_meeting(x + sign(XSpeed), y, oParentTile)) {
 						x += sign(XSpeed);
-						XSpeed = 0;
 					}
-					x += XSpeed;
-					YSpeed = -lengthdir_y(Weapon.KickBackEffect / 10 * bipod_mod, RotationAngle);
-				    if(place_meeting(x, y + YSpeed, oParentTile)){
-				        while (!place_meeting(x,y + sign(YSpeed),oParentTile))
-						y += sign(YSpeed);
-						YSpeed = 0;
-					}
-					y += YSpeed;
-					#endregion
-		
+					RelativeSpeedX = 0;
+					XSpeed = 0;
 				}
+				x += XSpeed;
+
+				if (YSpeed != 0 && place_meeting(x, y + YSpeed, oParentTile)) {
+					if (move_input_y == sign(YSpeed)){
+						// Nastav nepresnost i pri pohybu do zdi
+						InaccuracyYSpeed = target_speed_y * Delta * SpeedMul;
+					}
+					while (!place_meeting(x, y + sign(YSpeed), oParentTile)) {
+						y += sign(YSpeed);
+					}
+					RelativeSpeedY = 0;
+					YSpeed = 0;
+				}
+				y += YSpeed;
+
+				Moving = move_input_x != 0 || move_input_y != 0 || XSpeed != 0 || YSpeed != 0;
 
 				x = clamp(x,0,room_width);
 				y = clamp(y,0,room_height);
@@ -1588,14 +1641,23 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 					var rotation_spd = moving_state == STATES_PLAYER.prone_state ? ROT_SPD * .5 : ROT_SPD;
 					var pointdir = point_direction(x, y, oCrosshair.aim_x, oCrosshair.aim_y);
 					Weapon.KickBackEffect = max(0, Weapon.KickBackEffect - 1);
-					Weapon.x = x + lengthdir_x(WX, RotationAngle) - lengthdir_x(Weapon.KickBackEffect, RotationAngle);
-					Weapon.y = y + lengthdir_y(WY, RotationAngle) - lengthdir_y(Weapon.KickBackEffect, RotationAngle);
-					Shield.x = x + lengthdir_x(WX, RotationAngle);
-					Shield.y = y + lengthdir_y(WY, RotationAngle);
-					RotationAngle += sin(degtorad(pointdir - RotationAngle)) * rotation_spd + min(KickBackAngle, 45);
+					var curve_y = 0;
+					if (curve_x < 1) {
+						curve_y = clamp(animcurve_channel_evaluate(curve, curve_x), 0, 1);
+						// Návrat od vrcholu křivky trvá při normální rychlosti 500 ms (násobim 2).
+						var anim_spd = (1 - curve_peak_x) * 2 * global.time_step / game_get_speed(gamespeed_fps);
+						curve_x = min(curve_x + anim_spd, 1);
+					} else {
+						curve_x = 1;
+					}
+
+					var kickback_distance = curve_y * Weapon.KickBackEffect;
+					Weapon.x = x + lengthdir_x(WX, RotationAngle) - lengthdir_x(kickback_distance, RotationAngle);
+					Weapon.y = y + lengthdir_y(WY, RotationAngle) - lengthdir_y(kickback_distance, RotationAngle);
+					RotationAngle += sin(degtorad(pointdir - RotationAngle)) * rotation_spd;
 					RotationAngle = (RotationAngle % 360 + 360) % 360;
 					Weapon.image_angle = RotationAngle + KickBackAngle * .5;
-					Shield.image_angle = RotationAngle;
+					KickBackAngle = lerp(KickBackAngle, 0, min(.25 * global.time_step, 1));
 					Knife.image_angle = RotationAngle;
 					Weapon.RotationAngle = Weapon.image_angle;
 	
@@ -1784,6 +1846,7 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 				&& gameplay_input_allowed && keyboard_check_pressed(global.KeyBinds[| KEY.Inventory])){
 					if(player_can_shoot == true){
 						instance_create_layer(x, y, "OtherO", oInventory);
+						ScopeIn = false;
 						player_can_shoot = false;
 						Moving = false;
 						RelativeSpeedX = 0;
@@ -2005,29 +2068,44 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 			#endregion
 	
 			#region Deactivate out of view
-			var deactivateLeft = camera_get_view_x(CAM) - DEACTIVATE_MARGIN;
-			var deactivateTop = camera_get_view_y(CAM) - DEACTIVATE_MARGIN;
-			var deactivateRight = deactivateLeft + camera_get_view_width(CAM) + 2 * DEACTIVATE_MARGIN;
-			var deactivateBottom = deactivateTop + camera_get_view_height(CAM) + 2 * DEACTIVATE_MARGIN;
-
-			with (oBot) {
-			    if (x < deactivateLeft || x > deactivateRight || y < deactivateTop || y > deactivateBottom) {
-			        Visible = false;
-					FlashLight.visible = false;
-			    }
+			var activate_left = camera_get_view_x(CAM) - ACTIVATE_MARGIN;
+			var activate_top = camera_get_view_y(CAM) - ACTIVATE_MARGIN;
+			var activate_right = activate_left + camera_get_view_width(CAM) + 2 * ACTIVATE_MARGIN;
+			var activate_bottom = activate_top + camera_get_view_height(CAM) + 2 * ACTIVATE_MARGIN;
+			if (!IS_NET) {
+				// Pri doskoku kamery po respawnu musi zustat aktivni i okoli hrace.
+				activate_left = min(activate_left, x - ACTIVATE_MARGIN);
+				activate_top = min(activate_top, y - ACTIVATE_MARGIN);
+				activate_right = max(activate_right, x + ACTIVATE_MARGIN);
+				activate_bottom = max(activate_bottom, y + ACTIVATE_MARGIN);
 			}
 
-			instance_deactivate_region(deactivateLeft, deactivateTop, deactivateRight - deactivateLeft, deactivateBottom - deactivateTop, false, true);
+			var deactivate_padding = DEACTIVATE_MARGIN - ACTIVATE_MARGIN;
+			var deactivateLeft = activate_left - deactivate_padding;
+			var deactivateTop = activate_top - deactivate_padding;
+			var deactivateRight = activate_right + deactivate_padding;
+			var deactivateBottom = activate_bottom + deactivate_padding;
+
+			if (global.instance_culling) {
+				with (oBot) {
+				    if (x < deactivateLeft || x > deactivateRight || y < deactivateTop || y > deactivateBottom) {
+				        Visible = false;
+						if (is_struct(FlashLight)) FlashLight.visible = false;
+				    }
+				}
+
+				instance_deactivate_region(deactivateLeft, deactivateTop, deactivateRight - deactivateLeft, deactivateBottom - deactivateTop, false, true);
 	
 
-			// Activate instances within view ACTIVATE_MARGIN
-			instance_activate_region(
-				camera_get_view_x(CAM) - ACTIVATE_MARGIN,
-				camera_get_view_y(CAM) - ACTIVATE_MARGIN,
-				camera_get_view_width(CAM) + 2 * ACTIVATE_MARGIN,
-				camera_get_view_height(CAM) + 2 * ACTIVATE_MARGIN,
-				true
-			);
+				// Activate instances within view ACTIVATE_MARGIN
+				instance_activate_region(
+					activate_left,
+					activate_top,
+					activate_right - activate_left,
+					activate_bottom - activate_top,
+					true
+				);
+			}
 			instance_activate_object(oGameController);
 			instance_activate_object(oNetworkManager);
 			if (IS_NET) instance_activate_object(oBird);
@@ -2072,17 +2150,16 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 			instance_activate_object(oConsole);
 			instance_activate_object(oCamera);
 			instance_activate_object(oPlayer);
+			// Hrac je aktivni i mimo pohled, stejne jako jeho hitboxy a vybava.
+			with (oPlayer) activate_player_parts(get_player_parts());
+			if (IS_NET) instance_activate_object(oBot);
+            // Aktivni telo musi mit aktivni i svoje casti, take v singleplayeru.
+            // with(oBot) zde zahrnuje jen aktivni boty; vzdalene SP boty neprobouzime.
+            with (oBot) activate_player_parts([HeadHB, BodyHB, ArmHB, LegHB, Weapon, Shield, Legs]);
+            with (oHostage) activate_player_parts([Legs, HeadHB, BodyHB, ArmHB]);
 			if (IS_NET) {
-				// Síťoví hráči běží i mimo kameru, proto musí běžet také jejich hitboxy a výbava.
-				with (oPlayer) {
-					instance_activate_object(HeadHB);
-					instance_activate_object(BodyHB);
-					instance_activate_object(ArmHB);
-					instance_activate_object(LegHB);
-					instance_activate_object(Weapon);
-					instance_activate_object(Shield);
-					instance_activate_object(Legs);
-				}
+				instance_activate_object(oTank);
+				with (oTank) if (top_part != noone && top_part != -1) instance_activate_object(top_part);
 			}
 			instance_activate_object(oSpectateControl);
 			instance_activate_object(oInventory);
@@ -2142,6 +2219,15 @@ if(instance_exists(Weapon)){
 }
 #endregion
 
+// Stejna viditelnost a poloha stitu pro lokalniho i vzdaleneho hrace.
+if (instance_exists(Shield)) {
+	Shield.Visible = Visible && visible && stats.Health_points > 0 && shield_equip;
+	Shield.x = x + lengthdir_x(WX, RotationAngle);
+	Shield.y = y + lengthdir_y(WY, RotationAngle);
+	Shield.image_angle = RotationAngle;
+	Shield.image_alpha = image_alpha;
+}
+
 #region Death
 var should_handle_death = false;
 if (!IS_NET) {
@@ -2173,10 +2259,11 @@ if (should_handle_death) {
 			draw_clear_alpha(c_black, 0);
 			surface_reset_target();
 		}
-		if(!IS_NET && is_struct(machine_gun_take_loadout)){
-			dismount_local_player_from_machine_gun(id, machine_gun_take_loadout.gun);
-			machine_gun_take_loadout = undefined;
-		}
+		var death_machine_gun = IS_NET ? find_machine_gun_by_pid(network_id) : noone;
+		if (!IS_NET && is_struct(machine_gun_take_loadout)) death_machine_gun = machine_gun_take_loadout.gun;
+		if (instance_exists(death_machine_gun)) dismount_local_player_from_machine_gun(id, death_machine_gun);
+		machine_gun_take_loadout = undefined;
+		if (moving_state == STATES_PLAYER.machine_gun_state) moving_state = STATES_PLAYER.none_state;
 		if(instance_exists(oTerminal)){
 			with(oTerminal) zui_destroy();
 		}
@@ -2187,7 +2274,6 @@ if (should_handle_death) {
 		if (IS_NET) {
 			ds_grid_clear(global.Inventory, 0);
 			ds_grid_clear(global.MouseSlot, 0);
-			global.player_stats.Weight = 0;
 			equip_network_propagate();
 			weapon_network_propagate();
 		}
@@ -2200,9 +2286,12 @@ if (should_handle_death) {
 		ViewShakeTimer = -1;
 		ViewShakeMagnitude = 0;
 		ViewShakeValuePower = 0;
-		CrosshairShake = 0;
+		curve_x = 1;
+		cs_freq = array_create(4, 0);
+		cs_amp = array_create(4, 0);
 		AimPunchTimer = -1;
 		AimPunchMultiplier = 1;
+		aimpunch_speed_multiplier = 1;
 		rotation_angle = 0;
 		rotation_target = 0;
 		rotation_direction = 1;

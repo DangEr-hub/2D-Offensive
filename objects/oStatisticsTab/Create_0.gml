@@ -283,6 +283,25 @@ with(zui_create(statistics_x, content_title_y + text_gap * 13, objUILabel)){
 
 #endregion
 
+with(zui_create(content_left, zui_get_height() - 32, objUIButton)){
+	zui_set_anchor(0, 1);
+	zui_set_size(160 * global.gui_scale, 32 * global.gui_scale);
+	caption = "Remove save";
+	callback = function(){
+		ui_show_popup("Delete_all_saved_progress_and_settings", "Remove save", "Yes", "No",
+			400 * global.gui_scale, 128 * global.gui_scale, function(){
+				var save_files = [
+					"save_game.ini", "crosshair.json", "save_keyboard_input.ini",
+					"save_inventory.ini", "game.json", "upgrades.json", "player_stats.json"
+				];
+				for (var i = 0; i < array_length(save_files); i++) {
+					if (file_exists(save_files[i])) file_delete(save_files[i]);
+				}
+				game_restart();
+			}, -1);
+	};
+}
+
 with(zui_create(0, 0, objUIWindowCaption)){
 	caption = "Statistics";
 	draggable = 1;

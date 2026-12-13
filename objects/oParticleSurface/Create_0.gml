@@ -8,5 +8,6 @@ if(percent_chance(90)){
 	global.Weather = choose(1, 2);	
 }	
 
+clear_surfaces_pending = false;
 ParticleSurface = -1;
 gui_particle_surf = -1;

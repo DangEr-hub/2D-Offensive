@@ -1,15 +1,32 @@
-var move_frame_step = network_visual_only ? min(delta_time * game_get_speed(gamespeed_fps) / 1000000, 3) : 1;
-speed = base_spd * global.time_step * move_frame_step;
-
 if (network_visual_only) {
-	var correction_blend = 1 - power(1 - INTERPOLATION_SPD, move_frame_step);
-	x = lerp(x, network_target_x, correction_blend);
-	y = lerp(y, network_target_y, correction_blend);
-	// Cíl letí stejnou rychlostí mezi pakety; vestavěný speed posune samotné letadlo právě jednou.
-	network_target_x += lengthdir_x(speed, network_target_direction);
-	network_target_y += lengthdir_y(speed, network_target_direction);
+	// Let pokračuje mezi pakety. Korekce může ubrat nejvýš 15 % kroku.
+	speed = 0;
+	var frame_step = min(delta_time * game_get_speed(gamespeed_fps) / 1000000, 3);
+	var travel = network_move_speed * frame_step;
+	var travel_x = lengthdir_x(travel, network_target_direction);
+	var travel_y = lengthdir_y(travel, network_target_direction);
+	network_target_x += travel_x;
+	network_target_y += travel_y;
+	x += travel_x;
+	y += travel_y;
+
+	var correction_blend = 1 - power(.90, frame_step);
+	var correction_x = (network_target_x - x) * correction_blend;
+	var correction_y = (network_target_y - y) * correction_blend;
+	var correction_length = point_distance(0, 0, correction_x, correction_y);
+	var correction_limit = travel * .15;
+	if (correction_length > correction_limit) {
+		var correction_scale = correction_limit / correction_length;
+		correction_x *= correction_scale;
+		correction_y *= correction_scale;
+	}
+	x += correction_x;
+	y += correction_y;
 	direction = network_target_direction;
 	image_angle += angle_difference(network_target_direction, image_angle) * correction_blend;
+} else {
+	var frame_step = IS_NET ? min(delta_time * game_get_speed(gamespeed_fps) / 1000000, 3) : 1;
+	speed = base_spd * global.time_step * frame_step;
 }
 
 part_pos = [local_to_world(32, 139), local_to_world(32, 116)];
@@ -24,10 +41,12 @@ if (audio_emitter_exists(Emitter)) {
 	}
 }
 
-part_particles_create(global.ParticleSystem, part_pos[0][0], part_pos[0][1], oParticleSystem.fire_particle, 2);
-part_particles_create(global.ParticleSystem, part_pos[1][0], part_pos[1][1], oParticleSystem.fire_particle, 2);
-part_particles_create(global.ParticleSystem, part_pos[0][0], part_pos[0][1], oParticleSystem.flame_particle, 2);
-part_particles_create(global.ParticleSystem, part_pos[1][0], part_pos[1][1], oParticleSystem.flame_particle, 2);
+if (global.DrawParticles && instance_exists(oParticleSystem)) {
+    part_particles_create(global.ParticleSystem, part_pos[0][0], part_pos[0][1], oParticleSystem.fire_particle, 2);
+    part_particles_create(global.ParticleSystem, part_pos[1][0], part_pos[1][1], oParticleSystem.fire_particle, 2);
+    part_particles_create(global.ParticleSystem, part_pos[0][0], part_pos[0][1], oParticleSystem.flame_particle, 2);
+    part_particles_create(global.ParticleSystem, part_pos[1][0], part_pos[1][1], oParticleSystem.flame_particle, 2);
+}
 
 if(fog_timer > -1){ fog_timer -= global.time_step; }
 

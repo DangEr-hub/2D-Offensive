@@ -2,7 +2,7 @@ if(alpha_value < 1){
 	alpha_value += ALPHA_SPEED;
 }
 
-if(mouse_check_button_pressed(mb_left)){
+if(zui_get_enabled() && mouse_check_button_pressed(mb_left)){
 	var mouse_x_graph = global.__zui_mx - (__dx - __ax * __sx);
 	var mouse_y_graph = global.__zui_my - (__dy - __ay * __sy);
 	var margin_x = g_width * background_margin * __sx;

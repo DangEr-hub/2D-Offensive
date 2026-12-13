@@ -32,8 +32,8 @@ if(show_crosshair){
 	with(oCrosshair){
 		var x_scale = image_xscale * .5 * global.cs_conf.scale;
 		var y_scale = image_yscale * .5 * global.cs_conf.scale;
-		crosshair_x = (visual_x - oDraw.ViewX) * (global.GuiW / oDraw.ViewW);
-		crosshair_y = (visual_y - oDraw.ViewY) * (global.GuiH / oDraw.ViewH);
+		crosshair_x = (aim_x - oDraw.ViewX) * (global.GuiW / oDraw.ViewW);
+		crosshair_y = (aim_y - oDraw.ViewY) * (global.GuiH / oDraw.ViewH);
 		if(HitMarker > -1){
 			draw_sprite_ext(spr_HitMarker, HitMarker, crosshair_x, crosshair_y, y_scale, x_scale, image_angle, image_blend, global.cs_conf.alpha);
 		}
@@ -83,20 +83,18 @@ if(!instance_exists(oTerminal)){
 }
 
 #region Draw blood splash GUI
-if(global.DrawParticles == true){
-	if(instance_exists(oParticleSurface)){
-	if(!surface_exists(oParticleSurface.gui_particle_surf)){
+if (global.DrawParticles && instance_exists(oParticleSurface)) {
+	if (!surface_exists(oParticleSurface.gui_particle_surf)) {
 		oParticleSurface.gui_particle_surf = surface_create(global.GuiW, global.GuiH);
-		surface_set_target(oParticleSurface.gui_particle_surf);
-		draw_clear_alpha(0, 0);
-		surface_reset_target();
+		clear_particle_surface(oParticleSurface.gui_particle_surf);
 	}
 
-	var gui_blood_alpha = 0.7;
-	gpu_set_blendmode_ext(bm_one, bm_inv_src_alpha);
-	draw_surface_ext(oParticleSurface.gui_particle_surf, 0, 0, 1, 1, 0,
-		merge_color(c_black, c_white, gui_blood_alpha), gui_blood_alpha);
-	gpu_set_blendmode(bm_normal);
+	if (surface_exists(oParticleSurface.gui_particle_surf)) {
+		var gui_blood_alpha = 0.7;
+		gpu_set_blendmode_ext(bm_one, bm_inv_src_alpha);
+		draw_surface_ext(oParticleSurface.gui_particle_surf, 0, 0, 1, 1, 0,
+			merge_color(c_black, c_white, gui_blood_alpha), gui_blood_alpha);
+		gpu_set_blendmode(bm_normal);
 	}
 }
 #endregion

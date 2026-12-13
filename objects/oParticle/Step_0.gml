@@ -149,8 +149,10 @@ if (sprite_index == spr_RainSplash){
 			image_index += .1;
 			image_blend = c_white;
             if (image_index >= 4 || image_alpha <= 0){
-				var rain_system = weather_rain ? oParticleSystem.weather_particle_system : global.ParticleSystem;
-				part_particles_create(rain_system, x, y, oParticleSystem.rain_particle, 5);
+				if (global.DrawParticles && instance_exists(oParticleSystem)) {
+    				var rain_system = weather_rain ? oParticleSystem.weather_particle_system : global.ParticleSystem;
+    				part_particles_create(rain_system, x, y, oParticleSystem.rain_particle, 5);
+				}
                 instance_destroy();
 			}
         break;

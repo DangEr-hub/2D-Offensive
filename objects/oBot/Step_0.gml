@@ -54,7 +54,7 @@ if(stats.Health_points <= 0){
 		var death_sound_effect = choose(snd_Death1, snd_Death2);
 		play_sound(x, y, death_sound_effect);
 	}
-    if (instance_exists(ChasingObject) && ChasingObject.HitMap[? id]) {
+    if (instance_exists(ChasingObject) && variable_instance_exists(ChasingObject, "HitMap") && ChasingObject.HitMap[? id]) {
         ds_map_delete(ChasingObject.HitMap, id);
     }
 	depth += 1;
@@ -606,8 +606,8 @@ if(bot_target_is_enemy(ChasingObject) && ChasingObjectSpotted){
 	}
 	cs_spread = max(0, cs_spread - (0.75 * rank_boost * global.time_step));
 	if(target_smoked){ cs_spread = max(cs_spread, 64 * rank_less); }
-	var cs_target_x = (target_visible ? ChasingObject.headshot_x : FacingX) + sin(degtorad(current_time * .015 + cs_phase)) * cs_spread;
-	var cs_target_y = (target_visible ? ChasingObject.headshot_y : FacingY) + cos(degtorad(current_time * .03 + cs_phase)) * cs_spread;
+	var cs_target_x = (target_visible ? (ChasingObject.object_index == oTank ? ChasingObject.x : ChasingObject.headshot_x) : FacingX) + sin(degtorad(current_time * .015 + cs_phase)) * cs_spread;
+	var cs_target_y = (target_visible ? (ChasingObject.object_index == oTank ? ChasingObject.y : ChasingObject.headshot_y) : FacingY) + cos(degtorad(current_time * .03 + cs_phase)) * cs_spread;
 	var cs_step = 8 * rank_boost * global.time_step;
 	var cs_distance = point_distance(crosshair_x, crosshair_y, cs_target_x, cs_target_y);
 	if(cs_distance <= cs_step){
@@ -1058,13 +1058,8 @@ if(Reloading && reload_timer <= 0){
 
 #region Flashlight
 if(FlashLight != undefined){
-	if(Weapon != noone && WeaponID[WeaponPositionID] != -1){
-		FlashLightX = Weapon.x + lengthdir_x(WeaponDistance, RotationAngle); 
-		FlashLightY = Weapon.y + lengthdir_y(WeaponDistance, RotationAngle);
-	}else{
-		FlashLightX = x;
-		FlashLightY = y;
-	}
+	FlashLightX = headshot_x;
+	FlashLightY = headshot_y;
 	FlashLight.angle = RotationAngle;
 	FlashLight.x = FlashLightX;
 	FlashLight.y = FlashLightY;

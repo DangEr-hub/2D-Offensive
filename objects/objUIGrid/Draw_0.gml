@@ -27,7 +27,8 @@ if(show_stats){
 		local_assists,
 		local_deaths,
 		local_deaths > 0 ? local_kills / local_deaths : 0,
-		global.player_stats.Money
+		global.player_stats.Money,
+		ers_player_rank()
 	]];
 	var remote_rows = [];
 
@@ -47,14 +48,32 @@ if(show_stats){
 					if(ds_map_exists(player_data, "Money")) money = player_data[? "Money"];
 				}
 				var display_name = remote_player.stats.Name + " [" + string(remote_player.network_id) + "]";
-				array_push(remote_rows, [display_name, kills, assists, deaths, deaths > 0 ? kills / deaths : 0, money]);
+				var games = server_player_state_value(remote_player.network_id, "rating_games", 0);
+				var rank = games >= TRACKING_PERIOD / 2
+					? get_rank(server_player_state_value(remote_player.network_id, "rating_ep", 0))
+					: RankType.Unranked;
+				var remote_row = [display_name, kills, assists, deaths, deaths > 0 ? kills / deaths : 0, money, rank];
+				if (remote_player.stats.Team == local_team) array_push(local_rows, remote_row);
+				else array_push(remote_rows, remote_row);
 			}
 		}
-	}else{
+	}
+
+	var scoreboard_bots = global.BotMatchStats;
+	if (IS_NET) {
+		scoreboard_bots = [];
+		var bot_ids = ds_map_keys_to_array(oNetworkManager.bot_registry);
+		for (var bot_index = 0; bot_index < array_length(bot_ids); bot_index++) {
+			var bot_stats = network_actor_stats(bot_ids[bot_index]);
+			if (is_struct(bot_stats)) array_push(scoreboard_bots, bot_stats);
+		}
+	}
+
+	if (array_length(scoreboard_bots) > 0) {
 		var friendly_bot_rows = [];
 		var enemy_bot_rows = [];
-		for(var bot_index = 0; bot_index < array_length(global.BotMatchStats); bot_index++){
-			var bot_stats = global.BotMatchStats[bot_index];
+		for(var bot_index = 0; bot_index < array_length(scoreboard_bots); bot_index++){
+			var bot_stats = scoreboard_bots[bot_index];
 
 			var bot_row = [
 				bot_stats.Name,
@@ -62,7 +81,8 @@ if(show_stats){
 				bot_stats.Assists,
 				bot_stats.Deaths,
 				bot_stats.Deaths > 0 ? bot_stats.Kills / bot_stats.Deaths : 0,
-				bot_stats.Money
+				bot_stats.Money,
+				max(RankType.Unranked, get_rank(bot_stats.Rank_ep))
 			];
 			if(bot_stats.Team == local_team){
 				array_push(friendly_bot_rows, bot_row);
@@ -125,7 +145,16 @@ if(show_stats){
 				var value = _rows[row][col];
 				var value_string = (col == 4 && is_real(value)) ? string_format(value, 0, 2) : string(value);
 				var text_x = current_x + (width - string_width(value_string)) * .5;
-				if(col == 0) text_x = current_x + max(8 * global.gui_scale, 10);
+				if(col == 0) {
+					text_x = current_x + max(8 * global.gui_scale, 10);
+					if (array_length(_rows[row]) > 6) {
+						var icon_height = min(sprite_get_height(spr_ranks), _row_height - 4);
+						var icon_width = icon_height * sprite_get_width(spr_ranks) / sprite_get_height(spr_ranks);
+						draw_sprite_stretched_ext(spr_ranks, _rows[row][6], text_x, row_top + (_row_height - icon_height) * .5,
+							icon_width, icon_height, c_white, draw_get_alpha());
+						text_x += icon_width + 6;
+					}
+				}
 				draw_text_outlined(text_x, row_top + (_row_height - string_height(value_string)) * .5, value_string, c_white, c_black, 1);
 				draw_set_color(MAIN_COLOR);
 				draw_rectangle(current_x, row_top, current_x + width, row_top + _row_height, true);
@@ -315,9 +344,9 @@ if(show_stats){
 	 
 	#region Armour description
 	var rows = 1;
-	var columns = 3;
+	var columns = 2;
 	var cell_height = ITEM_CELL_HEIGHT * global.gui_scale;
-	var statTitles = [tr("Weight") + ": ", tr("Defense") + ": ", tr("Durability") + ": "];
+	var statTitles = [tr("Defense") + ": ", tr("Durability") + ": "];
 						
 	#region Draw grid
 	for (var i = 0; i < rows; i++) {
@@ -331,29 +360,23 @@ if(show_stats){
 			draw_set_font(set_font("GUI_grid"));
 			var Id = global.Inventory[#oDraw.var_slot, INDEX.slot_id];
 			var text = "";
-			var statIndex = ITEMSTATS.Weight + i * columns + j;
-			if (statIndex - ITEMSTATS.Weight <= array_length(statTitles)){
+			var statIndex = ITEMSTATS.Defense + i * columns + j;
+			if (statIndex - ITEMSTATS.Defense <= array_length(statTitles)){
 								
 				#region Specific cases
 				switch(statIndex){
 										
 					case ITEMSTATS.BaseDurability:
 						text = 
-							statTitles[statIndex - ITEMSTATS.Weight] + 
+							statTitles[statIndex - ITEMSTATS.Defense] + 
 							string(global.Inventory[#oDraw.var_slot, INDEX.slot_durability]/global.ItemIndex[#Id, ITEMSTATS.BaseDurability]*100) +
 							" %";
 					break;
 					case ITEMSTATS.Defense:
 						text = 
-							statTitles[statIndex - ITEMSTATS.Weight] + 
+							statTitles[statIndex - ITEMSTATS.Defense] + 
 							string_format((1 - global.ItemIndex[# Id, ITEMSTATS.Defense]) * 100, 0, 1) +
 							" %";
-					break;
-					case ITEMSTATS.Weight:
-						text = 
-							statTitles[statIndex - ITEMSTATS.Weight] + 
-							string_format(global.ItemIndex[# Id, ITEMSTATS.Weight], 0, 1) +
-							" kg";
 					break;
 				}
 				#endregion

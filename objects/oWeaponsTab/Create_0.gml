@@ -4,7 +4,7 @@ tab_height = 1024;
 draw_set_font(set_font("GUI_small"));
 zui_set_size(tab_width, tab_height);
 
-stat_x = zui_get_width() * .5;
+stat_x = zui_get_width() * .47;
 stat_y = zui_get_height() * .1;
 gap = 170 * global.gui_scale;
 c_x = zui_get_width() * .5;

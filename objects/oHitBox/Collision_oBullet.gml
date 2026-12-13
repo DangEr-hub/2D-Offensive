@@ -1,5 +1,6 @@
 // The owner may only be deactivated outside the camera; keep its hitbox alive.
 if (!instance_exists(MainObject)) exit;
+if (IS_NET && MainObject.object_index == oPlayer && MainObject.stats.Team == TEAM.NONE) exit;
 
 var server_hostage_projectile = IS_NET
 	&& instance_exists(oNetworkManager)

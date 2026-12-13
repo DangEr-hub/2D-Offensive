@@ -22,7 +22,8 @@ if(!chasing_available && ChasingObjectSpotted){
 
 
 // Hearing gives an uncertain location, never direct sight through obstacles.
-if (!chasing_available && bot_target_is_enemy(ChasingObject) && ChasingObject.Moving) {
+if (!chasing_available && bot_target_is_enemy(ChasingObject)
+&& ChasingObject.object_index != oTank && ChasingObject.Moving) {
 	var target_running = ChasingObject.object_index == oPlayer && ChasingObject.running;
 	if ((ChasingObject.walking || target_running)
 	&& point_distance(x, y, ChasingObject.x, ChasingObject.y) <= min(ChasingDistance, target_running ? 768 : 384)

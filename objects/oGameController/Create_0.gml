@@ -27,7 +27,7 @@ bot_spawn_position = [0, 0];
 
 hostage_rescued = false;
 bomb_defused = false;
-global.bomb_time = 5 * game_get_speed(gamespeed_fps);
+global.bomb_time = IS_NET == false ? BOMB_TIME_SINGLE : BOMB_TIME;
 create_police_objective_bomb();
 
 

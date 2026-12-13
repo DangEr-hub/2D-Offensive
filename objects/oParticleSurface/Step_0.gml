@@ -58,7 +58,7 @@ if(global.Weather == WEATHER.RAIN && !weather_indoors){
 if(weather_indoors && global.Weather == WEATHER.RAIN) audio_stop_sound(snd_Rain);
 
 
-if(global.MapID == MAP.Desert){
+if(global.MapID == MAP.Desert || global.MapID == MAP.DesertMP){
 	if(instance_exists(oParticleSystem)){
 		part_particles_create(global.ParticleSystem, cam_x + random(cam_width), cam_y + random(cam_height), oParticleSystem.dust_particle, 1);
 	}
@@ -70,7 +70,7 @@ if(global.MapID == MAP.Desert){
 	}
 }
 
-if(percent_chance(4)){
+if(global.DrawParticles && instance_exists(oParticleSystem) && percent_chance(4)){
     var firefly_x = random_range(cam_x, cam_x + cam_width);
     var firefly_y = random_range(cam_y, cam_y + cam_height);
 

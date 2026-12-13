@@ -1,6 +1,6 @@
 if (IS_NET && operator_pid >= 0 && !instance_exists(stats.Object)) {
 	var network_operator = find_network_actor(operator_pid);
-	if (instance_exists(network_operator)) {
+	if (instance_exists(network_operator) && network_operator.stats.Health_points > 0) {
 		stats.Object = network_operator;
 		if (network_operator.object_index == oBot) {
 			network_operator.machine_gun_object = id;

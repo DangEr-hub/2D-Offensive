@@ -1,5 +1,5 @@
 randomize();
-global.bomb_time = 5 * game_get_speed(gamespeed_fps);
+global.bomb_time = BOMB_TIME;
 global.player_character_seed = irandom(2147483646);
 global.my_console = console_create();
 global.unlocked_items = ds_list_create();
@@ -11,10 +11,19 @@ global.InventoryLeftTopCorner = [-1, -1];
 global.InventoryRightBottomCorner = [-1, -1];
 global.FlashBangMaxDistance = 512;
 global.HitBoxAlpha = .1;
+global.healing = true;
+global.random_spawn = false;
+// -1 přebírá nastavení draw other models, 0 a 1 ho pro daný hitbox přepíšou.
+global.draw_head_hb = -1;
+global.draw_body_hb = -1;
+global.draw_leg_hb = -1;
+global.draw_arm_hb = -1;
 global.ConsoleHeight = 256;
 global.ConsoleWidth = 512;
 global.gui_alpha = .75;
-global.FieldOfView = 10;
+global.draw_fov = false;
+global.instance_culling = true; // Docasne vypnutelne pro izolaci padu, neuklada se.
+global.field_view = 30;
 global.CameraWidth = 1920/2;
 global.CameraHeight = 1080/2;
 global.ranked_game = false;
@@ -54,6 +63,8 @@ global.translates = {
     Main_menu: { cz: "Hlavní nabídka", en: "Main menu" },
     Play_unranked: { cz: "Nehodnocená hra", en: "Play unranked" },
     Play_ranked: { cz: "Hodnocená hra", en: "Play ranked" },
+    Remove_save: { cz: "Smazat uložená data", en: "Remove save" },
+    Delete_all_saved_progress_and_settings: { cz: "Smazat veškerý uložený postup a nastavení?", en: "Delete all saved progress and settings?" },
     Statistics: { cz: "Statistiky", en: "Statistics" },
     ERS: { cz: "ERS", en: "ERS" },
     Weapons: { cz: "Zbraně", en: "Weapons" },
@@ -80,6 +91,7 @@ global.translates = {
     Base_damage: { cz: "Poškození", en: "Base damage" },
     Damage_table: { cz: "Tabulka škod", en: "Damage table" },
     Spectate: { cz: "Sledovat", en: "Spectate" },
+    New_match: { cz: "Nový zápas", en: "New match" },
     Next_round: { cz: "Další kolo", en: "Next round" },
     Continue: { cz: "Pokračovat", en: "Continue" },
     Close: { cz: "Zavřít", en: "Close" },
@@ -88,7 +100,8 @@ global.translates = {
     Equip: { cz: "Nasadit", en: "Equip" },
     Use: { cz: "Použít", en: "Use" },
     Drop: { cz: "Pusť", en: "Drop" },
-    Respawn_menu: { cz: "Menu", en: "Respawn menu" },
+    Respawn_menu: { cz: "menu oživení", en: "Respawn menu" },
+	Respawn: { cz: "Oživit", en: "Respawn"},
     Yes: { cz: "Ano", en: "Yes" },
     No: { cz: "Ne", en: "No" },
     OK: { cz: "OK", en: "OK" },
@@ -129,6 +142,11 @@ global.translates = {
     Rank: { cz: "Hodnost", en: "Rank" },
     Player_rating: { cz: "Hodnocení hráče", en: "Player rating" },
     Bot_enemy_rating: { cz: "Hodnocení nepřátel", en: "Bot enemy rating" },
+    Singleplayer_rating: { cz: "Hodnocení pro jednoho hráče", en: "Singleplayer rating" },
+    Multiplayer_rating: { cz: "Hodnocení pro více hráčů", en: "Multiplayer rating" },
+    Opponent_rating: { cz: "Hodnocení soupeřů", en: "Opponent rating" },
+    Opponent_RD: { cz: "Odchylka soupeřů", en: "Opponent RD" },
+    No_opponent_rating_history: { cz: "Zatím chybí údaje o soupeřích.", en: "No opponent rating data yet." },
     Ratings: { cz: "Hodnocení", en: "Ratings" },
     RDs: { cz: "Odchylky RD", en: "RDs" },
     Evaluation: { cz: "Odhad", en: "Evaluation" },
@@ -300,6 +318,8 @@ global.translates = {
     Gauges: { cz: "Broková ráže", en: "Gauges" },
     Rocket: { cz: "Raketa", en: "Rocket" },
 	Bomb_planted: { cz: "Bomba položena", en: "Bomb planted"},
+	Game: { cz: "Hra", en: "Game"},
+	Unranked: { cz: "Nehodnocen", en: "Unranked"},
 	Host_not_responding: { cz: "Server neodpovídá", en: "Server is not responding"},
     Sources_description: { cz: "Inspirace: Counter-Strike, CS2D\n, Unturned a Endless war 4.\nProhlášení o použití AI:\nTento projekt vzniká s pomocí AI,\nkonkrétně agenta ChatGPT Codex.\nJsem hobby programátor v GML\ns vlastním životem a prací. AI mi\npomáhá rychleji realizovat nápady\na přidávat do 2D Offensive věci,\nkteré bych těžko zvládl sám.", en: "Inspired by Counter-Strike, CS2D \n, Unturned and Endless war 4.\nDeclaration of AI usage:\nThis project, as many things in 2026, \nis developed with help of an AI, \nconcretely ChatGPT codex agent.\nI am just a hobby GML programmer\nwith his own life and job. AI speeds up\nimplementing ideas or even helps to\nimplement ideas that I have never imagined\nadding in 2D Offensive." },
     Items: array_create(ITEM.Total)
@@ -472,11 +492,11 @@ enum WEATHER{
 
 enum MAP_STAT{
 	MapStartColor, MapEndColor, MapStartIntensity, MapEndIntensity, MapPeakIntensity, MapStartHours, MapEndHours, Name, EnemyAreas, MaxEnemies, Tile,
-	FriendAreas, MaxFriends, BombAreas, HostageAreas, Total
+	FriendAreas, MaxFriends, BombAreas, HostageAreas, police_spawn, terrorist_spawn, max_players, Total
 }
 
 enum MAP{
-	Desert, RainForest, City, Nuclear, Total
+	Desert, RainForest, City, Nuclear, DesertMP, Total
 }
 
 global.map_rounds = [];
@@ -636,6 +656,75 @@ ds_map_add(nuclear_hostage_areas, "area1", [200, 1200, 500, 1400]); //x1, y1, x2
 ds_map_add(nuclear_hostage_areas, "area2", [800, 1700, 1000, 2000]);
 global.MapProperties[# MAP.Nuclear, MAP_STAT.HostageAreas] = nuclear_hostage_areas;
 
+// Multiplayerova varianta ma vlastni mapy oblasti.
+for (var stat = 0; stat < MAP_STAT.Total; stat++) {
+	var map_value = global.MapProperties[# MAP.Desert, stat];
+	if (stat == MAP_STAT.EnemyAreas || stat == MAP_STAT.FriendAreas) {
+		var copied_areas = ds_map_create();
+		ds_map_copy(copied_areas, map_value);
+		map_value = copied_areas;
+	}
+	global.MapProperties[# MAP.DesertMP, stat] = map_value;
+}
+
+
+var desert_mp_bomb_areas = ds_map_create();
+ds_map_add(desert_mp_bomb_areas, "area1", [1400, 120, 1900, 350]); // x1, y1, x2, y2
+ds_map_add(desert_mp_bomb_areas, "area2", [1200, 1600, 1900, 1900]); // x1, y1, x2, y2
+global.MapProperties[# MAP.DesertMP, MAP_STAT.BombAreas] = desert_mp_bomb_areas;
+var desert_mp_hostage_areas = ds_map_create();
+ds_map_add(desert_mp_hostage_areas, "area1", [120, 120, 500, 350]);
+global.MapProperties[# MAP.DesertMP, MAP_STAT.HostageAreas] = desert_mp_hostage_areas;
+
+global.MapProperties[# MAP.DesertMP, MAP_STAT.MapStartColor] = make_color_rgb(208, 141, 35);
+global.MapProperties[# MAP.DesertMP, MAP_STAT.MapEndColor] = make_color_rgb(249, 151, 25);
+global.MapProperties[# MAP.DesertMP, MAP_STAT.MapStartIntensity] = .25;
+global.MapProperties[# MAP.DesertMP, MAP_STAT.MapEndIntensity] = 0;
+global.MapProperties[# MAP.DesertMP, MAP_STAT.MapPeakIntensity] = .7;
+global.MapProperties[# MAP.DesertMP, MAP_STAT.MapStartHours] = 7 * 60;
+global.MapProperties[# MAP.DesertMP, MAP_STAT.MapEndHours] = 22 * 60;
+global.MapProperties[# MAP.DesertMP, MAP_STAT.MaxEnemies] = 100;
+global.MapProperties[# MAP.DesertMP, MAP_STAT.MaxFriends] = 5;
+global.MapProperties[# MAP.DesertMP, MAP_STAT.max_players] = 3; // Maximum hracu na jeden tym.
+global.MapProperties[# MAP.DesertMP, MAP_STAT.Tile] = spr_Desert;
+
+
+var desert_police_spawn = ds_map_create();
+ds_map_add(desert_police_spawn, "area1", [448, 64, 768, 384]);
+global.MapProperties[# MAP.Desert, MAP_STAT.police_spawn] = desert_police_spawn;
+var desert_terrorist_spawn = ds_map_create();
+ds_map_add(desert_terrorist_spawn, "area1", [64, 64, 384, 384]);
+global.MapProperties[# MAP.Desert, MAP_STAT.terrorist_spawn] = desert_terrorist_spawn;
+
+var rainforest_police_spawn = ds_map_create();
+ds_map_add(rainforest_police_spawn, "area1", [64, 64, 384, 384]);
+global.MapProperties[# MAP.RainForest, MAP_STAT.police_spawn] = rainforest_police_spawn;
+var rainforest_terrorist_spawn = ds_map_create();
+ds_map_add(rainforest_terrorist_spawn, "area1", [448, 64, 768, 384]);
+global.MapProperties[# MAP.RainForest, MAP_STAT.terrorist_spawn] = rainforest_terrorist_spawn;
+
+var city_police_spawn = ds_map_create();
+ds_map_add(city_police_spawn, "area1", [64, 64, 384, 384]);
+global.MapProperties[# MAP.City, MAP_STAT.police_spawn] = city_police_spawn;
+var city_terrorist_spawn = ds_map_create();
+ds_map_add(city_terrorist_spawn, "area1", [448, 64, 768, 384]);
+global.MapProperties[# MAP.City, MAP_STAT.terrorist_spawn] = city_terrorist_spawn;
+
+var nuclear_police_spawn = ds_map_create();
+ds_map_add(nuclear_police_spawn, "area1", [64, 64, 384, 384]);
+global.MapProperties[# MAP.Nuclear, MAP_STAT.police_spawn] = nuclear_police_spawn;
+var nuclear_terrorist_spawn = ds_map_create();
+ds_map_add(nuclear_terrorist_spawn, "area1", [448, 64, 768, 384]);
+global.MapProperties[# MAP.Nuclear, MAP_STAT.terrorist_spawn] = nuclear_terrorist_spawn;
+
+var desertmp_police_spawn = ds_map_create();
+ds_map_add(desertmp_police_spawn, "area1", [1680, 1220, 1900, 1400]);
+global.MapProperties[# MAP.DesertMP, MAP_STAT.police_spawn] = desertmp_police_spawn;
+var desertmp_terrorist_spawn = ds_map_create();
+ds_map_add(desertmp_terrorist_spawn, "area1", [300, 800, 600, 950]);
+global.MapProperties[# MAP.DesertMP, MAP_STAT.terrorist_spawn] = desertmp_terrorist_spawn;
+
+
 
 
 
@@ -645,7 +734,7 @@ enum KEY{
 	CycleRight, ShootMouse, Reload,
 	GrenadeThrowMouse, Pause, ToggleNightVision, ChangeMode,
 	Prone, WeaponAttachments, SelectBot, CommandBot, 
-	BuyMenu, DropWeapon, Console,
+	BuyMenu, DropWeapon, Console, // DropWeapon rezervuje index v uloženém ovládání.
 	KnifeLight, KnifeHeavy, UseItem, Scope,
 	Scoreboard, HostageTake, Defuse, Door,
 	BotInfo, Run, Walk, Interact, TakeBot, Brake,
@@ -660,7 +749,7 @@ ds_list_add(
 	ord("E"), mb_left, ord("R"),
 	mb_left, vk_escape, ord("N"), ord("V"),
 	ord("Y"), ord("T"), ord("X"), ord("C"),
-	ord("B"), ord("G"), 192,
+	ord("B"), vk_nokey, 192,
 	mb_left, mb_right, mb_left, mb_right,
 	vk_tab, vk_space, vk_space, vk_space,
 	vk_shift, vk_lcontrol, vk_shift, vk_space, ord("E"), vk_shift
@@ -820,7 +909,7 @@ global.translates.Items[ITEM.laser] = { Name: { cz: "Laser", en: "Laser" }, Desc
 global.translates.Items[ITEM.AKM].Advantages = { cz: "+Vysoké poškození\n+Dlouhý dostřel\n+Rychlé tasení", en: "+High damage\n+High range\n+Fast equipping" };
 global.translates.Items[ITEM.AKM].Disadvantages = { cz: "-Velký rozptyl\n-Silný zpětný ráz", en: "-High bullet spread\n-High recoil" };
 global.translates.Items[ITEM.g36c].Advantages = { cz: "+Dlouhý dostřel\n+Vysoká průraznost\n+Nízký pokles poškození", en: "+High range\n+High penetration power\n+Low damage drop-off" };
-global.translates.Items[ITEM.g36c].Disadvantages = { cz: "-Nepřesnost při spojité střelbě\n-Silný zpětný ráz\n-Dlouhé přebíjení", en: "-High kickback spread\n-High recoil\n-Long reloading" };
+global.translates.Items[ITEM.g36c].Disadvantages = { cz: "-Silný zpětný ráz\n-Dlouhé přebíjení", en: "-High recoil\n-Long reloading" };
 global.translates.Items[ITEM.Scar].Advantages = { cz: "+Velmi malý pokles přesnosti\n+Velmi malý pokles poškození\n+Velká zásoba munice", en: "+Very low accuracy drop\n+Very low damage drop-off\n+High ammo capacity" };
 global.translates.Items[ITEM.Scar].Disadvantages = { cz: "-Nízká pohyblivost\n-Málo nábojů v zásobníku\n-Nízká průraznost", en: "-Bad mobility\n-Low clip ammo\n-Low penetration power" };
 global.translates.Items[ITEM.DesertEagle].Advantages = { cz: "+Vysoké poškození\n+Dlouhý dostřel\n+Vysoká průraznost", en: "+High damage\n+High range\n+High penetration power" };

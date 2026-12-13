@@ -30,6 +30,21 @@ if(global.local_player.ToggleInfraVision == true || global.local_player.ToggleNi
 }
 #endregion
 
+// Motorovy efekt je lokalni; klientsky tankovy projektil neresi zasahy ani explozi.
+if (image_index == 1) {
+		var MotorAngle = direction - 180;
+		if(instance_exists(oParticleSystem)){
+			part_type_orientation(oParticleSystem.flame_particle, MotorAngle, MotorAngle, 0, 0, 0);
+			part_type_direction(oParticleSystem.flame_particle,MotorAngle,MotorAngle,0,0);
+			part_particles_create(global.ParticleSystem, x, y, oParticleSystem.flame_particle, 50);
+		}
+}
+if (IS_NET && !oNetworkManager.is_server && image_index == 1 && stats.Owner_id == 65535) {
+    // Pojistka pri ztrate UDP paketu exploze; do te doby rozhoduje server.
+    if (point_distance(stats.Starting_x, stats.Starting_y, x, y) > stats.Distance + 256) instance_destroy();
+    exit;
+}
+
 if(is_local){
 
 	#region Bullet enemy penetration
@@ -88,13 +103,8 @@ if(is_local){
 		var RandomY = 0;
 		var NearestTargetX = stats.Shot_x;
 		var NearestTargetY = stats.Shot_y;
-		var MotorAngle = direction - 180;
-		if(instance_exists(oParticleSystem)){
-			part_type_orientation(oParticleSystem.flame_particle, MotorAngle, MotorAngle, 0, 0, 0);
-			part_type_direction(oParticleSystem.flame_particle,MotorAngle,MotorAngle,0,0);
-			part_particles_create(global.ParticleSystem, x, y, oParticleSystem.flame_particle, 50);
-		}
-		if(PointDistance <= global.ItemIndex[#stats.Item_id, ITEMSTATS.Range]){
+		// Tank uz rozptyl vylosoval pri vystrelu; dalsi nahoda by rozesla drahu klienta.
+		if(stats.Object_index == oTank || PointDistance <= global.ItemIndex[#stats.Item_id, ITEMSTATS.Range]){
 			if(instance_exists(stats.Nearest_enemy) && stats.Nearest_enemy != noone){
 			NearestTargetX = stats.Shot_x;
 			NearestTargetY = stats.Shot_y;

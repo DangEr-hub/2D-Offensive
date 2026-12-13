@@ -2,9 +2,9 @@
   "resourceType": "GMSprite",
   "resourceVersion": "1.0",
   "name": "spr_menu_background",
-  "bbox_bottom": 1079,
+  "bbox_bottom": 940,
   "bbox_left": 0,
-  "bbox_right": 1919,
+  "bbox_right": 1671,
   "bbox_top": 0,
   "bboxMode": 0,
   "collisionKind": 1,
@@ -13,14 +13,14 @@
   "edgeFiltering": false,
   "For3D": false,
   "frames": [
-    {"resourceType":"GMSpriteFrame","resourceVersion":"1.1","name":"28b1bb52-680a-45e5-b806-31990a8d0df6",},
+    {"resourceType":"GMSpriteFrame","resourceVersion":"1.1","name":"ceab769d-0786-41b1-aa9c-731498bc7a3e",},
   ],
   "gridX": 0,
   "gridY": 0,
-  "height": 1080,
+  "height": 941,
   "HTile": false,
   "layers": [
-    {"resourceType":"GMImageLayer","resourceVersion":"1.0","name":"7eb2f436-6db4-4d99-aaf6-b71f31f7f4bf","blendMode":0,"displayName":"default","isLocked":false,"opacity":100.0,"visible":true,},
+    {"resourceType":"GMImageLayer","resourceVersion":"1.0","name":"d0dfb5b2-d7be-44ba-bb1c-9cb2dd32afdf","blendMode":0,"displayName":"default","isLocked":false,"opacity":100.0,"visible":true,},
   ],
   "nineSlice": null,
   "origin": 0,
@@ -54,7 +54,7 @@
     "timeUnits": 1,
     "tracks": [
       {"resourceType":"GMSpriteFramesTrack","resourceVersion":"1.0","name":"frames","builtinName":0,"events":[],"inheritsTrackColour":true,"interpolation":1,"isCreationTrack":false,"keyframes":{"resourceType":"KeyframeStore<SpriteFrameKeyframe>","resourceVersion":"1.0","Keyframes":[
-            {"resourceType":"Keyframe<SpriteFrameKeyframe>","resourceVersion":"1.0","Channels":{"0":{"resourceType":"SpriteFrameKeyframe","resourceVersion":"1.0","Id":{"name":"28b1bb52-680a-45e5-b806-31990a8d0df6","path":"sprites/spr_menu_background/spr_menu_background.yy",},},},"Disabled":false,"id":"81c41ea6-6160-498c-8f52-c7a53be60ca2","IsCreationKey":false,"Key":0.0,"Length":1.0,"Stretch":false,},
+            {"resourceType":"Keyframe<SpriteFrameKeyframe>","resourceVersion":"1.0","Channels":{"0":{"resourceType":"SpriteFrameKeyframe","resourceVersion":"1.0","Id":{"name":"ceab769d-0786-41b1-aa9c-731498bc7a3e","path":"sprites/spr_menu_background/spr_menu_background.yy",},},},"Disabled":false,"id":"56ac0913-9710-44bf-a23d-da28cc2b7584","IsCreationKey":false,"Key":0.0,"Length":1.0,"Stretch":false,},
           ],},"modifiers":[],"spriteId":null,"trackColour":0,"tracks":[],"traits":0,},
     ],
     "visibleRange": null,
@@ -70,5 +70,5 @@
   },
   "type": 0,
   "VTile": false,
-  "width": 1920,
+  "width": 1672,
 }

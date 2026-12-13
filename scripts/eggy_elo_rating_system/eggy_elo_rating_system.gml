@@ -23,10 +23,11 @@ function calculate_probability(player_ep, enemy_ep, rd_player, rd_enemy) {
     return 1 / (1 + power(exp(1), weight * ep_diff * scale));
 }
 
-function calculate_games_information(rd_enemy){
+function calculate_games_information(rd_enemy, expected_results){
 	var information_sum = 0;
 	for(var i = 0; i < TRACKING_PERIOD; i ++){
-		prob_win = global.game_struct.Expected_results[i];
+		var prob_win = expected_results[i];
+		if (prob_win < 0) continue;
 		information_sum += rd_weight(rd_enemy[i]) * prob_win * (1 - prob_win);
 	}
 	
@@ -36,10 +37,10 @@ function calculate_games_information(rd_enemy){
 function set_current_enemy(){
 	for(var i = 0; i < TRACKING_PERIOD; i++){
 		if(global.game_struct.Enemy_ep[i] == -1){
-			global.game_struct.Enemy_ep[i] = get_enemy_ep(global.game_struct.Player_ep, global.game_struct.Player_rd);
-			global.game_struct.Enemy_rd[i] = get_enemy_rd(global.game_struct.Player_rd);
+			global.game_struct.Enemy_ep[i] = get_enemy_ep(global.game_struct.Single_ep, global.game_struct.Single_rd);
+			global.game_struct.Enemy_rd[i] = get_enemy_rd(global.game_struct.Single_rd);
 		}else if(global.game_struct.Enemy_rd[i] < 0){
-			global.game_struct.Enemy_rd[i] = get_enemy_rd(global.game_struct.Player_rd);
+			global.game_struct.Enemy_rd[i] = get_enemy_rd(global.game_struct.Single_rd);
 		}
 	}
 }
@@ -50,7 +51,7 @@ function game_struct_create(){
 		"Playing_time_per_round": array_create(MAX_ROUNDS + 1, 0),
 		"Predictive_volatility": PLAYER_STARTING_VOLATILITY,
 		"Game_volatility": array_create(TRACKING_PERIOD, PLAYER_STARTING_VOLATILITY),
-		"Player_ep": convert_to_eggy_scale(MIN_EP), // Eggy scale
+		"Single_ep": convert_to_eggy_scale(MIN_EP), // Eggy scale
 		"Current_game": 1,
 		"Current_round": 1,
 		"Rounds_win": 0,
@@ -64,26 +65,45 @@ function game_struct_create(){
 		"Won_games": 0,
 		"Lost_games": 0,
 		"Tied_games": 0,
-		"Player_rd": convert_to_eggy_scale(RD_START, true), // Eggy scale
+		"Single_rd": convert_to_eggy_scale(RD_START, true), // Eggy scale
 		"Kills_per_round": array_create(MAX_ROUNDS + 1, 0),
 		"Headshots_per_round": array_create(MAX_ROUNDS + 1, 0),
 		"Recent_results": array_create(TRACKING_PERIOD, -1),
-		"Expected_results": array_create(TRACKING_PERIOD, -1),
+		"Expected_results_single": array_create(TRACKING_PERIOD, -1),
 		"Enemy_ep": array_create(TRACKING_PERIOD, -1),
 		"Enemy_rd": array_create(TRACKING_PERIOD, 0),
+		"Multi_ep": convert_to_eggy_scale(MIN_EP),
+		"Multi_rd": convert_to_eggy_scale(RD_START, true),
+		"Enemy_player_ep": array_create(TRACKING_PERIOD, -1),
+		"Enemy_player_rd": array_create(TRACKING_PERIOD, -1),
+		"Expected_results_multi": array_create(TRACKING_PERIOD, -1),
+		"Multi_history": {
+			Previous_ep: convert_to_eggy_scale(MIN_EP),
+			Current_game: 0,
+			Played_games: 0,
+			Won_games: 0,
+			Lost_games: 0,
+			Tied_games: 0,
+			Predictive_volatility: PLAYER_STARTING_VOLATILITY,
+			Recent_results: array_create(TRACKING_PERIOD, -1),
+			Game_volatility: array_create(TRACKING_PERIOD, PLAYER_STARTING_VOLATILITY),
+			Winned_rounds: array_create(TRACKING_PERIOD, 0),
+			Lost_rounds: array_create(TRACKING_PERIOD, 0)
+		},
 		"Win_streak": array_create(2, 0),
 		"Loss_streak": array_create(2, 0)
 	}
 
 	for(var i = 0; i < TRACKING_PERIOD; i++){
-		return_struct.Enemy_ep[i] = get_enemy_ep(return_struct.Player_ep, return_struct.Player_rd);
-		return_struct.Enemy_rd[i] = get_enemy_rd(return_struct.Player_rd);
+		return_struct.Enemy_ep[i] = get_enemy_ep(return_struct.Single_ep, return_struct.Single_rd);
+		return_struct.Enemy_rd[i] = get_enemy_rd(return_struct.Single_rd);
 	}
 	
 	return return_struct;
 }
 
 function map_init(Map){
+	global.healing = !IS_NET;
 	// Nový zápas počká na výběr týmu hráčem.
 	global.game_struct.Match_kills = 0;
 	global.game_struct.Match_assists = 0;
@@ -140,7 +160,7 @@ function reset_singleplayer_game(){
 	global.player_stats.Money = ROUND_STARTING_MONEY;
 	ds_grid_clear(global.Inventory, 0);
 	ds_grid_clear(global.MouseSlot, 0);
-	global.player_stats.Weight = 0;
+
 	reset_player_door_keys();
 
 	for(var i = 0; i < MAX_ROUNDS + 1; i++){
@@ -166,12 +186,16 @@ function reset_singleplayer_game(){
 	save_game();
 }
 
-function clear_tracking_period(){
-	for(var i=0;i<TRACKING_PERIOD;i++){
-		global.game_struct.Recent_results[i] = -1;
-		global.game_struct.Expected_results[i] = -1;
-		global.game_struct.Enemy_ep[i] = -1;
-		global.game_struct.Enemy_rd[i] = -1;
+function clear_tracking_period(is_net = false){
+	var game = global.game_struct;
+	var history = is_net ? game.Multi_history : game;
+	history.Recent_results = array_create(TRACKING_PERIOD, -1);
+	if (is_net) {
+		game.Expected_results_multi = array_create(TRACKING_PERIOD, -1);
+	} else {
+		game.Expected_results_single = array_create(TRACKING_PERIOD, -1);
+		game.Enemy_ep = array_create(TRACKING_PERIOD, -1);
+		game.Enemy_rd = array_create(TRACKING_PERIOD, -1);
 	}
 }
 
@@ -180,76 +204,114 @@ function calculate_volatility(local_volatility_array, predictive_volatility, loc
 	return sqrt(local_volatility + power(predictive_volatility, 2));
 }
 
-function update_eggy_rating_system(game_result, map){
-	var enemy_ep = global.game_struct.Enemy_ep[global.game_struct.Current_game];
-	var enemy_rd = global.game_struct.Enemy_rd[global.game_struct.Current_game];
-	var winned_rounds = global.game_struct.Rounds_win;
-	var lost_rounds = global.game_struct.Rounds_lost;
-	var expected_result = calculate_probability(global.game_struct.Player_ep, enemy_ep, global.game_struct.Player_rd, enemy_rd);
-	var game_volatility = calculate_game_volatility(
-														global.game_struct.Headshots_per_round, 
-														global.game_struct.Kills_per_round,
-														winned_rounds + lost_rounds
-													);
-	
-	global.game_struct.Recent_results = array_shift_left(global.game_struct.Recent_results, game_result);
-	global.game_struct.Expected_results = array_shift_left(global.game_struct.Expected_results, expected_result);	
-	global.game_struct.Game_volatility = array_shift_left(global.game_struct.Game_volatility, game_volatility);
-	global.game_struct.Winned_rounds = array_shift_left(global.game_struct.Winned_rounds, winned_rounds);
-	global.game_struct.Lost_rounds = array_shift_left(global.game_struct.Lost_rounds, lost_rounds);
-	var tracking_period_completed = false;
-	
-	if (global.game_struct.Current_game > 0 && (global.game_struct.Current_game + 1) % TRACKING_PERIOD == 0){
-		global.game_struct.Predictive_volatility = calculate_predictive_volatility(global.game_struct.Recent_results, global.game_struct.Expected_results);
-		var played_rounds = array_create(TRACKING_PERIOD, -1);
-		
-		for(var i=0;i<array_length(played_rounds);i++){
-			played_rounds[i] = global.game_struct.Winned_rounds[i] + global.game_struct.Lost_rounds[i];
+function update_eggy_rating_system(game_result, map, is_net = false, roster = []){
+	var game = global.game_struct;
+	var history = is_net ? game.Multi_history : game;
+	var own_ep = is_net ? game.Multi_ep : game.Single_ep;
+	var own_rd = is_net ? game.Multi_rd : game.Single_rd;
+	var probability_ep = own_ep;
+	var probability_rd = own_rd;
+	var opponent_ep = 0;
+	var opponent_rd = 0;
+	var expected_results = is_net ? game.Expected_results_multi : game.Expected_results_single;
+	var won_rounds = game.Rounds_win;
+	var lost_rounds = game.Rounds_lost;
+	var kills_by_round = game.Kills_per_round;
+	var headshots_by_round = game.Headshots_per_round;
+	var match_kills = -1;
+	var match_headshots = -1;
+
+	if (is_net) {
+		var local_record = undefined;
+		for (var i = 0; i < array_length(roster); i++) {
+			if (roster[i].pid == oNetworkManager.my_pid) local_record = roster[i];
 		}
-		var volatility = calculate_volatility(
-												global.game_struct.Game_volatility, 
-												global.game_struct.Predictive_volatility, 
-												played_rounds
-											);	
-		global.game_struct.Player_rd = calculate_new_rd(global.game_struct.Player_rd, volatility, global.game_struct.Enemy_rd);
-		global.game_struct.Current_game = 0;
-		clear_tracking_period();
-		tracking_period_completed = true;
-	}else{
-		global.game_struct.Current_game ++;
+		if (is_undefined(local_record)) return false;
+
+		var ally_ep = [];
+		var ally_rd = [];
+		var enemy_ep = [];
+		var enemy_rd = [];
+		match_kills = [];
+		match_headshots = [];
+		for (var i = 0; i < array_length(roster); i++) {
+			var record = roster[i];
+			if (record.team == local_record.team) {
+				array_push(ally_ep, record.ep);
+				array_push(ally_rd, record.rd);
+			} else {
+				array_push(enemy_ep, record.ep);
+				array_push(enemy_rd, record.rd);
+			}
+			array_push(match_kills, sum(record.kills));
+			array_push(match_headshots, sum(record.headshots));
+		}
+		if (array_length(enemy_ep) == 0) return false;
+		probability_ep = calculate_team_ep(ally_ep, ally_rd);
+		probability_rd = calculate_team_rd(ally_rd);
+		opponent_ep = calculate_team_ep(enemy_ep, enemy_rd);
+		opponent_rd = calculate_team_rd(enemy_rd);
+		won_rounds = oNetworkManager.team_round_wins[local_record.team];
+		lost_rounds = oNetworkManager.team_round_wins[local_record.team == TEAM.POLICE ? TEAM.TERRORIST : TEAM.POLICE];
+		game_result = calculate_game_result(won_rounds, lost_rounds);
+		kills_by_round = local_record.kills;
+		headshots_by_round = local_record.headshots;
+		game.Enemy_player_ep = array_shift_left(game.Enemy_player_ep, opponent_ep);
+		game.Enemy_player_rd = array_shift_left(game.Enemy_player_rd, opponent_rd);
+	} else {
+		opponent_ep = game.Enemy_ep[game.Current_game];
+		opponent_rd = game.Enemy_rd[game.Current_game];
 	}
 
-	global.game_struct.Played_games ++;
-	
-	if(game_result < 0.5){
-		global.game_struct.Lost_games ++;
-	}else if(game_result == 0.5){
-		global.game_struct.Tied_games ++;
-	}else{
-		global.game_struct.Won_games ++;
+	var expected_result = calculate_probability(probability_ep, opponent_ep, probability_rd, opponent_rd);
+	var game_volatility = calculate_game_volatility(headshots_by_round, kills_by_round, won_rounds + lost_rounds);
+	history.Recent_results = array_shift_left(history.Recent_results, game_result);
+	expected_results = array_shift_left(expected_results, expected_result);
+	if (is_net) game.Expected_results_multi = expected_results;
+	else game.Expected_results_single = expected_results;
+	history.Game_volatility = array_shift_left(history.Game_volatility, game_volatility);
+	history.Winned_rounds = array_shift_left(history.Winned_rounds, won_rounds);
+	history.Lost_rounds = array_shift_left(history.Lost_rounds, lost_rounds);
+
+	var period_completed = history.Current_game + 1 >= TRACKING_PERIOD;
+	if (period_completed) {
+		history.Predictive_volatility = calculate_predictive_volatility(history.Recent_results, expected_results);
+		var played_rounds = array_create(TRACKING_PERIOD, 0);
+		for (var i = 0; i < TRACKING_PERIOD; i++) {
+			played_rounds[i] = history.Winned_rounds[i] + history.Lost_rounds[i];
+		}
+		var volatility = calculate_volatility(history.Game_volatility, history.Predictive_volatility, played_rounds);
+		own_rd = calculate_new_rd(own_rd, volatility, is_net ? game.Enemy_player_rd : game.Enemy_rd, expected_results);
+		history.Current_game = 0;
+		clear_tracking_period(is_net);
+	} else {
+		history.Current_game++;
 	}
 
-	var hs_sum = sum(global.game_struct.Headshots_per_round);
-	var kills_sum = sum(global.game_struct.Kills_per_round);
-	var ep_change = calculate_ep_change(
-		expected_result,
-		game_result, 
-		kills_sum, 
-		hs_sum, 
-		global.game_struct.Player_ep, 
-		global.game_struct.Player_rd,
-		enemy_ep,
-		enemy_rd,
-		map	
-	);
-	
-	global.game_struct.Previous_ep = global.game_struct.Player_ep;
-	global.game_struct.Player_ep += ep_change;
-	global.game_struct.Player_ep = max(global.game_struct.Player_ep, 0);
+	history.Played_games++;
+	if (game_result < 0.5) history.Lost_games++;
+	else if (game_result == 0.5) history.Tied_games++;
+	else history.Won_games++;
 
-	if(tracking_period_completed){
-		set_current_enemy();
+	var ep_change = calculate_ep_change(expected_result, game_result, sum(kills_by_round), sum(headshots_by_round),
+		own_ep, own_rd, opponent_ep, opponent_rd, map, match_kills, match_headshots);
+	history.Previous_ep = own_ep;
+	if (is_net) {
+		game.Multi_ep = max(0, own_ep + ep_change);
+		game.Multi_rd = own_rd;
+	} else {
+		game.Single_ep = max(0, own_ep + ep_change);
+		game.Single_rd = own_rd;
+		if (period_completed) set_current_enemy();
 	}
+	return true;
+}
+
+function ers_player_rank(is_net = undefined){
+	is_net = is_net ?? IS_NET;
+	var game = global.game_struct;
+	var played_games = is_net ? game.Multi_history.Played_games : game.Played_games;
+	return played_games >= TRACKING_PERIOD / 2 ? get_rank(is_net ? game.Multi_ep : game.Single_ep) : RankType.Unranked;
 }
 
 function get_enemy_ep(player_ep, player_rd){
@@ -289,9 +351,9 @@ function std(array){
 	return sqrt(sum_array/(n-1));
 }
 
-function calculate_new_rd(old_rd, volatility, enemy_rds){
+function calculate_new_rd(old_rd, volatility, enemy_rds, expected_results){
 	var _rd = sqrt(power(old_rd, 2) + power(volatility, 2));
-	games_information = calculate_games_information(enemy_rds);
+	var games_information = calculate_games_information(enemy_rds, expected_results);
 	
 	var new_rd = 1/sqrt(1/power(_rd, 2) + games_information);
 	
@@ -303,8 +365,8 @@ function calculate_team_ep(enemy_ep, enemy_rd){
 	var rd_sum = 0
 	
 	for(var i = 0; i < array_length(enemy_ep); i ++){
-		ep_sum += (enemy_ep[i]/power(enemy_rd[i], 2));	
-		rd_sum += (1/power(enemy_rd[i], 2));	
+		ep_sum += (enemy_ep[i]/power(max(enemy_rd[i], .001), 2));
+		rd_sum += (1/power(max(enemy_rd[i], .001), 2));
 	}
 	
 	var ep_opponent = ep_sum/rd_sum;
@@ -327,20 +389,12 @@ function calculate_ep_change(prob_win, game_result, your_kills, your_hs, A_ep, A
 	var kill_weight = 0.05;
     var headshot_weight = 0.1;	
 	
-	//Pseudo-výpočet průměrných killů pro singleplayer
-	var average_kills = get_average_kills(map);
-	if(is_array(team_kills)){
-		average_kills = average(team_kills);	
-	}
-	
-	//Pseudo-výpočet průměrných headshotů pro singleplayer
-	var average_hs = get_average_headshots(A_ep, average_kills * .1, average_kills, convert_to_eggy_scale(GLOBAL_MASTER_EP)); // Průměrně minimálně 10% killů jsou headshoty
-	if(is_array(team_hs)){
-		average_hs = average(team_hs);	
-	}
+	var average_kills = is_array(team_kills) ? average(team_kills) : get_average_kills(map);
+	var average_hs = is_array(team_hs) ? average(team_hs)
+		: get_average_headshots(A_ep, average_kills * .1, average_kills, convert_to_eggy_scale(GLOBAL_MASTER_EP));
 
-    var kill_ratio = your_kills/average_kills;
-    var headshot_ratio = your_hs/average_hs;
+	var kill_ratio = get_performance_ratio(your_kills, average_kills);
+	var headshot_ratio = get_performance_ratio(your_hs, average_hs);
     var kill_modifier = kill_ratio * kill_weight;
     var headshot_modifier = headshot_ratio * headshot_weight;
     var statistics_modifier = kill_modifier + headshot_modifier;
@@ -424,7 +478,7 @@ function get_performance_ratio(player_stat, average_stat) {
 /// @desc Get average kills based on the map
 function get_average_kills(map) {
     var average_kills;
-    if (map == MAP.Desert) {
+    if (map == MAP.Desert || map == MAP.DesertMP) {
         average_kills = 10 * MAX_ROUNDS;
     } else if (map == MAP.RainForest) {
         average_kills = 17 * MAX_ROUNDS;
@@ -474,8 +528,8 @@ function calculate_game_volatility(headshots_per_round, kills_per_round, played_
     }
 
     // Calculate volatilities
-    var headshot_volatility = valid_headshots > 0 ? sqrt(sum_headshot_variances / (valid_headshots - 1)) : PLAYER_STARTING_VOLATILITY;
-    var kill_volatility = valid_kills > 0 ? sqrt(sum_kill_variances / (valid_kills - 1)) : PLAYER_STARTING_VOLATILITY;
+    var headshot_volatility = valid_headshots > 1 ? sqrt(sum_headshot_variances / (valid_headshots - 1)) : PLAYER_STARTING_VOLATILITY;
+    var kill_volatility = valid_kills > 1 ? sqrt(sum_kill_variances / (valid_kills - 1)) : PLAYER_STARTING_VOLATILITY;
 
     return (headshot_volatility + kill_volatility) / 2;
 }
@@ -521,6 +575,7 @@ function round_end(round_result, winning_team = -1){
 		if (instance_exists(oGameController)) {
 			oGameController.resolve_round(winning_team);
 		}
+		if (game_ended) server_finish_multiplayer_rating();
 
 		if (instance_exists(oGameController) && instance_exists(local_player)) {
 			oGameController.player_win = winning_team == local_player.stats.Team;
@@ -535,14 +590,15 @@ function round_end(round_result, winning_team = -1){
 			if (game_ended && !oNetworkManager.game_win_diamond_granted) {
 				if (instance_exists(local_player) && local_player.stats.Team == winning_team) {
 					global.player_stats.Diamonds += global.game_struct.Rounds_win*2;
-					save_game();
 				}
 				oNetworkManager.game_win_diamond_granted = true;
 			}
 		}
 
 		server_send_interest_hostages();
-		server_round_end_broadcast(winning_team);
+		// Finální MATCH_STATE nese i data pro výpočet ratingu před otevřením menu.
+		if (game_ended) save_game();
+		else server_round_end_broadcast(winning_team);
 		server_broadcast_match_state();
 		camera_set_view_angle(CAM, 0);
 		return true;

@@ -2,6 +2,9 @@ if(moving == true){
 	x += moving_x;
 	y += moving_y;
 }
+// Vypnuti zastavi i vypocty mraku; po zapnuti se jejich pole obnovi.
+if (!global.draw_fog) exit;
+if (array_length(cloud_particles) == 0) fog_create_cloud_particles();
 for (var i = 0; i < num_cloud_particles; i++)
 {
     cloud_particles[i,0] += cloud_particles[i,2]; //move

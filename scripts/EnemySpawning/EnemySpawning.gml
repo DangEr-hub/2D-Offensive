@@ -86,6 +86,7 @@ function initialize_bot_database(map_index) {
 		bot_stats.Assists = 0;
 		bot_stats.Deaths = 0;
 		bot_stats.Money = ROUND_STARTING_MONEY;
+		bot_stats.Rank_ep = global.game_struct.Enemy_ep[global.game_struct.Current_game];
 		bot_stats.Team = i < friendly_count ? player_team : enemy_team;
 		array_push(global.BotMatchStats, bot_stats);
 	}
@@ -158,6 +159,7 @@ function spawn_bots(map_index, spawn_friendly = false) {
 					var database_stats = get_bot_database_stats(spawned_team, oGameController.bot_spawn_position[team_position_index]);
 					if(!is_undefined(database_stats)){
 						bot.stats = database_stats;
+						bot.stats.Rank_ep = bot.rank_ep;
 						bot.stats.Health_points = bot.stats.Max_health_points;
 						bot.stats.Damage_health_points = bot.stats.Max_health_points;
 						bot.stats.Stamina_points = bot.stats.Max_stamina_points;
@@ -185,7 +187,7 @@ function spawn_bots(map_index, spawn_friendly = false) {
 }
 
 function spawn_bomb_police(plant_x, plant_y) {
-	if (IS_NET && !oNetworkManager.is_server) return;
+	if (IS_NET) return;
 	var bomb_areas = global.MapProperties[# global.MapID, MAP_STAT.BombAreas];
 	if (!ds_exists(bomb_areas, ds_type_map)) return;
 

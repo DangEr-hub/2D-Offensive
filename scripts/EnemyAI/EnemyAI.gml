@@ -65,6 +65,11 @@ function bot_target_is_enemy(_target) {
 	if (!instance_exists(_target) || !variable_instance_exists(_target, "stats")) {
 		return false;
 	}
+	if (_target.object_index == oTank) {
+		return stats.Team != TEAM.NONE && _target.Team != TEAM.NONE && _target.Team != stats.Team
+			&& instance_exists(_target.top_part) && _target.top_part.stats.Health_points > 0;
+	}
+	if (_target.object_index != oPlayer && _target.object_index != oBot) return false;
 
 	var target_stats = _target.stats;
 	if (!is_struct(target_stats)
@@ -73,7 +78,8 @@ function bot_target_is_enemy(_target) {
 		return false;
 	}
 
-	return target_stats.Health_points > 0 && target_stats.Team != stats.Team;
+	return stats.Team != TEAM.NONE && target_stats.Team != TEAM.NONE
+		&& target_stats.Health_points > 0 && target_stats.Team != stats.Team;
 }
 
 function target_is_prone(_target) {
@@ -100,6 +106,9 @@ function tile_blocks_target_view(_x1, _y1, _x2, _y2, _target, _ignore_machine_gu
 	for(var i = 0; i < collision_count; i++){
 		var obstacle = collision_list[| i];
 		if(!instance_exists(obstacle)) continue;
+		// Podvozek a vez ciloveho tanku nesmi samy sobe blokovat vyhled.
+		if (instance_exists(_target) && _target.object_index == oTank
+		&& (obstacle == _target || obstacle == _target.top_part)) continue;
 		if(_ignore_machine_gun_floor && obstacle.object_index == oMachineGunFloor) {
 			var mounted_gun = noone;
 			if (instance_exists(_target) && _target.object_index == oBot) mounted_gun = _target.machine_gun_object;
@@ -132,6 +141,8 @@ function pick_chasing_object(range){
         false
     );
 
+    collision_circle_list(x, y, range, oTank, false, true, list, false);
+    count = ds_list_size(list);
     for (var i = 0; i < count; i++){
         var inst = list[| i];
         if (!instance_exists(inst)) continue;
@@ -156,7 +167,7 @@ function pick_chasing_object(range){
 		}
 
         // 3) viditelnost
-        if (inst.Visible){
+        if (check_if_available(inst)){
             importance += 200;
 		}else{
             importance -= 300;
@@ -168,11 +179,9 @@ function pick_chasing_object(range){
 		}
 
         // 5) dorážení zraněných
-		var max_hp = global.player_stats.Max_health;
-		if(inst.object_index != oPlayer){
-			max_hp = inst.stats.Max_health_points;
-		}
-        importance += (max_hp - inst.stats.Health_points) * 1.5;
+		var target_stats = inst.object_index == oTank ? inst.top_part.stats : inst.stats;
+		var max_hp = target_stats.Max_health_points;
+        importance += (max_hp - target_stats.Health_points) * 1.5;
 
         // 6) typová preference
         if (stats.Team == TEAM.TERRORIST && inst.object_index == oPlayer){
@@ -260,7 +269,8 @@ function bot_bullet_create(DangerShotX, DangerShotY){
 	if(global.ItemIndex[# weapon, ITEMSTATS.WeaponTypeClass] == WEAPON_CLASS.MISSILE){
 		projectile_image = 1;
 		projectile_speed = 25;
-		homing_target = ChasingObject;
+		// Tank nema ID hrace/bota, ktere pouziva sitove navadeni rakety.
+		homing_target = IS_NET && ChasingObject.object_index == oTank ? noone : ChasingObject;
 	}else if(weapon == ITEM.blue_laser){
 		projectile_image = 3;
 		projectile_speed = 0.5 * BULLET_SPEED * global.time_step;
@@ -314,7 +324,8 @@ function check_enemy_rotation(EnemyObject, ChasingObject){
 	
 function check_if_available(ObjectType) {
 	if (!bot_target_is_enemy(ObjectType)) { return false; }
-	if (ObjectType.hidden || point_in_grenade_smoke(ObjectType.x, ObjectType.y)) { return false; }
+	if ((ObjectType.object_index != oTank && ObjectType.hidden)
+	|| point_in_grenade_smoke(ObjectType.x, ObjectType.y)) { return false; }
 	if (collision_line(x, y, ObjectType.x, ObjectType.y, oSmokeTile, true, false) != noone) { return false; }
 	var collision = tile_blocks_target_view(
 		x, y,
@@ -346,8 +357,12 @@ function ChasingObjectSpot(Time){
 
 function alert_bots_near_shot(shooter, shot_x, shot_y, target_x, target_y, suppressed){
 	if(!instance_exists(shooter) || !variable_instance_exists(shooter, "stats")) return;
+	if (shooter.object_index != oPlayer && shooter.object_index != oBot && shooter.object_index != oTank) return;
+	if (shooter.object_index == oTank && (!instance_exists(shooter.top_part) || shooter.top_part.stats.Health_points <= 0)) return;
 	if(current_time < shooter.next_shot_intel_time) return;
 	shooter.next_shot_intel_time = current_time + 250;
+	var shooter_team = shooter.object_index == oTank ? shooter.Team : shooter.stats.Team;
+	if (shooter_team == TEAM.NONE) return;
 
 	var line_x = target_x - shot_x;
 	var line_y = target_y - shot_y;
@@ -359,7 +374,7 @@ function alert_bots_near_shot(shooter, shot_x, shot_y, target_x, target_y, suppr
 	for(var i = 0; i < bot_count; i++){
 		var bot = instance_find(oBot, i);
 		if(!instance_exists(bot) || bot == shooter || bot.stats.Health_points <= 0) continue;
-		if(bot.stats.Team == shooter.stats.Team || bot.ChasingObjectSpotted) continue;
+		if(bot.stats.Team == shooter_team || bot.ChasingObjectSpotted) continue;
 
 		var line_position = clamp(
 			((bot.x - shot_x) * line_x + (bot.y - shot_y) * line_y) / line_length_squared,
@@ -388,37 +403,14 @@ function EnemyShooting(DangerX, DangerY){
 
 	if(CanShoot == true && ChasingObjectSpotted == true && distance_to_object(ChasingObject) <= ChasingDistance && Ammo[WeaponPositionID] > 0){
 
-		if(Visible == true && Ammo[WeaponPositionID] % 2 == 0){
-		
-			#region Create smoke effect
-			create_fog(FlashLightX, FlashLightY, 20, other.RotationAngle - 180, 5, 5, 10, .1, .75, global.ItemIndex[#WeaponID[WeaponPositionID], ITEMSTATS.ShootTimer],
-				[lengthdir_x(5, RotationAngle - 180), lengthdir_y(5, RotationAngle - 180), true]
-			);
-			#endregion
-		
-		}
-		
-		if(global.ItemIndex[# WeaponID[WeaponPositionID], ITEMSTATS.WeaponTypeClass] != WEAPON_CLASS.MISSILE){
-			particle_create(global.ItemIndex[#WeaponID[WeaponPositionID], ITEMSTATS.Bullets], 0.75, random(360), spr_BulletCasing, random_range(10, 30),
-			0, RotationAngle - 180, 0, false, true, global.ItemIndex[#WeaponID[WeaponPositionID], ITEMSTATS.BulletCasingID], [x, y], 1, 60);
-		}
-		Weapon.KickBackEffect = global.ItemIndex[#WeaponID[WeaponPositionID], ITEMSTATS.KickBackPower];
+		var weapon_id = WeaponID[WeaponPositionID];
+		if (Visible) create_shooting_effects(id, weapon_id);
+
+		Weapon.KickBackEffect = global.ItemIndex[# weapon_id, ITEMSTATS.KickBackPower];
 		KickBackAngle = random_range(-Weapon.KickBackEffect, Weapon.KickBackEffect);	
-		for(i=0;i<global.ItemIndex[#WeaponID[WeaponPositionID], ITEMSTATS.Bullets];i++){	
+		for(i=0;i<global.ItemIndex[# weapon_id, ITEMSTATS.Bullets];i++){
 			bot_bullet_create(DangerX, DangerY);
 		}
-		
-		#region Create flash effect
-		if(flash_effect_timer == -1){
-			flash_effect_timer = round(global.ItemIndex[#WeaponID[WeaponPositionID], ITEMSTATS.ShootTimer] * .5);
-			if(Ammo[WeaponPositionID] % 2 == 0){
-				var MuzzleFlashLight = new BulbLight(oLightRenderer.lighting, sLightTorch, 0, FlashLightX, FlashLightY);
-				MuzzleFlashLight.angle = RotationAngle;
-				MuzzleFlashLight.alpha = 1;
-				MuzzleFlashLight.blend = c_red;
-			}
-		}
-		#endregion
 		
 		var adaptive = 
 		has_attachment(ITEM.adaptive_chambering, ATTACHMENTS.barrel, id, WeaponPositionID) 
@@ -426,7 +418,7 @@ function EnemyShooting(DangerX, DangerY){
 		: 1;
 		
 		Ammo[WeaponPositionID] --;
-		ShootTimer = global.ItemIndex[#WeaponID[WeaponPositionID], ITEMSTATS.ShootTimer] * adaptive;
+		ShootTimer = global.ItemIndex[# weapon_id, ITEMSTATS.ShootTimer] * adaptive;
 		alarm[3] = ShootTimer;
 		CanShoot = false;
 	}
@@ -922,7 +914,7 @@ function bot_update_texture(){
 		return;
 	}
 	if(bot_is_prone){
-		var prone_weapon_index = global.ItemIndex[# WeaponID[WeaponPositionID], ITEMSTATS.AmmoSpriteID] + 1;
+		var prone_weapon_index = WeaponID[WeaponPositionID] == ITEM.None ? 0 : global.ItemIndex[# WeaponID[WeaponPositionID], ITEMSTATS.AmmoSpriteID] + 1;
 		Weapon.image_index = WeaponID[WeaponPositionID] != ITEM.None ? prone_weapon_index : 0;
 		HeadHB.image_index = HITBOX.HeadProne;
 		BodyHB.image_index = HITBOX.BodyProne;
@@ -943,7 +935,7 @@ function bot_update_texture(){
 
 		#region Weapon texture
 
-		var weapon_index = global.ItemIndex[# WeaponID[WeaponPositionID], ITEMSTATS.AmmoSpriteID] + 1;
+		var weapon_index = WeaponID[WeaponPositionID] == ITEM.None ? 0 : global.ItemIndex[# WeaponID[WeaponPositionID], ITEMSTATS.AmmoSpriteID] + 1;
 		Weapon.image_index = WeaponID[WeaponPositionID] != ITEM.None ? weapon_index : 0;
 		#endregion
 

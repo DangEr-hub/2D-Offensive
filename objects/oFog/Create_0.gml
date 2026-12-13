@@ -8,3 +8,5 @@ moving = false;
 moving_x = 0;
 moving_y = 0;
 radius = 50;
+num_cloud_particles = 0;
+cloud_particles = [];

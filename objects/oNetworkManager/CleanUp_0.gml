@@ -1,5 +1,8 @@
+shutdown_trace("network cleanup begin");
 /* oNetworkManager clean up event */
 global.sudo = false;
+global.healing = true;
+ds_map_destroy(destructible_states);
 ds_map_destroy(bot_registry);
 ds_map_destroy(bot_remove_sequences);
 
@@ -118,3 +121,5 @@ if (oNetworkManager.is_server) {
 
 
 
+
+shutdown_trace("network cleanup finished");

@@ -61,6 +61,18 @@ if(global.ranked_game == false){
 	);
 }
 
+
+if(equipment_level != EQUIPMENT_LEVEL.FIRST){
+	if(predefined_primary != ITEM.None){
+		WeaponID[0] = predefined_primary;
+	}
+
+	if(predefined_secondary != ITEM.None){
+		WeaponID[1] = predefined_secondary;
+	}
+}
+
+
 //ShieldID = ITEM.None;
 
 #region Attachments
@@ -107,6 +119,9 @@ Ammo[1] = global.ItemIndex[#WeaponID[1], ITEMSTATS.MaxAmmo];
 ClipAmmo[1] = global.ItemIndex[#WeaponID[1], ITEMSTATS.ClipAmmo];
 MaxAmmo[1] = global.ItemIndex[#WeaponID[1], ITEMSTATS.MaxAmmo];
 ArmourDurability = [global.ItemIndex[#ArmourID, ITEMSTATS.BaseDurability], global.ItemIndex[#HelmetID, ITEMSTATS.BaseDurability], global.ItemIndex[# ShieldID, ITEMSTATS.BaseDurability]];	
+if (IS_NET && !variable_struct_exists(stats, "network_spawn")) {
+	stats.network_spawn = {pos_x: x, pos_y: y, draw_depth: depth, primary: predefined_primary, secondary: predefined_secondary};
+}
 network_ready = true;
 
 

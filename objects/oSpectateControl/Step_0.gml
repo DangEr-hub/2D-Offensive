@@ -1,4 +1,6 @@
-if(!instance_exists(global.local_player) || global.local_player.stats.Health_points > 0){
+if(!instance_exists(global.local_player) || (global.local_player.stats.Health_points > 0
+&& !(IS_NET && global.local_player.stats.Team == TEAM.NONE))){
+	if (instance_exists(menu_button)) with (menu_button) zui_destroy();
 	instance_destroy();
 	exit;
 }
@@ -28,8 +30,9 @@ instance_activate_region(
 	true
 );
 
-if(!instance_exists(oDraw.spectate_target) || oDraw.spectate_target.stats.Health_points <= 0){
-	if(!select_next_bot()) show_menu();
+if(!instance_exists(oDraw.spectate_target) || oDraw.spectate_target.stats.Health_points <= 0
+|| (IS_NET && oDraw.spectate_target.stats.Team == TEAM.NONE)){
+	if(!select_next_bot() && !(IS_NET && global.local_player.stats.Team == TEAM.NONE)) show_menu();
 	exit;
 }
 
@@ -89,14 +92,6 @@ for(var landmine_index = 0; landmine_index < array_length(landmine_ids); landmin
 	}
 }
 
-global.player_stats.Weight = 0;
-for(var inventory_slot = 0; inventory_slot < OtherSlot.Total; inventory_slot++){
-	var item_id = global.Inventory[# inventory_slot, INDEX.slot_id];
-	if(item_id != ITEM.None){
-		global.player_stats.Weight += global.ItemIndex[# item_id, ITEMSTATS.Weight];
-	}
-}
-global.player_stats.Weight = min(global.player_stats.Weight, global.player_stats.Max_weight);
 
 player.x = bot.x;
 player.y = bot.y;
@@ -172,6 +167,7 @@ with(objZUIMain) zui_destroy();
 oDraw.spectating = false;
 oDraw.spectate_target = noone;
 oDraw.RespawnMenu = false;
+if (oDraw.BackGround >= 0 && surface_exists(oDraw.BackGround)) surface_free(oDraw.BackGround);
 oDraw.BackGround = -1;
 oDraw.alarm[0] = -1;
 instance_destroy();

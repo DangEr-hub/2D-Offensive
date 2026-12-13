@@ -13,6 +13,9 @@ function is_inventory_full(Item = ITEM.None){
 }
 
 function gain_item(ID, Amount, ItemAmmo, ItemClipAmmo, ItemDurability, ItemScope, ItemBarrel, ItemGrip, Itemsuppressor, Destroy = true) {
+	if (Destroy && object_index == oItems && ID == ITEM.Bomb
+	&& global.local_player.stats.Team != TEAM.TERRORIST) return false;
+
 	var hotbar_n = 4;
 	var type = global.ItemIndex[#ID, ITEMSTATS.Type];
 	var is_stackable = !(type == "Armour" || type == "Helmet" || type == "Weapon" || type == "Shield");
@@ -150,7 +153,7 @@ function InventoryInit() {
 		KickBackInaccuracyMultiplier, damage_drop, accuracy_drop, ClipAmmo,
 		
 		/* Draw armour stats */
-		Weight, Defense, BaseDurability, KickBackPower, RecoilOffsetX, RecoilOffsetY, Description, ShootSpdMul, EquipTime,
+		Defense, BaseDurability, KickBackPower, RecoilOffsetX, RecoilOffsetY, Description, ShootSpdMul, EquipTime,
 		BulletCasingID, ItemColor, ScopeInaccuracyResetTimer, WeaponType, AmmoType, NightVisionIntensityPower, NightVisionNoisePower, AmmoSpriteID,
 		EnemyInaccuracyCompensation, Type, Name, Bullets, SoundID, CrosshairShake, CameraShake, HardRecoil, KBPhase1, KBPhase2, RecoilX, RecoilY,
 		advantages, disadvantages, slot, Cost, ReloadSpdMul, difficulty, KBResetMultiplier, reward, KBStabilization, random_bullet_spread, is_locked, caliber,
@@ -229,11 +232,6 @@ function is_caliber_box_item(item_id) {
 		|| item_id == ITEM.gauge_box;
 }
 
-function ItemAddWeight(ID, OtherID){
-	global.player_stats.Weight -= global.ItemIndex[# OtherID, ITEMSTATS.Weight];
-	global.player_stats.Weight += global.ItemIndex[# ID, ITEMSTATS.Weight];
-	global.player_stats.Weight = clamp(global.player_stats.Weight, 0, global.player_stats.Max_weight);
-}
 
 function ItemDrop(ID, PositionX, PositionY, ObjectAmmo = -1, ObjectClipAmmo = -1, ObjectDurability = -1, ObjectAmount = 1, OWSA = -1, OWBA = -1, OWGA = -1, OWsuppressorA = -1){
     var drop_scope = global.ItemIndex[#ID, ITEMSTATS.preattached][$ "scope"] ?? ITEM.None;
@@ -328,7 +326,6 @@ function ArmourDrop(ID, ObjectType){
 		if(global.local_player.ToggleNightVision == true){
 			global.local_player.ToggleNightVision = false;
 		}
-		global.player_stats.Weight -= global.ItemIndex[# global.Inventory[# ID, INDEX.slot_id], ITEMSTATS.Weight];
 		for(var i = 0;i<INDEX.Total;i++){
 			global.Inventory[# ID, i] = 0;
 		}
@@ -482,99 +479,6 @@ function item_equip(slot, slot_string, weapon_id, equip = true){
 				global.local_player.item_equip_timer = global.local_player.item_equip_time;
 				ItemAmountSubstract(slot, 1);
 			break;
-		}
-		#endregion
-				
-	}else if(global.ItemIndex[#Id, ITEMSTATS.Type] == "Weapon"){
-								
-		#region Primary equip and dequip
-		var primary_slot_id = global.Inventory[# OtherSlot.Primary, INDEX.slot_id];
-		if (primary_slot_id != ITEM.None && (Id == ITEM.None || global.ItemIndex[# Id, ITEMSTATS.WeaponType] == WEAPON_TYPE.PRIMARY)) {
-			global.local_player.item_equip_timer = global.local_player.item_equip_time;
-			item_swap("item_use_position", OtherSlot.Primary);
-			primary_slot_id = ITEM.None;
-		} else if (global.ItemIndex[# Id, ITEMSTATS.WeaponType] == WEAPON_TYPE.PRIMARY) {
-			global.local_player.item_equip_timer = global.local_player.item_equip_time;
-			item_swap("item_use_position", OtherSlot.Primary);
-		}
-		#endregion
-				
-		#region Secondary equip and dequip
-		var secondary_slot_id = global.Inventory[# OtherSlot.Secondary, INDEX.slot_id];
-		if (secondary_slot_id != ITEM.None && (Id == ITEM.None || global.ItemIndex[# Id, ITEMSTATS.WeaponType] == WEAPON_TYPE.SECONDARY)) {
-			global.local_player.item_equip_timer = global.local_player.item_equip_time;
-			item_swap("item_use_position", OtherSlot.Secondary);
-			secondary_slot_id = ITEM.None;
-		} else if (global.ItemIndex[# Id, ITEMSTATS.WeaponType] == WEAPON_TYPE.SECONDARY) {
-			global.local_player.item_equip_timer = global.local_player.item_equip_time;
-			item_swap("item_use_position", OtherSlot.Secondary);
-		}
-		#endregion
-				
-		#region Knife equip and dequip
-		var tertiary_slot_id = global.Inventory[# OtherSlot.Knife, INDEX.slot_id];
-		if (tertiary_slot_id != ITEM.None && (Id == ITEM.None || global.ItemIndex[# Id, ITEMSTATS.WeaponType] == WEAPON_TYPE.TERTIARY)) {
-			global.local_player.item_equip_timer = global.local_player.item_equip_time;
-			item_swap("item_use_position", OtherSlot.Knife);
-			tertiary_slot_id = ITEM.None;
-		} else if (global.ItemIndex[# Id, ITEMSTATS.WeaponType] == WEAPON_TYPE.TERTIARY) {
-			global.local_player.item_equip_timer = global.local_player.item_equip_time;
-			item_swap("item_use_position", OtherSlot.Knife);
-		}
-		#endregion
-						
-				
-	}else if(global.ItemIndex[#Id, ITEMSTATS.Type] == "Armour"){
-				
-		#region Armour equip and dequip
-		var armour_slot_id = global.Inventory[# OtherSlot.Armour, INDEX.slot_id];
-		if (armour_slot_id != ITEM.None && (Id == ITEM.None || global.ItemIndex[# Id, ITEMSTATS.Type] == "Armour")) {
-			global.local_player.item_equip_timer = global.local_player.item_equip_time;
-			ItemAddWeight(global.Inventory[# slot, INDEX.slot_id], armour_slot_id);
-			item_swap("item_use_position", OtherSlot.Armour);
-			armour_slot_id = ITEM.None;
-			with(id){ equip_network_propagate(); }
-		} else if (global.ItemIndex[# Id, ITEMSTATS.Type] == "Armour") {
-			global.local_player.item_equip_timer = global.local_player.item_equip_time;
-			ItemAddWeight(global.Inventory[# slot, INDEX.slot_id], armour_slot_id);
-			item_swap("item_use_position", OtherSlot.Armour);
-			with(id){ equip_network_propagate(); }
-		}
-		#endregion
-				
-	}else if(global.ItemIndex[#Id, ITEMSTATS.Type] == "Helmet"){
-				
-		#region Helmet equip and dequip
-		var helmet_slot_id = global.Inventory[# OtherSlot.Helmet, INDEX.slot_id];
-		if (helmet_slot_id != ITEM.None && (Id == ITEM.None || global.ItemIndex[# Id, ITEMSTATS.Type] == "Helmet")) {
-			global.local_player.item_equip_timer = global.local_player.item_equip_time;
-			ItemAddWeight(global.Inventory[# slot, INDEX.slot_id], helmet_slot_id);
-			item_swap("item_use_position", OtherSlot.Helmet);
-			helmet_slot_id = ITEM.None;
-			with(id){ equip_network_propagate(); }
-		} else if (global.ItemIndex[# Id, ITEMSTATS.Type] == "Helmet") {
-			global.local_player.item_equip_timer = global.local_player.item_equip_time;
-			ItemAddWeight(global.Inventory[# slot, INDEX.slot_id], helmet_slot_id);
-			item_swap("item_use_position", OtherSlot.Helmet);
-			with(id){ equip_network_propagate(); }
-		}
-		#endregion
-				
-	}else if(global.ItemIndex[#Id, ITEMSTATS.Type] == "Shield"){
-				
-		#region Helmet equip and dequip
-		var shield_slot_id = global.Inventory[# OtherSlot.Shield, INDEX.slot_id];
-		if (shield_slot_id != ITEM.None && (Id == ITEM.None || global.ItemIndex[# Id, ITEMSTATS.Type] == "Shield")) {
-			global.local_player.item_equip_timer = global.local_player.item_equip_time;
-			ItemAddWeight(global.Inventory[# slot, INDEX.slot_id], shield_slot_id);
-			item_swap("item_use_position", OtherSlot.Shield);
-			shield_slot_id = ITEM.None;
-			with(id){ equip_network_propagate(); }
-		} else if (global.ItemIndex[# Id, ITEMSTATS.Type] == "Shield") {
-			global.local_player.item_equip_timer = global.local_player.item_equip_time;
-			ItemAddWeight(global.Inventory[# slot, INDEX.slot_id], shield_slot_id);
-			item_swap("item_use_position", OtherSlot.Shield);
-			with(id){ equip_network_propagate(); }
 		}
 		#endregion
 				

@@ -17,8 +17,10 @@ network_sent_angle = 0;
 network_sent_aim_x = 0;
 network_sent_aim_y = 0;
 network_motion_at = 0;
+predefined_primary = ITEM.None;
+predefined_secondary = ITEM.None;
 if (IS_NET) {
-	if (!network_visual_only) network_id = oNetworkManager.next_bot_id++;
+	if (!network_visual_only && network_id < 256) network_id = oNetworkManager.next_bot_id++;
 	ds_map_set(oNetworkManager.bot_registry, network_id, id);
 }
 event_inherited();
@@ -217,6 +219,7 @@ FlashedTime = 7 * game_get_speed(gamespeed_fps);
 #endregion
 
 rank_ep = global.game_struct.Enemy_ep[global.game_struct.Current_game];
+stats.Rank_ep = rank_ep;
 rank_boost = get_rank_boost(rank_ep);
 rank_less = get_rank_less(rank_ep);
 cs_spread = 128 * rank_less;

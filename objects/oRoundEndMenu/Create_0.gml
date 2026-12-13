@@ -77,6 +77,7 @@ popup_respawn_callback_positive = function(){
 			if(!oGameController.round_ended) round_end("Loss");
 			return;
 		}
+		instance_activate_all();
 		with(objZUIMain){
 			zui_destroy();	
 		}
@@ -158,6 +159,7 @@ respawn_callback = function(){
 		oDraw.spectating = false;
 		oDraw.spectate_target = noone;
 		oDraw.RespawnMenu = false;
+		if (oDraw.BackGround >= 0 && surface_exists(oDraw.BackGround)) surface_free(oDraw.BackGround);
 		oDraw.BackGround = -1;
 		oDraw.alarm[0] = -1;
 		with(objZUIMain) zui_destroy();
@@ -171,10 +173,8 @@ respawn_callback = function(){
 };
 
 popup_exit_callback_positive = function(){
-	with(objZUIMain){
-		zui_destroy();	
-	}
-	game_end();	
+	// Ukonceni probehne az po navratu z callbacku tlacitka.
+	oDraw.alarm[11] = 1;
 };
 
 exit_callback = function(){
@@ -182,6 +182,8 @@ exit_callback = function(){
 };
 
 popup_main_menu_callback_positive = function(){
+	// Pred prechodem probudime i objekty uspane pauzou nebo vzdalenosti.
+	instance_activate_all();
 	with(objZUIMain){
 		zui_destroy();
 	}
@@ -206,10 +208,7 @@ draw_set_font(set_font("GUI_small"));
 
 #region Current player rank
 text_gap = sprite_get_height(spr_Icons) * global.gui_scale;
-rank_position = 0;
-if(global.game_struct.Played_games >= TRACKING_PERIOD/2){
-	rank_position = get_rank(global.game_struct.Player_ep);
-}
+rank_position = ers_player_rank();
 
 rank_image_size_width = sprite_get_width(spr_ranks) * global.gui_scale;
 rank_image_size_height = sprite_get_height(spr_ranks) * global.gui_scale;
@@ -231,7 +230,24 @@ with (zui_create(current_rank_x - string_width("VS")/2, base_position_y + rank_i
 	caption = "VS";
 }
 
-rank_position = get_rank(global.game_struct.Enemy_ep[global.game_struct.Current_game]);
+if (IS_NET) {
+	var ratings = [];
+	var deviations = [];
+	var opponents_ranked = true;
+	with (oPlayer) {
+		if (!is_remote || stats.Team == TEAM.NONE || stats.Team == global.local_player.stats.Team) continue;
+		var rating = server_player_state_value(network_id, "rating_ep", undefined);
+		if (server_player_state_value(network_id, "rating_games", 0) < TRACKING_PERIOD / 2 || is_undefined(rating)) {
+			opponents_ranked = false;
+			continue;
+		}
+		array_push(ratings, rating);
+		array_push(deviations, server_player_state_value(network_id, "rating_rd", convert_to_eggy_scale(RD_START, true)));
+	}
+	rank_position = opponents_ranked && array_length(ratings) > 0 ? get_rank(calculate_team_ep(ratings, deviations)) : RankType.Unranked;
+} else {
+	rank_position = get_rank(global.game_struct.Enemy_ep[global.game_struct.Current_game]);
+}
 rank_image_size_width = sprite_get_width(spr_ranks) * global.gui_scale;
 rank_image_size_height = sprite_get_height(spr_ranks) * global.gui_scale;
 current_rank_x = zui_get_width() * .5;
@@ -310,7 +326,12 @@ with(zui_create(zui_get_width() * .5, button_start_y + button_spacing*4, objUIBu
 	zui_set_anchor(0.5, 0);
 	zui_set_width(other.button_width);
 	zui_set_height(other.button_height);
-	caption = IS_NET && !oNetworkManager.round_resolved && global.local_player.stats.Health_points <= 0 ? "Spectate" : (other.can_respawn ? "Respawn" : "Next round");
+	var player_dead = instance_exists(global.local_player) && global.local_player.stats.Health_points <= 0;
+	if (IS_NET && player_dead) {
+		caption = oNetworkManager.round_resolved ? "Respawn" : "Spectate";
+	} else {
+		caption = other.can_respawn ? "Respawn" : "Next round";
+	}
 	callback = other.respawn_callback;
 }
 
