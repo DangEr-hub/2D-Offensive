@@ -19,6 +19,11 @@ if(other.is_remote == false || server_hostage_projectile){
 			exit;
 		}
 
+		if (MainObject.object_index == oHostage) {
+			hit_living_object(MainObject, image_index, other, ITEM.None, ITEM.None, ITEM.None, other.x, other.y);
+			instance_destroy(other);
+			exit;
+		}
 		var ObjectArmourID = global.Inventory[# OtherSlot.Armour, INDEX.slot_id];
 		var ObjectHelmetID = global.Inventory[# OtherSlot.Helmet, INDEX.slot_id];
 		var ObjectShieldID = global.Inventory[# OtherSlot.Shield, INDEX.slot_id];

@@ -1,4 +1,30 @@
 event_inherited();
+if (IS_NET && instance_exists(global.local_player)) {
+	var team_limit = max(0, floor(global.MapProperties[# global.MapID, MAP_STAT.max_players]));
+	var bot_counts = array_create(TEAM.TERRORIST + 1, 0);
+	var bot_ids = ds_map_keys_to_array(oNetworkManager.bot_registry);
+	if (!is_array(bot_ids)) bot_ids = [];
+	for (var bot_index = 0; bot_index < array_length(bot_ids); bot_index++) {
+		var bot_stats = network_actor_stats(bot_ids[bot_index]);
+		if (!is_struct(bot_stats)) continue;
+		if (variable_struct_exists(bot_stats, "network_removal") && !bot_stats.network_removal.died) continue;
+		if (bot_stats.Team == TEAM.POLICE || bot_stats.Team == TEAM.TERRORIST) bot_counts[bot_stats.Team]++;
+	}
+	for (var team_id = TEAM.POLICE; team_id <= TEAM.TERRORIST; team_id++) {
+		var team_button = team_buttons[team_id];
+		if (!instance_exists(team_button)) continue;
+		var player_count = multiplayer_team_player_count(team_id);
+		var free_slots = max(0, team_limit - player_count);
+		var can_select = global.local_player.stats.Team == team_id || free_slots > 0;
+		team_button.caption = team_id == TEAM.POLICE ? (can_select ? "Police" : "Police full") : (can_select ? "Terrorists" : "Terrorists full");
+		team_button.caption_color = can_select ? c_white : c_gray;
+		var team_label = team_labels[team_id];
+		if (instance_exists(team_label)) {
+			team_label.caption = tr("Players") + ": " + string(player_count) + "/" + string(team_limit)
+				+ "\n" + tr("Bots") + ": " + string(bot_counts[team_id]);
+		}
+	}
+}
 if (chosen_team == TEAM.NONE || !instance_exists(global.local_player)) exit;
 
 if (global.local_player.stats.Team == chosen_team) {

@@ -381,21 +381,12 @@ if(instance_exists(oPlayer) && RespawnMenu == false && PauseMenu == false && !sp
             draw_health_bar_fill(health_bar_x, health_bar_y, stats.Health_points / stats.Max_health_points, global.gui_scale, c_red, global.gui_alpha, false);
         }
         #endregion
-		#region Draw hostage health
-		with (oHostage) {
-			if (Visible && stats.Health_points > 0 && global.draw_damage == true) {
-				var HealthX = (x - oDraw.ViewX) * (global.GuiW / oDraw.ViewW);
-				var HealthY = (y - oDraw.ViewY) * (global.GuiH / oDraw.ViewH);
-				var health_bar_x = round(HealthX - sprite_width / 2);
-				var health_bar_y = round(HealthY - sprite_height / 2);
-				draw_health_bar_fill(health_bar_x, health_bar_y, stats.Damage_health_points / stats.Max_health_points, global.gui_scale, c_yellow, global.gui_alpha);
-				draw_health_bar_fill(health_bar_x, health_bar_y, stats.Health_points / stats.Max_health_points, global.gui_scale, c_red, global.gui_alpha, false);
-			}
-		}
-		#endregion
+
 
 		#region Draw damage indicator
 		with(oDamageIndicator){
+			// Posuzujeme puvodni misto zasahu, aby stoupajici indikator nevyjel ze strechy.
+			if (Sprite != spr_Coin && position_under_visible_roof(xstart, ystart)) continue;
 		    var xx = (x - oDraw.ViewX) * (global.GuiW / oDraw.ViewW);
 		    var yy = (y - oDraw.ViewY) * (global.GuiH / oDraw.ViewH);
 			draw_set_font(Font);
@@ -436,10 +427,10 @@ if(instance_exists(oPlayer) && RespawnMenu == false && PauseMenu == false && !sp
 				with(oItems){
 					var xx = (x - oDraw.ViewX) * (global.GuiW / oDraw.ViewW);
 					var yy = (y - oDraw.ViewY) * (global.GuiH / oDraw.ViewH);
-				    if(distance_to_object(global.local_player) <= global.local_player.PickUpDistance){   
+				    if(Visible && distance_to_object(global.local_player) <= global.local_player.PickUpDistance){
 						draw_text_outlined(round(xx) - string_width(tr_name(image_index))/4, round(yy) - string_height("a"), tr_name(image_index), c_white, c_black, 1);
 						if (image_index != ITEM.Bomb || global.local_player.stats.Team == TEAM.TERRORIST) {
-							draw_text_outlined(round(xx), round(yy), oDraw.Pick, c_white, c_black, 1);
+							draw_text_outlined(round(xx), round(yy), item_loadout_full(image_index) ? tr("Full_loadout") : oDraw.Pick, c_white, c_black, 1);
 						}
 				    }
 				}
@@ -556,8 +547,9 @@ if(instance_exists(oPlayer) && RespawnMenu == false && PauseMenu == false && !sp
 			var AmmoRemain = round(global.Inventory[# global.local_player.WeaponID, INDEX.slot_clip_ammo]/global.ItemIndex[# global.Inventory[# global.local_player.WeaponID, INDEX.slot_id], ITEMSTATS.MaxAmmo]) - AmmoDrawValue;
 			var Value = 0;
 			var money_string = tr("Money") + ": " + string(global.player_stats.Money);
-			var money_x = HUDShift;
-			var money_y = StaminaY - bar_gap*4.5;
+			money_x = HUDShift;
+			money_y = StaminaY - bar_gap*4.5;
+			if (IS_NET) money_y += bar_gap * 2; // Misto skryteho XP baru; pozice itemu se odvodi nize.
 			var life_x = HUDShift * 2;
 			var life_y = money_y - sprite_get_height(spr_Icons) * global.gui_scale;
 			var w = sprite_get_width(spr_Icons) * global.gui_scale * 1.1;
@@ -605,12 +597,12 @@ if(instance_exists(oPlayer) && RespawnMenu == false && PauseMenu == false && !sp
 			#endregion
 			
 			#region Stamina bar
-			draw_health_bar_fill(StaminaX, StaminaY, global.local_player.stats.Damage_stamina_points/global.player_stats.Max_stamina, global.gui_scale * 2, c_yellow, 1);
-			draw_health_bar_fill(StaminaX, StaminaY, global.local_player.stats.Stamina_points/global.player_stats.Max_stamina, global.gui_scale * 2, c_white, 1, false);
+			draw_health_bar_fill(StaminaX, StaminaY, global.local_player.stats.Damage_stamina_points/(IS_NET ? 100 : global.player_stats.Max_stamina), global.gui_scale * 2, c_yellow, 1);
+			draw_health_bar_fill(StaminaX, StaminaY, global.local_player.stats.Stamina_points/(IS_NET ? 100 : global.player_stats.Max_stamina), global.gui_scale * 2, c_white, 1, false);
 			#endregion
 		
 			#region Experience bar
-			draw_health_bar_fill(xp_x, xp_y, global.player_stats.Xp/global.player_stats.Max_xp, global.gui_scale * 2, c_olive, 1);
+			if (!IS_NET) draw_health_bar_fill(xp_x, xp_y, global.player_stats.Xp/global.player_stats.Max_xp, global.gui_scale * 2, c_olive, 1);
 			#endregion
 			
 			#endregion
@@ -1244,3 +1236,35 @@ if (spectating) {
 	draw_set_alpha(1);
 	draw_set_color(c_white);
 }
+
+// Debug FOV kreslime v GUI jako dve hranicni poloprimky. Jejich konec neni hranici videni.
+if (global.draw_fov && instance_exists(global.local_player)) {
+	var fov_observer = global.local_player;
+	if (spectating && instance_exists(spectate_target)) fov_observer = spectate_target;
+	var v_w = camera_get_view_width(CAM);
+	var v_h = camera_get_view_height(CAM);
+	var v_a = camera_get_view_angle(CAM);
+	var view_center_x = camera_get_view_x(CAM) + v_w * .5;
+	var view_center_y = camera_get_view_y(CAM) + v_h * .5;
+	var offset_x = fov_observer.x - view_center_x;
+	var offset_y = fov_observer.y - view_center_y;
+	var scale_x = global.GuiW / v_w;
+	var scale_y = global.GuiH / v_h;
+	var origin_x = global.GuiW * .5 + (offset_x * dcos(v_a) - offset_y * dsin(v_a)) * scale_x;
+	var origin_y = global.GuiH * .5 + (offset_x * dsin(v_a) + offset_y * dcos(v_a)) * scale_y;
+	var ray_length = point_distance(0, 0, v_w, v_h) + point_distance(0, 0, offset_x, offset_y);
+	var previous_color = draw_get_color();
+	var previous_alpha = draw_get_alpha();
+	draw_set_color(c_aqua);
+	draw_set_alpha(1);
+	if (global.fov >= 180) draw_rectangle(0, 0, global.GuiW, global.GuiH, true);
+	else {
+		var left_angle = fov_observer.RotationAngle - global.fov - v_a;
+		var right_angle = fov_observer.RotationAngle + global.fov - v_a;
+		draw_line(origin_x, origin_y, origin_x + lengthdir_x(ray_length, left_angle) * scale_x, origin_y + lengthdir_y(ray_length, left_angle) * scale_y);
+		draw_line(origin_x, origin_y, origin_x + lengthdir_x(ray_length, right_angle) * scale_x, origin_y + lengthdir_y(ray_length, right_angle) * scale_y);
+	}
+	draw_set_alpha(previous_alpha);
+	draw_set_color(previous_color);
+}
+

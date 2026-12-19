@@ -73,12 +73,14 @@ for (var i = 0; i < ATTACHMENTS.suppressor + 1; i++) {
     var socket_name = slot_keys[i];
     var off = sockets[$ socket_name]; // Získáme socket
 
+    // I nepovoleny, ale jiz pritomny attachment musi jit sundat.
+    if (off == undefined && att_id != ITEM.None) off = button_offsets[$ socket_name];
     if (off != undefined) { 
         var target_x = weapon_x + (off[0] * scale * 2);
         var target_y = weapon_y + (off[1] * scale * 2);
         
         // CASE: Slot na zbrani je PRÁZDNÝ -> Vykreslíme dostupné věci z inventáře
-        if (att_id == ITEM.None) {
+        if (att_id == ITEM.None && weapon_can_equip_attachment(Id, i)) {
             var list = att[$ socket_name].items;
             for (var m = 0; m < min(array_length(list), 4); m++) {
                 var item_data = list[m];
@@ -94,8 +96,11 @@ for (var i = 0; i < ATTACHMENTS.suppressor + 1; i++) {
 
                     callback = function() {
                         var _row = global.local_player.WeaponID;
+                        var attachment_slot = self.target_slot - INDEX.slot_scope + ATTACHMENTS.scope;
+                        if (!weapon_can_equip_attachment(global.Inventory[# _row, INDEX.slot_id], attachment_slot)) return;
                         global.Inventory[# _row, self.target_slot] = self.item_id;
                         ItemAmountSubstract(self.inv_pos, 1);
+                        with (global.local_player) weapon_network_propagate();
                         
                         if (instance_exists(oWeaponAttachments)) { with (oWeaponAttachments) { zui_destroy(); } }
                         with (zui_main()) {
@@ -138,8 +143,9 @@ for (var i = 0; i < ATTACHMENTS.suppressor + 1; i++) {
                     var _player_weapon_row = global.local_player.WeaponID;
 
                     if (global.Inventory[# _player_weapon_row, _slot] != ITEM.None) {
-                        gain_item(_item, 1, 0, 0, 0, 0, 0, 0, 0, false);
-                        global.Inventory[# _player_weapon_row, _slot] = ITEM.None;    
+                        if (!gain_item(_item, 1, 0, 0, 0, 0, 0, 0, 0, false)) return;
+                        global.Inventory[# _player_weapon_row, _slot] = ITEM.None;
+                        with (global.local_player) weapon_network_propagate();    
                         if (instance_exists(oWeaponAttachments)) { with (oWeaponAttachments) { zui_destroy(); } }
                         with (zui_main()) {
                             zui_create(zui_get_width() * 0.5, zui_get_height() * 0.75, oWeaponAttachments);

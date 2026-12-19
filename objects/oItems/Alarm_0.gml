@@ -4,6 +4,7 @@ ItemDeclare();
 if(LightObject == undefined || LightObject == -1){
 	LightObject = new BulbLight(oLightRenderer.lighting, sLight128, 0, x, y);
 	LightObject.castShadows = false;
+	LightObject.visible = Visible;
 	LightObject.xscale = .5;
 	LightObject.yscale = .5;
 	LightObject.blend = global.ItemIndex[#image_index, ITEMSTATS.ItemColor];
@@ -13,6 +14,7 @@ if (IS_NET) {
 	if(oNetworkManager.is_server){  
 		if(creating_network_item == false){
 			network_id = compute_item_network_id();
+			network_spawn_sequence = oNetworkManager.send_sequence++;
 		}
 		with(oNetworkManager){
 		    var data;
@@ -21,6 +23,8 @@ if (IS_NET) {
 			} else {
 				data = ds_map_create();
 			}
+		    ds_map_set(data, "spawn_sequence", other.network_spawn_sequence);
+		    ds_map_set(data, "drop_owner_pid", other.drop_owner_pid);
 		    ds_map_set(data, "obj_index", other.object_index);
 		    ds_map_set(data, "x", other.x);
 		    ds_map_set(data, "y", other.y);

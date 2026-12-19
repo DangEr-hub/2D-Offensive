@@ -32,7 +32,7 @@ test_respawn = spectate_respawn || (IS_NET
 
 if(test_respawn){
 	title_color = c_gray;
-	title_string = "Spectating";
+	title_string = !IS_NET && global.player_stats.Lifes > 0 ? "You died" : "Spectating";
 }else if(instance_exists(oGameController) && oGameController.player_win == false){
 	title_color = c_red;
 	title_string = "Round lost";	
@@ -40,29 +40,24 @@ if(test_respawn){
 
 #region Rank callbacks
 rank_callbacks = [    
-    function(){ ui_show_popup(global.RankIndex[# RankType.Unranked, RankStat.Name], "Min R: " + string(global.RankIndex[# RankType.Unranked, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
-    function(){ ui_show_popup(global.RankIndex[# RankType.SilverI, RankStat.Name], "Min R: " + string(global.RankIndex[# RankType.SilverI, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
-    function(){ ui_show_popup(global.RankIndex[# RankType.SilverII, RankStat.Name], "Min R: " + string(global.RankIndex[# RankType.SilverII, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
-    function(){ ui_show_popup(global.RankIndex[# RankType.SilverIII, RankStat.Name], "Min R: " + string(global.RankIndex[# RankType.SilverIII, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
-    function(){ ui_show_popup(global.RankIndex[# RankType.SilverIV, RankStat.Name], "Min R: " + string(global.RankIndex[# RankType.SilverIV, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
-    function(){ ui_show_popup(global.RankIndex[# RankType.SilverV, RankStat.Name], "Min R: " + string(global.RankIndex[# RankType.SilverV, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
-    function(){ ui_show_popup(global.RankIndex[# RankType.SilverMaster, RankStat.Name], "Min R: " + string(global.RankIndex[# RankType.SilverMaster, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
-    function(){ ui_show_popup(global.RankIndex[# RankType.GoldI, RankStat.Name], "Min R: " + string(global.RankIndex[# RankType.GoldI, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
-    function(){ ui_show_popup(global.RankIndex[# RankType.GoldII, RankStat.Name], "Min R: " + string(global.RankIndex[# RankType.GoldII, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
-    function(){ ui_show_popup(global.RankIndex[# RankType.GoldIII, RankStat.Name], "Min R: " + string(global.RankIndex[# RankType.GoldIII, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
-    function(){ ui_show_popup(global.RankIndex[# RankType.GoldIV, RankStat.Name], "Min R: " + string(global.RankIndex[# RankType.GoldIV, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
-    function(){ ui_show_popup(global.RankIndex[# RankType.GoldMaster, RankStat.Name], "Min R: " + string(global.RankIndex[# RankType.GoldMaster, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
-    function(){ ui_show_popup(global.RankIndex[# RankType.DiamondI, RankStat.Name], "Min R: " + string(global.RankIndex[# RankType.DiamondI, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
-    function(){ ui_show_popup(global.RankIndex[# RankType.DiamondII, RankStat.Name], "Min R: " + string(global.RankIndex[# RankType.DiamondII, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
-    function(){ ui_show_popup(global.RankIndex[# RankType.DiamondIII, RankStat.Name], "Min R: " + string(global.RankIndex[# RankType.DiamondIII, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
-    function(){ ui_show_popup(global.RankIndex[# RankType.DiamondMaster, RankStat.Name], "Min R: " + string(global.RankIndex[# RankType.DiamondMaster, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
-    function(){ ui_show_popup(global.RankIndex[# RankType.AssaultEliteI, RankStat.Name], "Min R: " + string(global.RankIndex[# RankType.AssaultEliteI, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
-    function(){ ui_show_popup(global.RankIndex[# RankType.AssaultEliteII, RankStat.Name], "Min R: " + string(global.RankIndex[# RankType.AssaultEliteII, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
-    function(){ ui_show_popup(global.RankIndex[# RankType.AssaultMaster, RankStat.Name], "Min R: " + string(global.RankIndex[# RankType.AssaultMaster, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
-    function(){ ui_show_popup(global.RankIndex[# RankType.VersatileMaster, RankStat.Name], "Min R: " + string(global.RankIndex[# RankType.VersatileMaster, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
-    function(){ ui_show_popup(global.RankIndex[# RankType.ExperiencedVersatileMaster, RankStat.Name], "Min R: " + string(global.RankIndex[# RankType.ExperiencedVersatileMaster, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
-    function(){ ui_show_popup(global.RankIndex[# RankType.SupremeMaster, RankStat.Name], "Min R: " + string(global.RankIndex[# RankType.SupremeMaster, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
-    function(){ ui_show_popup(global.RankIndex[# RankType.GlobalMaster, RankStat.Name], "Min R: " + string(global.RankIndex[# RankType.GlobalMaster, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); }
+    function(){ ui_show_popup(tr(global.RankIndex[# RankType.Unranked, RankStat.Name]), "Min R: " + string(global.RankIndex[# RankType.Unranked, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
+    function(){ ui_show_popup(tr(global.RankIndex[# RankType.SilverI, RankStat.Name]), "Min R: " + string(global.RankIndex[# RankType.SilverI, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
+    function(){ ui_show_popup(tr(global.RankIndex[# RankType.SilverII, RankStat.Name]), "Min R: " + string(global.RankIndex[# RankType.SilverII, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
+    function(){ ui_show_popup(tr(global.RankIndex[# RankType.SilverIII, RankStat.Name]), "Min R: " + string(global.RankIndex[# RankType.SilverIII, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
+    function(){ ui_show_popup(tr(global.RankIndex[# RankType.SilverIV, RankStat.Name]), "Min R: " + string(global.RankIndex[# RankType.SilverIV, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
+    function(){ ui_show_popup(tr(global.RankIndex[# RankType.SilverMaster, RankStat.Name]), "Min R: " + string(global.RankIndex[# RankType.SilverMaster, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
+    function(){ ui_show_popup(tr(global.RankIndex[# RankType.GoldI, RankStat.Name]), "Min R: " + string(global.RankIndex[# RankType.GoldI, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
+    function(){ ui_show_popup(tr(global.RankIndex[# RankType.GoldII, RankStat.Name]), "Min R: " + string(global.RankIndex[# RankType.GoldII, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
+    function(){ ui_show_popup(tr(global.RankIndex[# RankType.GoldIII, RankStat.Name]), "Min R: " + string(global.RankIndex[# RankType.GoldIII, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
+    function(){ ui_show_popup(tr(global.RankIndex[# RankType.GoldMaster, RankStat.Name]), "Min R: " + string(global.RankIndex[# RankType.GoldMaster, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
+    function(){ ui_show_popup(tr(global.RankIndex[# RankType.DiamondI, RankStat.Name]), "Min R: " + string(global.RankIndex[# RankType.DiamondI, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
+    function(){ ui_show_popup(tr(global.RankIndex[# RankType.DiamondII, RankStat.Name]), "Min R: " + string(global.RankIndex[# RankType.DiamondII, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
+    function(){ ui_show_popup(tr(global.RankIndex[# RankType.DiamondMaster, RankStat.Name]), "Min R: " + string(global.RankIndex[# RankType.DiamondMaster, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
+    function(){ ui_show_popup(tr(global.RankIndex[# RankType.AssaultElite, RankStat.Name]), "Min R: " + string(global.RankIndex[# RankType.AssaultElite, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
+    function(){ ui_show_popup(tr(global.RankIndex[# RankType.AssaultMaster, RankStat.Name]), "Min R: " + string(global.RankIndex[# RankType.AssaultMaster, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
+    function(){ ui_show_popup(tr(global.RankIndex[# RankType.VersatileMaster, RankStat.Name]), "Min R: " + string(global.RankIndex[# RankType.VersatileMaster, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
+    function(){ ui_show_popup(tr(global.RankIndex[# RankType.SupremeMaster, RankStat.Name]), "Min R: " + string(global.RankIndex[# RankType.SupremeMaster, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
+    function(){ ui_show_popup(tr(global.RankIndex[# RankType.GlobalMaster, RankStat.Name]), "Min R: " + string(global.RankIndex[# RankType.GlobalMaster, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); }
 ];
 
 #endregion
@@ -299,7 +294,7 @@ with(zui_create(zui_get_width() * .5, button_start_y + button_spacing*2, objUIBu
 
 spectate_button = noone;
 if (instance_exists(oSpectateControl)) oSpectateControl.refresh_candidates();
-if((spectate_respawn || (IS_NET && oNetworkManager.round_resolved && instance_exists(oSpectateControl)))
+if(((spectate_respawn && global.player_stats.Lifes <= 0) || (IS_NET && instance_exists(oSpectateControl)))
 && array_length(oSpectateControl.candidate_bots) > 0){
 	spectate_button = zui_create(zui_get_width() * .5, button_start_y, objUIButton, -999);
 	with(spectate_button){
@@ -322,20 +317,17 @@ with(zui_create(zui_get_width() * .5, button_start_y + button_spacing*3, objUIBu
 	};
 }
 
-with(zui_create(zui_get_width() * .5, button_start_y + button_spacing*4, objUIButton, -999)){
-	zui_set_anchor(0.5, 0);
-	zui_set_width(other.button_width);
-	zui_set_height(other.button_height);
-	var player_dead = instance_exists(global.local_player) && global.local_player.stats.Health_points <= 0;
-	if (IS_NET && player_dead) {
-		caption = oNetworkManager.round_resolved ? "Respawn" : "Spectate";
-	} else {
+if (!IS_NET) {
+	with(zui_create(zui_get_width() * .5, button_start_y + button_spacing*4, objUIButton, -999)){
+		zui_set_anchor(0.5, 0);
+		zui_set_width(other.button_width);
+		zui_set_height(other.button_height);
 		caption = other.can_respawn ? "Respawn" : "Next round";
+		callback = other.respawn_callback;
 	}
-	callback = other.respawn_callback;
 }
 
-with(zui_create(zui_get_width() * .5, button_start_y + button_spacing*5, objUIButton, -999)){
+with(zui_create(zui_get_width() * .5, button_start_y + button_spacing*(IS_NET ? 4 : 5), objUIButton, -999)){
 	zui_set_anchor(0.5, 0);
 	zui_set_width(other.button_width);
 	zui_set_height(other.button_height);
@@ -343,7 +335,7 @@ with(zui_create(zui_get_width() * .5, button_start_y + button_spacing*5, objUIBu
 	callback = other.main_menu_callback;
 }
 
-with(zui_create(zui_get_width() * .5, button_start_y + button_spacing*6, objUIButton, -999)){
+with(zui_create(zui_get_width() * .5, button_start_y + button_spacing*(IS_NET ? 5 : 6), objUIButton, -999)){
 	zui_set_anchor(0.5, 0);
 	zui_set_width(other.button_width);
 	zui_set_height(other.button_height);
@@ -351,3 +343,15 @@ with(zui_create(zui_get_width() * .5, button_start_y + button_spacing*6, objUIBu
 	callback = other.exit_callback;
 }
 #endregion
+
+
+next_round_label = noone;
+next_round_string = "";
+if (IS_NET) {
+	next_round_string = tr("Next_round") + ": " + string(max(0, ceil((oNetworkManager.next_round_at - current_time) / 1000))) + " s";
+	next_round_label = zui_create(zui_get_width() * .5 - string_width(next_round_string)/2, button_start_y + button_spacing * 7, objUILabel);
+	with (next_round_label) {
+		caption = oRoundEndMenu.next_round_string;
+		zui_set_visible(oNetworkManager.round_resolved && oNetworkManager.next_round_at >= 0);
+	}
+}

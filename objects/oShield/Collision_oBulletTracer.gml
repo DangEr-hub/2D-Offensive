@@ -1,4 +1,4 @@
-if (!global.DrawParticles || !instance_exists(oParticleSystem)) exit;
+if (!Visible || !global.DrawParticles || !instance_exists(oParticleSystem)) exit;
 var randomDirection = random(360);
 
 for (var i = 0; i < round(max(other.stats.Damage / 5, 10)); i++) {

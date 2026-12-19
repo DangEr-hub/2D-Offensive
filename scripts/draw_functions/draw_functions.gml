@@ -1,3 +1,17 @@
+function gui_to_room(_x, _y) {
+    var _cam = view_camera[0];
+
+    return {
+        xx: camera_get_view_x(_cam) 
+            + _x / display_get_gui_width() 
+            * camera_get_view_width(_cam),
+
+        yy: camera_get_view_y(_cam) 
+            + _y / display_get_gui_height() 
+            * camera_get_view_height(_cam)
+    };
+}
+
 function draw_crosshair(xx, yy, dynamic_spread = true){
 	var previous_color = draw_get_color();
 	var previous_alpha = draw_get_alpha();
@@ -307,6 +321,9 @@ function draw_impact_trace(x1, y1, x2, y2){
 }
 
 function draw_compass(xx, yy, w, h){
+    var compass_observer = global.local_player;
+    if (oDraw.spectating && instance_exists(oDraw.spectate_target)) compass_observer = oDraw.spectate_target;
+    if (!instance_exists(compass_observer)) return;
     draw_set_alpha(global.gui_alpha * 0.75);
 
     draw_set_color(c_black);
@@ -318,7 +335,7 @@ function draw_compass(xx, yy, w, h){
     var center_x = xx + w * 0.5;
     var center_y = yy + h * 0.5;
     var v_angle = 180;
-    var player_angle = global.local_player.RotationAngle;
+    var player_angle = compass_observer.RotationAngle;
 
     draw_set_color(MAIN_COLOR);
 
@@ -354,9 +371,9 @@ function draw_compass(xx, yy, w, h){
     }
 
     with(oBot){
-        if(Visible == true){
-            var enemy_dir = point_direction(global.local_player.x, global.local_player.y, x, y);
-            var angle_diff = angle_difference(global.local_player.RotationAngle, enemy_dir);
+        if(id != compass_observer && Visible && stats.Health_points > 0 && (!IS_NET || network_ready)){
+            var enemy_dir = point_direction(compass_observer.x, compass_observer.y, x, y);
+            var angle_diff = angle_difference(compass_observer.RotationAngle, enemy_dir);
             var marker_x = center_x + (angle_diff / v_angle) * (w * 0.5);
 			var col = stats.Team == TEAM.POLICE ? c_blue : c_red;
 
@@ -368,9 +385,9 @@ function draw_compass(xx, yy, w, h){
     }
 
 	with(oHostage){
-		if(global.local_player.stats.Team != TEAM.POLICE || Visible){
-			var hostage_dir = point_direction(global.local_player.x, global.local_player.y, x, y);
-			var angle_diff = angle_difference(global.local_player.RotationAngle, hostage_dir);
+		if(compass_observer.stats.Team != TEAM.POLICE || Visible){
+			var hostage_dir = point_direction(compass_observer.x, compass_observer.y, x, y);
+			var angle_diff = angle_difference(compass_observer.RotationAngle, hostage_dir);
 			var marker_x = center_x + (angle_diff / v_angle) * (w * 0.5);
 
 			if(abs(angle_diff) <= v_angle){
@@ -381,9 +398,9 @@ function draw_compass(xx, yy, w, h){
 	}
 
 	with(oBomb){
-		if(global.local_player.stats.Team != TEAM.POLICE || Visible){
-			var bomb_dir = point_direction(global.local_player.x, global.local_player.y, x, y);
-			var angle_diff = angle_difference(global.local_player.RotationAngle, bomb_dir);
+		if(compass_observer.stats.Team != TEAM.POLICE || Visible){
+			var bomb_dir = point_direction(compass_observer.x, compass_observer.y, x, y);
+			var angle_diff = angle_difference(compass_observer.RotationAngle, bomb_dir);
 			var marker_x = center_x + (angle_diff / v_angle) * (w * 0.5);
 
 			if(abs(angle_diff) <= v_angle){
@@ -396,11 +413,11 @@ function draw_compass(xx, yy, w, h){
 
 	if(instance_exists(global.local_player)){
 	    with(oPlayer){
-	        if(is_remote && Visible == true && stats.Health_points > 0){
-	            var remote_dir = point_direction(global.local_player.x, global.local_player.y, x, y);
-	            var remote_angle_diff = angle_difference(global.local_player.RotationAngle, remote_dir);
+	        if(id != compass_observer && is_remote && Visible == true && stats.Health_points > 0){
+	            var remote_dir = point_direction(compass_observer.x, compass_observer.y, x, y);
+	            var remote_angle_diff = angle_difference(compass_observer.RotationAngle, remote_dir);
 	            var remote_marker_x = center_x + (remote_angle_diff / v_angle) * (w * 0.5);
-				var remote_col = stats.Team == global.local_player.stats.Team ? c_blue : c_red;
+				var remote_col = stats.Team == compass_observer.stats.Team ? c_blue : c_red;
 
 	            if(abs(remote_angle_diff) <= v_angle){
 	                draw_set_color(remote_col);

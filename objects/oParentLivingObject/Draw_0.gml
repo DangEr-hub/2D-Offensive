@@ -49,12 +49,10 @@ if(Visible == true){
 
 		if(armour_id == ITEM.KevlarVest){
 			draw_sprite_ext(spr_KevlarVest, armour_sprite_index, sprite_origin_x, sprite_origin_y, equipment_scale_x, equipment_scale_y, 0, image_blend, 1);
-		}else if(armour_id == ITEM.MilitaryVest){
-			draw_sprite_ext(spr_MilitaryVest, armour_sprite_index, sprite_origin_x, sprite_origin_y, equipment_scale_x, equipment_scale_y, 0, image_blend, 1);
 		}
 
 		if((image_index >= TEXTURES.prone && image_index < TEXTURES.grenade_throw) || image_index == TEXTURES.death){
-			helmet_sprite_index = 4;
+			helmet_sprite_index = 3;
 		}
 
 		var helmet_id = global.Inventory[# OtherSlot.Helmet, INDEX.slot_id];
@@ -63,12 +61,10 @@ if(Visible == true){
 
 		if(helmet_id == ITEM.KevlarHelm){
 			draw_sprite_ext(spr_Helmet, helmet_sprite_index, sprite_origin_x, sprite_origin_y, equipment_scale_x, equipment_scale_y, 0, image_blend, 1);
-		}else if(helmet_id == ITEM.MilitaryHelm){
-			draw_sprite_ext(spr_Helmet, helmet_sprite_index + 1, sprite_origin_x, sprite_origin_y, equipment_scale_x, equipment_scale_y, 0, image_blend, 1);
 		}else if(helmet_id == ITEM.NightVision){
-			draw_sprite_ext(spr_Helmet, helmet_sprite_index + 2, sprite_origin_x, sprite_origin_y, equipment_scale_x, equipment_scale_y, 0, image_blend, 1);
+			draw_sprite_ext(spr_Helmet, helmet_sprite_index + 1, sprite_origin_x, sprite_origin_y, equipment_scale_x, equipment_scale_y, 0, image_blend, 1);
 		}else if(helmet_id == ITEM.InfraredVision){
-			draw_sprite_ext(spr_Helmet, helmet_sprite_index + 3, sprite_origin_x, sprite_origin_y, equipment_scale_x, equipment_scale_y, 0, image_blend, 1);
+			draw_sprite_ext(spr_Helmet, helmet_sprite_index + 2, sprite_origin_x, sprite_origin_y, equipment_scale_x, equipment_scale_y, 0, image_blend, 1);
 		}
 	}else if(object_index == oBot){
 		if(image_index == TEXTURES.no_weapon) armour_sprite_index = 0;
@@ -85,20 +81,17 @@ if(Visible == true){
 
 		if(ArmourID == ITEM.KevlarVest){
 			draw_sprite_ext(spr_KevlarVest, armour_sprite_index, sprite_origin_x, sprite_origin_y, equipment_scale_x, equipment_scale_y, 0, image_blend, 1);
-		}else if(ArmourID == ITEM.MilitaryVest){
-			draw_sprite_ext(spr_MilitaryVest, armour_sprite_index, sprite_origin_x, sprite_origin_y, equipment_scale_x, equipment_scale_y, 0, image_blend, 1);
 		}
 
 		helmet_sprite_index = -1;
 		switch(HelmetID){
 			case ITEM.KevlarHelm: helmet_sprite_index = 0; break;
-			case ITEM.MilitaryHelm: helmet_sprite_index = 1; break;
-			case ITEM.NightVision: helmet_sprite_index = 2; break;
-			case ITEM.InfraredVision: helmet_sprite_index = 3; break;
+			case ITEM.NightVision: helmet_sprite_index = 1; break;
+			case ITEM.InfraredVision: helmet_sprite_index = 2; break;
 		}
 		if(helmet_sprite_index != -1){
 			var helmet_index = helmet_sprite_index;
-			if(State == STATES.Prone) helmet_index += 4;
+			if(State == STATES.Prone) helmet_index += 3;
 			draw_sprite_ext(spr_Helmet, helmet_index, sprite_origin_x, sprite_origin_y, equipment_scale_x, equipment_scale_y, 0, image_blend, 1);
 		}
 	}

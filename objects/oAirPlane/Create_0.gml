@@ -1,4 +1,5 @@
 event_inherited();
+HitMap = ds_map_create();
 part_pos = [];
 hp = 100;
 fog_timer = -1;

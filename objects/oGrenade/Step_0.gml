@@ -1,3 +1,9 @@
+if (!Visible) {
+	var observer = global.local_player;
+	if (instance_exists(oDraw) && oDraw.spectating && instance_exists(oDraw.spectate_target)) observer = oDraw.spectate_target;
+	if (object_in_fov(observer)) Visible = true;
+}
+
 /// @description Insert description here
 // You can write your code in this editor
 var grenade_previous_x = x;
@@ -35,13 +41,6 @@ if(stats.Item_id == ITEM.StickyGrenade){
 		}
 	} else {
 		if(instance_exists(stuck_to)){
-			if(stuck_to.object_index = oBot){
-				if(stuck_to.Visible == false){
-					visible = false;
-				}else{
-					visible = true;
-				}
-			}
 			x = stuck_to.x + stuck_offset_x;
 			y = stuck_to.y + stuck_offset_y;
 		}
@@ -62,9 +61,11 @@ if(stuck == false){
 		if(hit_y){ y = grenade_previous_y; stats.Direction = -stats.Direction; }
 		stats.Speed *= .75;
 	}
+}else{
+	stats.Speed *= .9;
 }
 
-if(stats.Item_id == ITEM.molotov && image_index == 4 && instance_exists(oParticleSystem)){
+if(Visible && stats.Item_id == ITEM.molotov && image_index == 4 && instance_exists(oParticleSystem)){
 	var flame_offset = 13 * max(image_xscale, image_yscale);
 	var flame_x = x + lengthdir_x(flame_offset, image_angle - 90);
 	var flame_y = y - z + lengthdir_y(flame_offset, image_angle - 90);

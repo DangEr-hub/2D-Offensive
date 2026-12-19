@@ -109,7 +109,7 @@ function map_init(Map){
 	global.game_struct.Match_assists = 0;
 	global.game_struct.Match_deaths = 0;
 	global.MapID = Map;
-	if(global.player_stats.Player_team != TEAM.NONE) initialize_bot_database(Map);
+	if(global.player_stats.Player_team != TEAM.NONE) init_bot_db(Map);
 	if(global.map_rounds[Map][2] == -1){
 		global.map_rounds[Map][2] = global.game_struct.Enemy_ep[global.game_struct.Current_game];
 	}
@@ -227,35 +227,78 @@ function update_eggy_rating_system(game_result, map, is_net = false, roster = []
 			if (roster[i].pid == oNetworkManager.my_pid) local_record = roster[i];
 		}
 		if (is_undefined(local_record)) return false;
+		var own_weight = 0;
+		var own_team_weight = 0;
+		won_rounds = 0;
+		lost_rounds = 0;
+		kills_by_round = array_create(MAX_ROUNDS + 1, 0);
+		headshots_by_round = array_create(MAX_ROUNDS + 1, 0);
+		for (var i = 0; i < array_length(roster); i++) {
+			var record = roster[i];
+			if (record.pid != oNetworkManager.my_pid) continue;
+			own_weight += record.weight;
+			if (record.team == local_record.team) own_team_weight += record.weight;
+			won_rounds += record.weight * oNetworkManager.team_round_wins[record.team];
+			lost_rounds += record.weight * oNetworkManager.team_round_wins[record.team == TEAM.POLICE ? TEAM.TERRORIST : TEAM.POLICE];
+			for (var round_index = 0; round_index < array_length(record.kills); round_index++) {
+				kills_by_round[round_index] += record.kills[round_index];
+				headshots_by_round[round_index] += record.headshots[round_index];
+			}
+		}
+		if (own_weight <= 0) return false;
+		won_rounds /= own_weight;
+		lost_rounds /= own_weight;
+		var team_share = own_team_weight / own_weight;
+		game_result = calculate_game_result(won_rounds, lost_rounds);
+		if (abs(game_result - 0.5) < 0.000001) game_result = 0.5;
+	}
 
+	// Výsledek patří do statistik i bez soupeřícího hráče pro výpočet ratingu.
+	history.Played_games++;
+	if (game_result < 0.5) history.Lost_games++;
+	else if (game_result == 0.5) history.Tied_games++;
+	else history.Won_games++;
+
+	if (is_net) {
 		var ally_ep = [];
 		var ally_rd = [];
+		var ally_weights = [];
 		var enemy_ep = [];
 		var enemy_rd = [];
+		var enemy_weights = [];
+		var participant_kills = array_create(array_length(roster), -1);
+		var participant_headshots = array_create(array_length(roster), 0);
 		match_kills = [];
 		match_headshots = [];
 		for (var i = 0; i < array_length(roster); i++) {
 			var record = roster[i];
+			if (record.weight <= 0) continue;
 			if (record.team == local_record.team) {
-				array_push(ally_ep, record.ep);
+				array_push(ally_ep, record.ep * record.weight);
 				array_push(ally_rd, record.rd);
+				array_push(ally_weights, record.weight);
 			} else {
-				array_push(enemy_ep, record.ep);
+				array_push(enemy_ep, record.ep * record.weight);
 				array_push(enemy_rd, record.rd);
+				array_push(enemy_weights, record.weight);
 			}
-			array_push(match_kills, sum(record.kills));
-			array_push(match_headshots, sum(record.headshots));
+			participant_kills[record.participant] = max(0, participant_kills[record.participant]) + sum(record.kills);
+			participant_headshots[record.participant] += sum(record.headshots);
 		}
-		if (array_length(enemy_ep) == 0) return false;
-		probability_ep = calculate_team_ep(ally_ep, ally_rd);
-		probability_rd = calculate_team_rd(ally_rd);
-		opponent_ep = calculate_team_ep(enemy_ep, enemy_rd);
-		opponent_rd = calculate_team_rd(enemy_rd);
-		won_rounds = oNetworkManager.team_round_wins[local_record.team];
-		lost_rounds = oNetworkManager.team_round_wins[local_record.team == TEAM.POLICE ? TEAM.TERRORIST : TEAM.POLICE];
-		game_result = calculate_game_result(won_rounds, lost_rounds);
-		kills_by_round = local_record.kills;
-		headshots_by_round = local_record.headshots;
+		for (var i = 0; i < array_length(participant_kills); i++) {
+			if (participant_kills[i] < 0) continue;
+			array_push(match_kills, participant_kills[i]);
+			array_push(match_headshots, participant_headshots[i]);
+		}
+		if (array_length(enemy_ep) == 0 || array_length(ally_ep) == 0) return false;
+		var ally_strength = sum(ally_ep);
+		var enemy_strength = sum(enemy_ep);
+		var ally_uncertainty = calculate_team_rd(ally_rd, ally_weights);
+		var enemy_uncertainty = calculate_team_rd(enemy_rd, enemy_weights);
+		probability_ep = ally_strength * team_share + enemy_strength * (1 - team_share);
+		opponent_ep = enemy_strength * team_share + ally_strength * (1 - team_share);
+		probability_rd = ally_uncertainty * team_share + enemy_uncertainty * (1 - team_share);
+		opponent_rd = enemy_uncertainty * team_share + ally_uncertainty * (1 - team_share);
 		game.Enemy_player_ep = array_shift_left(game.Enemy_player_ep, opponent_ep);
 		game.Enemy_player_rd = array_shift_left(game.Enemy_player_rd, opponent_rd);
 	} else {
@@ -264,7 +307,7 @@ function update_eggy_rating_system(game_result, map, is_net = false, roster = []
 	}
 
 	var expected_result = calculate_probability(probability_ep, opponent_ep, probability_rd, opponent_rd);
-	var game_volatility = calculate_game_volatility(headshots_by_round, kills_by_round, won_rounds + lost_rounds);
+	var game_volatility = calculate_game_volatility(headshots_by_round, kills_by_round, round(won_rounds + lost_rounds));
 	history.Recent_results = array_shift_left(history.Recent_results, game_result);
 	expected_results = array_shift_left(expected_results, expected_result);
 	if (is_net) game.Expected_results_multi = expected_results;
@@ -288,13 +331,8 @@ function update_eggy_rating_system(game_result, map, is_net = false, roster = []
 		history.Current_game++;
 	}
 
-	history.Played_games++;
-	if (game_result < 0.5) history.Lost_games++;
-	else if (game_result == 0.5) history.Tied_games++;
-	else history.Won_games++;
-
 	var ep_change = calculate_ep_change(expected_result, game_result, sum(kills_by_round), sum(headshots_by_round),
-		own_ep, own_rd, opponent_ep, opponent_rd, map, match_kills, match_headshots);
+		is_net ? probability_ep : own_ep, own_rd, opponent_ep, opponent_rd, map, match_kills, match_headshots);
 	history.Previous_ep = own_ep;
 	if (is_net) {
 		game.Multi_ep = max(0, own_ep + ep_change);
@@ -379,11 +417,22 @@ function ep_diff_modifier(rd, ep_diff) {
     return sigmoid_component * uncertainty_factor * 0.5;
 }
 
-function calculate_team_rd(rd){	
+function calculate_team_rd(rd, weights = undefined){
+	if (is_array(weights)) {
+		var total_weight = sum(weights);
+		var mean_rd = 0;
+		for (var i = 0; i < array_length(rd); i++) mean_rd += rd[i] * weights[i];
+		mean_rd /= total_weight;
+		var variance = 0;
+		for (var i = 0; i < array_length(rd); i++) variance += sqr(rd[i] - mean_rd) * weights[i];
+		return mean_rd + .5 * sqrt(variance / total_weight);
+	}
 	return average(rd) + 0.5 * std(rd);
 }
 
 function calculate_ep_change(prob_win, game_result, your_kills, your_hs, A_ep, A_rd, B_ep, B_rd, map, team_kills = -1, team_hs = -1) {
+	// Remíza nemá automaticky udělovat kladnou odměnu jako výhra.
+	if (game_result == 0.5) return 0;
 	
    #region Statistics modifier
 	var kill_weight = 0.05;
@@ -564,6 +613,7 @@ function round_end(round_result, winning_team = -1){
 		oNetworkManager.last_round_winner = winning_team;
 		var completed_rounds = oNetworkManager.team_round_wins[TEAM.POLICE] + oNetworkManager.team_round_wins[TEAM.TERRORIST];
 		var game_ended = oNetworkManager.team_round_wins[winning_team] >= (MAX_ROUNDS / 2 + 1);
+		oNetworkManager.next_round_at = game_ended ? -1 : current_time + 10000;
 		global.game_struct.Current_round = completed_rounds + (game_ended ? 0 : 1);
 
 		if (instance_exists(local_player) && local_player.stats.Team != TEAM.NONE) {
@@ -626,12 +676,11 @@ function RankStats(RankID, LessMod, BoostMod, RankName, MinElo){
 function rank_database(){
 	enum RankType{
 		Unranked, 
-		SilverI, SilverII, SilverIII, SilverIV, SilverV, SilverMaster,
-		GoldI, GoldII, GoldIII, GoldIV, GoldMaster,
-		DiamondI, DiamondII, DiamondIII, DiamondMaster,
-		AssaultEliteI, AssaultEliteII, AssaultMaster,
-		VersatileMaster, ExperiencedVersatileMaster, 
-		SupremeMaster, GlobalMaster, Total
+		SilverI, SilverII, SilverIII, SilverIV, SilverMaster,
+		GoldI, GoldII, GoldIII, GoldMaster,
+		DiamondI, DiamondII, DiamondMaster,
+		AssaultElite, AssaultMaster,
+		VersatileMaster, SupremeMaster, GlobalMaster, Total
 	}
 	enum RankStat{
 		LessModifier, BoostModifier, Name, Ep, Total
@@ -641,28 +690,27 @@ function rank_database(){
 	ds_grid_clear(global.RankIndex, 0);
 
 	RankStats(RankType.Unranked, 1.5, 0.7, "Unranked", SILVERI_EP);	
-	RankStats(RankType.SilverI, 1.5, 0.7, "Silver I", SILVERI_EP);	
-	RankStats(RankType.SilverII, 1.45, 0.73, "Silver II", SILVERII_EP);
-	RankStats(RankType.SilverIII, 1.4, 0.75, "Silver III", SILVERIII_EP);
-	RankStats(RankType.SilverIV, 1.35, 0.78, "Silver IV", SILVERIV_EP);
-	RankStats(RankType.SilverV, 1.3, 0.8, "Silver V", SILVERV_EP);
-	RankStats(RankType.SilverMaster, 1.25, 0.83, "Silver master", SILVER_MASTER_EP);
-	RankStats(RankType.GoldI, 1.2, 0.85, "Gold I", GOLDI_EP);
-	RankStats(RankType.GoldII, 1.1, 0.89, "Gold II", GOLDII_EP);
-	RankStats(RankType.GoldIII, 1.05, 0.9, "Gold III", GOLDIII_EP);
-	RankStats(RankType.GoldIV, 1.0, 0.92, "Gold IV", GOLDIV_EP);
-	RankStats(RankType.GoldMaster, 0.95, 0.95, "Gold master", GOLD_MASTER_EP);
-	RankStats(RankType.DiamondI, 0.85, 0.98, "Diamond I", DIAMONDI_EP);
-	RankStats(RankType.DiamondII, 0.8, 1.02, "Diamond II", DIAMONDII_EP);
-	RankStats(RankType.DiamondIII, 0.75, 1.05, "Diamond III", DIAMONDIII_EP);
-	RankStats(RankType.DiamondMaster, 0.7, 1.08, "Diamond master", DIAMOND_MASTER_EP);
-	RankStats(RankType.AssaultEliteI, 0.65, 1.1, "Assault elite I", ASSAULT_ELITEI_EP);
-	RankStats(RankType.AssaultEliteII, 0.6, 1.12, "Assault elite II", ASSAULT_ELITEII_EP);
-	RankStats(RankType.AssaultMaster, 0.57, 1.15, "Assault master", ASSAULT_MASTER_EP);
-	RankStats(RankType.VersatileMaster, 0.53, 1.18, "Versatile master", VERSATILE_MASTER_EP);
-	RankStats(RankType.ExperiencedVersatileMaster, 0.5, 1.25, "Experienced versatile master", EXPERIENCED_VERSATILE_MASTER_EP);
-	RankStats(RankType.SupremeMaster, 0.45, 1.3, "Supreme master", SUPREME_MASTER_EP);
-	RankStats(RankType.GlobalMaster, 0.4, 1.5, "Global master", GLOBAL_MASTER_EP);
+	RankStats(RankType.SilverI, 1.5, 0.7, "Silver_I", SILVERI_EP);	
+	RankStats(RankType.SilverII, 1.45, 0.73, "Silver_II", SILVERII_EP);
+	RankStats(RankType.SilverIII, 1.4, 0.75, "Silver_III", SILVERIII_EP);
+	RankStats(RankType.SilverIV, 1.35, 0.78, "Silver_IV", SILVERIV_EP);
+	RankStats(RankType.SilverMaster, 1.25, 0.83, "Silver_master", SILVER_MASTER_EP);
+	
+	RankStats(RankType.GoldI, 1.2, 0.85, "Gold_I", GOLDI_EP);
+	RankStats(RankType.GoldII, 1.1, 0.89, "Gold_II", GOLDII_EP);
+	RankStats(RankType.GoldIII, 1.05, 0.9, "Gold_III", GOLDIII_EP);
+	RankStats(RankType.GoldMaster, 0.95, 0.95, "Gold_master", GOLD_MASTER_EP);
+	
+	RankStats(RankType.DiamondI, 0.85, 0.98, "Diamond_I", DIAMONDI_EP);
+	RankStats(RankType.DiamondII, 0.8, 1.02, "Diamond_II", DIAMONDII_EP);
+	RankStats(RankType.DiamondMaster, 0.7, 1.08, "Diamond_master", DIAMOND_MASTER_EP);
+	
+	RankStats(RankType.AssaultElite, 0.65, 1.1, "Assault_elite", ASSAULT_ELITE_EP);
+	RankStats(RankType.AssaultMaster, 0.57, 1.15, "Assault_master", ASSAULT_MASTER_EP);
+	
+	RankStats(RankType.VersatileMaster, 0.53, 1.18, "Versatile_master", VERSATILE_MASTER_EP);
+	RankStats(RankType.SupremeMaster, 0.5, 1.25, "Supreme_master", SUPREME_MASTER_EP);
+	RankStats(RankType.GlobalMaster, 0.4, 1.35, "Global_master", GLOBAL_MASTER_EP);
 }
 
 function get_rank(ep){

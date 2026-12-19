@@ -9,19 +9,14 @@ if (check_vis_timer > 0) {
 } else if (instance_exists(global.local_player)) {
 	check_vis_timer = check_vis_time;
 	var observer = global.local_player;
-	var observer_ax = real(observer.ax), observer_ay = real(observer.ay);
-	var observer_bx = real(observer.bx), observer_by = real(observer.by);
-	var observer_cx = real(observer.cx), observer_cy = real(observer.cy);
-	var in_fov = point_in_triangle(bbox_left, bbox_top, observer_ax, observer_ay, observer_bx, observer_by, observer_cx, observer_cy)
-		|| point_in_triangle(bbox_right, bbox_top, observer_ax, observer_ay, observer_bx, observer_by, observer_cx, observer_cy)
-		|| point_in_triangle(bbox_left, bbox_bottom, observer_ax, observer_ay, observer_bx, observer_by, observer_cx, observer_cy)
-		|| point_in_triangle(bbox_right, bbox_bottom, observer_ax, observer_ay, observer_bx, observer_by, observer_cx, observer_cy);
+	if (instance_exists(oDraw) && oDraw.spectating && instance_exists(oDraw.spectate_target)) observer = oDraw.spectate_target;
+	var in_fov = object_in_fov(observer);
 
 	if (in_fov
 	&& collision_line(x, y, observer.x, observer.y, oParentTile, true, false) == noone
 	&& collision_line(x, y, observer.x, observer.y, oSmokeTile, true, false) == noone) {
 		Visible = true;
-		VisibilityTimer = VisibilityTime;
+		VisibilityTimer = VISIBILITY_TIME * 5;
 	}
 }
 

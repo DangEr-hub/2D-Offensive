@@ -11,26 +11,17 @@ in_water = false;
 image_angle = random(359);
 RotationAngle = image_angle;
 Visible = false;
-VisibilityTime = 10 * game_get_speed(gamespeed_fps);
 VisibilityTimer = 0;
 check_vis_time = 10;
 check_vis_timer = irandom_range(1, check_vis_time);
 
 stats = {
 	Name: "Hostage",
-	Health_points: 100,
-	Damage_health_points: 100,
-	Max_health_points: 100,
 	Team: TEAM.POLICE
 };
 
-HPTimer = -1;
 hit_timer = -1;
 attack_damage = 0;
-aimpunch_speed_multiplier = 1;
-AimPunchTimer = -1;
-AimPunchTime = .35 * game_get_speed(gamespeed_fps);
-AimPunchMultiplier = 1;
 ArmourDurability = [0, 0, 0];
 ArmourID = ITEM.None;
 HelmetID = ITEM.None;
@@ -39,8 +30,6 @@ shield_equip = false;
 enemy_aimpunch_direction = 0;
 ChasingObject = noone;
 ChasingObjectSpotted = false;
-KilledByName = "No one";
-KilledByWeapon = "Nothing";
 
 rescuing = false;
 rescuing_player = noone;

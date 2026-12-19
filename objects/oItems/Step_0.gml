@@ -1,4 +1,9 @@
 /* oItems step event */
+if (!Visible) {
+	var observer = global.local_player;
+	if (instance_exists(oDraw) && oDraw.spectating && instance_exists(oDraw.spectate_target)) observer = oDraw.spectate_target;
+	if ((IS_NET && drop_owner_pid == oNetworkManager.my_pid) || object_in_fov(observer)) Visible = true;
+}
 z += zspeed - zgravity;
 
 zspeed *= .75 * global.time_step;
@@ -17,7 +22,7 @@ image_yscale = scale;
 
 if(LightObject != undefined){
 	var camera = CAM;
-	LightObject.visible = true;
+	LightObject.visible = Visible;
 	if!(LightObject.__IsOnScreen(camera_get_view_x(camera), camera_get_view_y(camera), camera_get_view_x(camera) + camera_get_view_width(camera), camera_get_view_y(camera) + camera_get_view_height(camera))){
 		LightObject.visible = false;
 	}

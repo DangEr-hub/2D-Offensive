@@ -1,6 +1,6 @@
 /// @description Insert description here
 // You can write your code in this editor
-Visible = true; 
+Visible = false;
 stuck_offset_x = 0;
 stuck_offset_y = 0;
 stuck_to = noone;

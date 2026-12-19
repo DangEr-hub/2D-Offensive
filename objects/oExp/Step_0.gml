@@ -1,3 +1,4 @@
+if (IS_NET) { instance_destroy(); exit; }
 z += zspeed - zgravity;
 
 zspeed *= .75;

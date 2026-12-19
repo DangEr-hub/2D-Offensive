@@ -22,22 +22,22 @@ function save_game(){
 	ini_open("save_game.ini");
 	ini_write_real("Vars", "aberration_level", global.aberration_level);
 	ini_write_real("Vars", "saturation_level", global.saturation_level);
-	ini_write_real("Vars", "time_speed", global.TimeSpeed);
-	ini_write_real("Vars", "godmode", global.GodMode);
+	ini_write_real("Vars", "time_speed", singleplayer_setting_for_save("TimeSpeed"));
+	ini_write_real("Vars", "godmode", singleplayer_setting_for_save("GodMode"));
 	ini_write_real("Vars", "map_id", global.MapID);
 	ini_write_real("Vars", "player_character_seed", global.player_character_seed);
-	ini_write_real("Vars", "player_inaccuracy", global.PlayerInaccuracy);
-	ini_write_real("Vars", "enemy_can_move", global.EnemyCanMove);
-	ini_write_real("Vars", "draw_bullet_impact", global.draw_bullet_impact);
-	ini_write_real("Vars", "draw_damage", global.draw_damage);
-	ini_write_real("Vars", "camera_crosshair_shake", global.ViewShake);
-	ini_write_real("Vars", "admin_hud", global.draw_advanced_hud);
+	ini_write_real("Vars", "player_inaccuracy", singleplayer_setting_for_save("PlayerInaccuracy"));
+	ini_write_real("Vars", "enemy_can_move", singleplayer_setting_for_save("EnemyCanMove"));
+	ini_write_real("Vars", "draw_bullet_impact", singleplayer_setting_for_save("draw_bullet_impact"));
+	ini_write_real("Vars", "draw_damage", singleplayer_setting_for_save("draw_damage"));
+	ini_write_real("Vars", "camera_crosshair_shake", singleplayer_setting_for_save("ViewShake"));
+	ini_write_real("Vars", "admin_hud", singleplayer_setting_for_save("draw_advanced_hud"));
 	ini_write_real("Vars", "draw_particles", global.DrawParticles);
-	ini_write_real("Vars", "draw_fog", global.draw_fog);
-	ini_write_real("Vars", "draw_other_models", global.draw_other_models);
+	ini_write_real("Vars", "draw_fog", singleplayer_setting_for_save("draw_fog"));
+	ini_write_real("Vars", "draw_other_models", singleplayer_setting_for_save("draw_other_models"));
 	ini_write_real("Vars", "sound_gain", global.sound_gain);
 	ini_write_real("Vars", "bloom_shader", global.bloom_shader);
-	ini_write_real("Vars", "enemy_visibility", global.enemy_visibility);
+	ini_write_real("Vars", "enemy_visibility", singleplayer_setting_for_save("enemy_visibility"));
 	ini_write_real("Vars", "gui_scale", global.gui_scale);
 	ini_write_real("Vars", "window_width", global.window_width);
 	ini_write_real("Vars", "window_height", global.window_height);
@@ -55,6 +55,18 @@ function save_game(){
 	        ini_write_real("Map_rounds", key, global.map_rounds[i][j]);
 	    }
 	}
+	ini_write_real("Vars", "Weather", singleplayer_setting_for_save("Weather"));
+	ini_write_real("Vars", "healing", singleplayer_setting_for_save("healing"));
+	ini_write_real("Vars", "random_spawn", singleplayer_setting_for_save("random_spawn"));
+	ini_write_real("Vars", "sudo", singleplayer_setting_for_save("sudo"));
+	ini_write_real("Vars", "HitBoxAlpha", singleplayer_setting_for_save("HitBoxAlpha"));
+	ini_write_real("Vars", "field_view", singleplayer_setting_for_save("fov"));
+	ini_write_real("Vars", "instance_culling", singleplayer_setting_for_save("instance_culling"));
+	ini_write_real("Vars", "draw_fov", singleplayer_setting_for_save("draw_fov"));
+	ini_write_real("Vars", "draw_head_hb", singleplayer_setting_for_save("draw_head_hb"));
+	ini_write_real("Vars", "draw_body_hb", singleplayer_setting_for_save("draw_body_hb"));
+	ini_write_real("Vars", "draw_arm_hb", singleplayer_setting_for_save("draw_arm_hb"));
+	ini_write_real("Vars", "draw_leg_hb", singleplayer_setting_for_save("draw_leg_hb"));
 	ini_close();
 	#endregion
 	
@@ -173,6 +185,18 @@ function load_game(){
 		global.sound_gain = ini_read_real("Vars", "sound_gain", global.sound_gain);
 		global.bloom_shader = ini_read_real("Vars", "bloom_shader", ini_read_real("Vars", "toggle_bloom_shader", global.bloom_shader));
 		global.enemy_visibility = ini_read_real("Vars", "enemy_visibility", global.enemy_visibility);
+		global.Weather = ini_read_real("Vars", "Weather", global.Weather);
+		global.healing = ini_read_real("Vars", "healing", global.healing);
+		global.random_spawn = ini_read_real("Vars", "random_spawn", global.random_spawn);
+		global.sudo = ini_read_real("Vars", "sudo", global.sudo);
+		global.HitBoxAlpha = ini_read_real("Vars", "HitBoxAlpha", global.HitBoxAlpha);
+		global.fov = ini_read_real("Vars", "field_view", global.fov);
+		global.instance_culling = ini_read_real("Vars", "instance_culling", global.instance_culling);
+		global.draw_fov = ini_read_real("Vars", "draw_fov", global.draw_fov);
+		global.draw_head_hb = ini_read_real("Vars", "draw_head_hb", global.draw_head_hb);
+		global.draw_body_hb = ini_read_real("Vars", "draw_body_hb", global.draw_body_hb);
+		global.draw_arm_hb = ini_read_real("Vars", "draw_arm_hb", global.draw_arm_hb);
+		global.draw_leg_hb = ini_read_real("Vars", "draw_leg_hb", global.draw_leg_hb);
 		global.gui_scale = ini_read_real("Vars", "gui_scale", global.gui_scale);
 		global.window_width = ini_read_real("Vars", "window_width", global.window_width);
 		global.window_height = ini_read_real("Vars", "window_height", global.window_height);
@@ -284,19 +308,27 @@ function load_game(){
 		var loaded_stats = json_parse(json_string);
 	    struct_merge_data(global.player_stats, loaded_stats);
 		
-	    global.player_stats.Get_KD = function() {
-	        return (global.player_stats.Deaths != 0) ? (global.player_stats.Kills / global.player_stats.Deaths) : 0;
-	    }
-		global.player_stats.Get_headshot_percentage = function() {
-			return (global.player_stats.Kills != 0) ? (global.player_stats.Headshots / global.player_stats.Kills) * 100 : 0;
-		}
-		global.player_stats.Get_headhit_percentage = function() {
-			return (global.player_stats.Hit_shots > 0)
-				? (global.player_stats.Headshot_hits / global.player_stats.Hit_shots) * 100 : 0;
-		}
+	    global.player_stats.Get_KD = function(against_player = false) {
+		var stat_prefix = against_player ? "Player_" : "Bot_";
+		var numerator = global.player_stats[$ stat_prefix + "Kills"];
+		var denominator = global.player_stats[$ stat_prefix + "Deaths"];
+		return denominator > 0 ? numerator / denominator : 0;
+	}
+		global.player_stats.Get_headshot_percentage = function(against_player = false) {
+		var stat_prefix = against_player ? "Player_" : "Bot_";
+		var numerator = global.player_stats[$ stat_prefix + "Headshots"];
+		var denominator = global.player_stats[$ stat_prefix + "Kills"];
+		return denominator > 0 ? numerator / denominator * 100 : 0;
+	}
+		global.player_stats.Get_headhit_percentage = function(against_player = false) {
+		var stat_prefix = against_player ? "Player_" : "Bot_";
+		var numerator = global.player_stats[$ stat_prefix + "Headshot_hits"];
+		var denominator = global.player_stats[$ stat_prefix + "Hit_shots"];
+		return denominator > 0 ? numerator / denominator * 100 : 0;
+	}
 		global.player_stats.Get_accuracy = function() {
 			return (global.player_stats.All_shots > 0)
-				? clamp(global.player_stats.Hit_shots / global.player_stats.All_shots * 100, 0, 100)
+				? clamp((global.player_stats.Bot_Hit_shots + global.player_stats.Player_Hit_shots) / global.player_stats.All_shots * 100, 0, 100)
 				: 0;
 		}
 	}

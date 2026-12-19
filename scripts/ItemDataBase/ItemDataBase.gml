@@ -262,8 +262,8 @@ function ItemDataBase(){
 	global.ItemIndex[# ITEM.None, ITEMSTATS.KickBackPower] = 1;	
 	
 	global.ItemIndex[# ITEM.AKM, ITEMSTATS.Type] = "Weapon";
-	WeaponStats(ITEM.AKM, "AKM", 1.5 * game_get_speed(gamespeed_fps), 825, 35, 370, 30, WEAPON_TYPE.PRIMARY, 3, 6, snd_AKM, 5, 1.25, true,
-	10, 20, 10, 5.9, .01, 15, 14, 1, 6, .45, 1, WEAPON_CLASS.ASSAULT_RIFLE, .8, .795, .25 * game_get_speed(gamespeed_fps), .85, 250, 1, 2, true, "7.62x39 mm", CALIBER.HIGH);
+	WeaponStats(ITEM.AKM, "AKM", 1.5 * game_get_speed(gamespeed_fps), 825, 34, 370, 30, WEAPON_TYPE.PRIMARY, 3, 6, snd_AKM, 5, 1.25, true,
+	10, 20, 10, 5.9, .01, 20, 14, 1, 6, .45, 1, WEAPON_CLASS.ASSAULT_RIFLE, .8, .795, .25 * game_get_speed(gamespeed_fps), .85, 250, 1, 2, true, "7.62x39 mm", CALIBER.HIGH);
 	global.ItemIndex[# ITEM.AKM, ITEMSTATS.difficulty] = 4;
 	global.ItemIndex[# ITEM.AKM, ITEMSTATS.ItemColor] = c_orange;
 	global.ItemIndex[# ITEM.AKM, ITEMSTATS.AmmoSpriteID] = 0;
@@ -289,7 +289,7 @@ function ItemDataBase(){
 	
 	global.ItemIndex[# ITEM.g36c, ITEMSTATS.Type] = "Weapon";
 	WeaponStats(ITEM.g36c, "G36C", 2 * game_get_speed(gamespeed_fps), 875, 31, 190, 38, WEAPON_TYPE.PRIMARY, 2, 7, snd_g36c, 5.75, 1.75, true,
-	10, 22, 3, 9, .035, 20, 15, -3, 7, .4, 1, WEAPON_CLASS.ASSAULT_RIFLE, .79, .53, .35 * game_get_speed(gamespeed_fps), .5, 270, 1, 2, true, "5.56x45 mm", CALIBER.MEDIUM);
+	10, 22, 3, 9, .035, 20, 15, -3, 7, .4, 1, WEAPON_CLASS.ASSAULT_RIFLE, .53, .77, .35 * game_get_speed(gamespeed_fps), .5, 270, 1, 2, true, "5.56x45 mm", CALIBER.MEDIUM);
 	global.ItemIndex[# ITEM.g36c, ITEMSTATS.difficulty] = 4;
 	global.ItemIndex[# ITEM.g36c, ITEMSTATS.ItemColor] = c_dkgray;
 	global.ItemIndex[# ITEM.g36c, ITEMSTATS.AmmoSpriteID] = 23;
@@ -315,7 +315,7 @@ function ItemDataBase(){
 	
 	global.ItemIndex[# ITEM.Scar, ITEMSTATS.Type] = "Weapon";
 	WeaponStats(ITEM.Scar, "SCAR-L", 1.75 * game_get_speed(gamespeed_fps), 850, 30, 200, 50, WEAPON_TYPE.PRIMARY, 2.5, 7, snd_Scar, 2, 1, true,
-	15, 30, 11, 7, .005, 15, 13, -4, 4, .2, 0, WEAPON_CLASS.ASSAULT_RIFLE, .78, .74, .3 * game_get_speed(gamespeed_fps), .5, 280, .5, 5, true, "5.56x45 mm NATO", CALIBER.MEDIUM);
+	15, 30, 11, 7, .005, 20, 13, -4, 4, .2, 0, WEAPON_CLASS.ASSAULT_RIFLE, .78, .71, .3 * game_get_speed(gamespeed_fps), .5, 280, .5, 5, true, "5.56x45 mm NATO", CALIBER.MEDIUM);
 	global.ItemIndex[# ITEM.Scar, ITEMSTATS.difficulty] = 3;
 	global.ItemIndex[# ITEM.Scar, ITEMSTATS.ItemColor] = c_yellow;
 	global.ItemIndex[# ITEM.Scar, ITEMSTATS.AmmoSpriteID] = 21;
@@ -340,29 +340,26 @@ function ItemDataBase(){
 	}	
 
 	
-	global.ItemIndex[# ITEM.military_shield, ITEMSTATS.Type] = "Shield";
-	WeaponStats(ITEM.military_shield, "Military shield", 0, 0, 0, 0, 0, -1, 0, 0, 0, 0, 0, false,
-	0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, WEAPON_CLASS.SHIELD, .25, 0, 2 * game_get_speed(gamespeed_fps), 0, 100, 0, 0, false, "", 0);
-	global.ItemIndex[# ITEM.military_shield, ITEMSTATS.ItemColor] = c_green;
-	global.ItemIndex[# ITEM.military_shield, ITEMSTATS.BaseDurability] = 90;
-	global.ItemIndex[# ITEM.military_shield, ITEMSTATS.Defense] = .1;
 
 
 	global.ItemIndex[# ITEM.kevlar_shield, ITEMSTATS.Type] = "Shield";
 	WeaponStats(ITEM.kevlar_shield, "Kevlar shield", 0, 0, 0, 0, 0, -1, 0, 0, 0, 0, 0, false,
-	0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, WEAPON_CLASS.SHIELD, .35, 0, 1.75 * game_get_speed(gamespeed_fps), 0, 75, 0, 0, false, "", 0);
+	0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, WEAPON_CLASS.SHIELD, .25, 0, 2 * game_get_speed(gamespeed_fps), 0, 100, 0, 0, false, "", 0);
 	global.ItemIndex[# ITEM.kevlar_shield, ITEMSTATS.ItemColor] = c_gray;
 	global.ItemIndex[# ITEM.kevlar_shield, ITEMSTATS.BaseDurability] = 100;
-	global.ItemIndex[# ITEM.kevlar_shield, ITEMSTATS.Defense] = .15;
+	global.ItemIndex[# ITEM.kevlar_shield, ITEMSTATS.Defense] = .075;
 
 	global.ItemIndex[# ITEM.KevlarHelm, ITEMSTATS.Type] = "Helmet";
-	ArmourStats(ITEM.KevlarHelm, "Kevlar helmet", .875, 25);
+	ArmourStats(ITEM.KevlarHelm, "Kevlar helmet", 45);
 	global.ItemIndex[# ITEM.KevlarHelm, ITEMSTATS.ItemColor] = c_gray;
 	global.ItemIndex[# ITEM.KevlarHelm, ITEMSTATS.BaseDurability] = 90;
+	global.ItemIndex[# ITEM.KevlarHelm, ITEMSTATS.Defense] = 1;
+
+
 	
 	global.ItemIndex[# ITEM.DesertEagle, ITEMSTATS.Type] = "Weapon";
 	WeaponStats(ITEM.DesertEagle, "Desert Eagle", 1.25 * game_get_speed(gamespeed_fps), 750, 51, 140, 7, WEAPON_TYPE.SECONDARY, 3, 11, snd_DesertEagle, 7, 2, false,
-	0, 0, 10, 30, 1, 18, 17, 0, 0, .4, 1, WEAPON_CLASS.PISTOL, .875, .932, .1 * game_get_speed(gamespeed_fps), .77, 100, 2, 4, true, ".50 AE", CALIBER.HIGH);
+	0, 0, 10, 30, 1, 18, 17, 0, 0, .4, 1, WEAPON_CLASS.PISTOL, .875, .89, .1 * game_get_speed(gamespeed_fps), .77, 100, 2, 4, true, ".50 AE", CALIBER.HIGH);
 	global.ItemIndex[# ITEM.DesertEagle, ITEMSTATS.random_bullet_spread] = true;
 	global.ItemIndex[# ITEM.DesertEagle, ITEMSTATS.difficulty] = 5;
 	global.ItemIndex[# ITEM.DesertEagle, ITEMSTATS.ItemColor] = c_ltgray;
@@ -388,13 +385,14 @@ function ItemDataBase(){
 	}
 
 	global.ItemIndex[# ITEM.KevlarVest, ITEMSTATS.Type] = "Armour";
-	ArmourStats(ITEM.KevlarVest, "Kevlar vest", .875, 25);
+	ArmourStats(ITEM.KevlarVest, "Kevlar vest", 45);
 	global.ItemIndex[# ITEM.KevlarVest, ITEMSTATS.ItemColor] = c_gray;
 	global.ItemIndex[# ITEM.KevlarVest, ITEMSTATS.BaseDurability] = 90;
+	global.ItemIndex[# ITEM.KevlarVest, ITEMSTATS.Defense] = 1;
 	
 	global.ItemIndex[# ITEM.Spas, ITEMSTATS.Type] = "Weapon";
 	WeaponStats(ITEM.Spas, "Spas-12", .25 * game_get_speed(gamespeed_fps), 500, 29, 120, 12, WEAPON_TYPE.PRIMARY, 5, 30, snd_Spas, 15, 2, false,
-	0, 0, 20, 10, 1.25, 3, 17, 0, 0, .25, 2, WEAPON_CLASS.SHOTGUN, .87, .575, .4 * game_get_speed(gamespeed_fps), .73, 130, 2, 5, false, "12 Gauge", CALIBER.GAUGES);
+	0, 0, 20, 10, 1.25, 3, 17, 0, 0, .25, 2, WEAPON_CLASS.SHOTGUN, .87, .54, .4 * game_get_speed(gamespeed_fps), .73, 130, 2, 5, false, "12 Gauge", CALIBER.GAUGES);
 	global.ItemIndex[# ITEM.Spas, ITEMSTATS.difficulty] = 2;
 	global.ItemIndex[# ITEM.Spas, ITEMSTATS.ItemColor] = c_gray;
 	global.ItemIndex[# ITEM.Spas, ITEMSTATS.AmmoSpriteID] = 5;
@@ -421,26 +419,16 @@ function ItemDataBase(){
 		);
 	}
 
-
-	global.ItemIndex[# ITEM.MilitaryHelm, ITEMSTATS.Type] = "Helmet";
-	ArmourStats(ITEM.MilitaryHelm, "Military helmet", .825, 45);
-	global.ItemIndex[# ITEM.MilitaryHelm, ITEMSTATS.ItemColor] = c_green;
-	global.ItemIndex[# ITEM.MilitaryHelm, ITEMSTATS.BaseDurability] = 90;
-	
-	global.ItemIndex[# ITEM.MilitaryVest, ITEMSTATS.Type] = "Armour";
-	ArmourStats(ITEM.MilitaryVest, "Military vest", .825, 45);
-	global.ItemIndex[# ITEM.MilitaryVest, ITEMSTATS.ItemColor] = c_green;
-	global.ItemIndex[# ITEM.MilitaryVest, ITEMSTATS.BaseDurability] = 90; 
 	
 	global.ItemIndex[# ITEM.SSG08, ITEMSTATS.Type] = "Weapon";
-	WeaponStats(ITEM.SSG08, "SSG 08", 1.5 * game_get_speed(gamespeed_fps), 850, 107, 150, 10, WEAPON_TYPE.PRIMARY, 2, 30, snd_SSG08, 15, 2, false,
-	0, 0, 10, 20, 50, 20, 20, 0, 0, .9, 1, WEAPON_CLASS.SNIPER_RIFLE, .85, .85, 0.25 * game_get_speed(gamespeed_fps), .5, 150, 2, 3, false, ".338 LM", CALIBER.HIGH);
+	WeaponStats(ITEM.SSG08, "SSG 08", 1.5 * game_get_speed(gamespeed_fps), 850, 107, 150, 15, WEAPON_TYPE.PRIMARY, 2, 30, snd_SSG08, 15, 2, false,
+	0, 0, 10, 20, 50, 20, 20, 0, 0, .95, 1, WEAPON_CLASS.SNIPER_RIFLE, .925, .91, 0.1 * game_get_speed(gamespeed_fps), .5, 150, 2, 3, false, ".338 LM", CALIBER.HIGH);
 	global.ItemIndex[# ITEM.SSG08, ITEMSTATS.difficulty] = 5;
 	global.ItemIndex[# ITEM.SSG08, ITEMSTATS.preattached] = { scope: ITEM.two_scope };
 	global.ItemIndex[# ITEM.SSG08, ITEMSTATS.ItemColor] = c_gray;
 	global.ItemIndex[# ITEM.SSG08, ITEMSTATS.AmmoSpriteID] = 2;
 	global.ItemIndex[# ITEM.SSG08, ITEMSTATS.Rarity] = RARITY.UNCOMMON;
-	global.ItemIndex[# ITEM.SSG08, ITEMSTATS.ScopeInaccuracyResetTimer] = 7;
+	global.ItemIndex[# ITEM.SSG08, ITEMSTATS.ScopeInaccuracyResetTimer] = 5;
 	global.ItemIndex[# ITEM.SSG08, ITEMSTATS.damage_drop] = function(dist)  {
 		return curve_lin(
 		    dist,
@@ -488,7 +476,7 @@ function ItemDataBase(){
 
 	global.ItemIndex[# ITEM.MP9, ITEMSTATS.Type] = "Weapon";
 	WeaponStats(ITEM.MP9, "MP9", 0.75 * game_get_speed(gamespeed_fps), 690, 23, 450, 30, WEAPON_TYPE.PRIMARY, 3.5, 5.5, snd_MP9, 1.5, 0.8, true,
-	8, 18, 14, 7, 0.02, 3, 13, 3, 5, .925, 0, WEAPON_CLASS.SUBMACHINE_GUN, .89, .7, 0.2 * game_get_speed(gamespeed_fps), .5, 155, 1, 4, false, "9x19 mm", CALIBER.LOW);
+	8, 18, 14, 7, 0.02, 3, 13, 3, 5, .925, 0, WEAPON_CLASS.SUBMACHINE_GUN, .89, .65, 0.2 * game_get_speed(gamespeed_fps), .5, 155, 1, 4, false, "9x19 mm", CALIBER.LOW);
 	global.ItemIndex[# ITEM.MP9, ITEMSTATS.difficulty] = 3;
 	global.ItemIndex[# ITEM.MP9, ITEMSTATS.ItemColor] = c_gray;
 	global.ItemIndex[# ITEM.MP9, ITEMSTATS.AmmoSpriteID] = 17;
@@ -515,7 +503,7 @@ function ItemDataBase(){
 	
 	global.ItemIndex[# ITEM.MP7, ITEMSTATS.Type] = "Weapon";
 	WeaponStats(ITEM.MP7, "MP7", 1.15 * game_get_speed(gamespeed_fps), 640, 28, 390, 35, WEAPON_TYPE.PRIMARY, 2, 6, snd_mp7, 1.75, 0.9, true,
-	18, 28, 8, 7, 0.125, 4.25, 13, -2, 5, .87, 0, WEAPON_CLASS.SUBMACHINE_GUN, .84, .63, 0.3 * game_get_speed(gamespeed_fps), .8, 135, 1, 4, false, "4.6x30 mm", CALIBER.LOW);
+	18, 28, 8, 7, 0.125, 4.25, 13, -2, 5, .87, 0, WEAPON_CLASS.SUBMACHINE_GUN, .84, .59, 0.3 * game_get_speed(gamespeed_fps), .8, 135, 1, 4, false, "4.6x30 mm", CALIBER.LOW);
 	global.ItemIndex[# ITEM.MP7, ITEMSTATS.difficulty] = 3;
 	global.ItemIndex[# ITEM.MP7, ITEMSTATS.ItemColor] = c_gray;
 	global.ItemIndex[# ITEM.MP7, ITEMSTATS.AmmoSpriteID] = 19;
@@ -542,7 +530,7 @@ function ItemDataBase(){
 	
 	global.ItemIndex[# ITEM.P90, ITEMSTATS.Type] = "Weapon";
 	WeaponStats(ITEM.P90, "P90", 1.45 * game_get_speed(gamespeed_fps), 650, 26, 550, 55, WEAPON_TYPE.PRIMARY, 4, 6, snd_p90, 2, 1, true,
-	10, 30, 5, 4, 0.015, 3, 14, 5, 2, .8, 0, WEAPON_CLASS.SUBMACHINE_GUN, .81, .72, 0.45 * game_get_speed(gamespeed_fps), .5, 180, 1, 3, false, "5.7x28 mm", CALIBER.LOW);
+	10, 30, 5, 4, 0.015, 3, 14, 5, 2, .8, 0, WEAPON_CLASS.SUBMACHINE_GUN, .81, .68, 0.45 * game_get_speed(gamespeed_fps), .5, 180, 1, 3, false, "5.7x28 mm", CALIBER.LOW);
 	global.ItemIndex[# ITEM.P90, ITEMSTATS.difficulty] = 2;
 	global.ItemIndex[# ITEM.P90, ITEMSTATS.ItemColor] = c_orange;
 	global.ItemIndex[# ITEM.P90, ITEMSTATS.AmmoSpriteID] = 20;
@@ -639,7 +627,7 @@ function ItemDataBase(){
 
 	global.ItemIndex[# ITEM.SG550, ITEMSTATS.Type] = "Weapon";
 	WeaponStats(ITEM.SG550, "SIG SG550", 2 * game_get_speed(gamespeed_fps), 840, 37, 350, 30, WEAPON_TYPE.PRIMARY, 4, 7, snd_SG550, 2, 1, true,
-	10, 17, -7, 7, 0.0075, 18, 15, 3, 5.5, .15, 1, WEAPON_CLASS.ASSAULT_RIFLE, .8, .97, .3 * game_get_speed(gamespeed_fps), .83, 270, 1, 2, false, "5.56x45 mm NATO", CALIBER.MEDIUM);
+	10, 17, -7, 7, 0.0075, 18, 15, 3, 5.5, .15, 1, WEAPON_CLASS.ASSAULT_RIFLE, .8, .925, .3 * game_get_speed(gamespeed_fps), .83, 270, 1, 2, false, "5.56x45 mm NATO", CALIBER.MEDIUM);
 	global.ItemIndex[# ITEM.SG550, ITEMSTATS.difficulty] = 3;
 	global.ItemIndex[# ITEM.SG550, ITEMSTATS.preattached] = { scope: ITEM.red_dot_scope };
 	global.ItemIndex[# ITEM.SG550, ITEMSTATS.ItemColor] = c_gray;
@@ -666,7 +654,7 @@ function ItemDataBase(){
 	
 	global.ItemIndex[# ITEM.blue_laser, ITEMSTATS.Type] = "Weapon";
 	WeaponStats(ITEM.blue_laser, "Laser gun", 2 * game_get_speed(gamespeed_fps), 830, 48, 200, 10, WEAPON_TYPE.PRIMARY, 4.5, 10, snd_Laser, 2, 1, false,
-	0, 0, +3, 5, 0.05, 20, 16, 0, 0, .25, 3, WEAPON_CLASS.ASSAULT_RIFLE, .78, .935, 0.4 * game_get_speed(gamespeed_fps), .5, 230, 1, 2, true, "Energy pellet", CALIBER.HIGH);
+	0, 0, +3, 5, 0.05, 20, 16, 0, 0, .25, 3, WEAPON_CLASS.ASSAULT_RIFLE, .78, .9, 0.4 * game_get_speed(gamespeed_fps), .5, 230, 1, 2, true, "Energy pellet", CALIBER.HIGH);
 	global.ItemIndex[# ITEM.blue_laser, ITEMSTATS.difficulty] = 1;
 	global.ItemIndex[# ITEM.blue_laser, ITEMSTATS.ItemColor] = c_aqua;
 	global.ItemIndex[# ITEM.blue_laser, ITEMSTATS.AmmoSpriteID] = 24;
@@ -702,7 +690,7 @@ function ItemDataBase(){
 	global.ItemIndex[# ITEM.red_laser, ITEMSTATS.ItemColor] = c_red;
 
 	global.ItemIndex[# ITEM.NightVision, ITEMSTATS.Type] = "Helmet";
-	ArmourStats(ITEM.NightVision, "Night vision", .975, 75);
+	ArmourStats(ITEM.NightVision, "Night vision", 75);
 	global.ItemIndex[# ITEM.NightVision, ITEMSTATS.ItemColor] = c_green;
 	global.ItemIndex[# ITEM.NightVision, ITEMSTATS.BaseDurability] = 100;
 	global.ItemIndex[# ITEM.NightVision, ITEMSTATS.NightVisionIntensityPower] = 2;
@@ -744,7 +732,7 @@ function ItemDataBase(){
 	global.ItemIndex[# ITEM.white_card, ITEMSTATS.ItemColor] = c_white;
 	
 	global.ItemIndex[# ITEM.InfraredVision, ITEMSTATS.Type] = "Helmet";
-	ArmourStats(ITEM.InfraredVision, "Infrared vision", .975, 150);
+	ArmourStats(ITEM.InfraredVision, "Infrared vision", 75);
 	global.ItemIndex[# ITEM.InfraredVision, ITEMSTATS.ItemColor] = c_red;
 	global.ItemIndex[# ITEM.InfraredVision, ITEMSTATS.BaseDurability] = 150;
 	
@@ -766,8 +754,8 @@ function ItemDataBase(){
 	}
 
 	global.ItemIndex[# ITEM.Javelin, ITEMSTATS.Type] = "Weapon";
-	WeaponStats(ITEM.Javelin, "FGM-148", 1 * game_get_speed(gamespeed_fps), 550, 98, 100, 1, WEAPON_TYPE.PRIMARY, 25, 15, snd_Javelin, 15, 5, false,
-	0, 0, 0, 0, 0, 5, 22, 15, 25, .25, -1, WEAPON_CLASS.MISSILE, .7, .99, 0.7 * game_get_speed(gamespeed_fps), .5, 350, 1, 1, false, "127 mm HEAT", CALIBER.ROCKET);
+	WeaponStats(ITEM.Javelin, "FGM-148", 1 * game_get_speed(gamespeed_fps), 550, 78, 100, 1, WEAPON_TYPE.PRIMARY, 25, 15, snd_Javelin, 15, 5, false,
+	0, 0, 0, 0, 0, 5, 22, 15, 25, .25, -1, WEAPON_CLASS.MISSILE, .7, .85, 0.7 * game_get_speed(gamespeed_fps), .5, 350, 1, 1, false, "127 mm HEAT", CALIBER.ROCKET);
 	global.ItemIndex[# ITEM.Javelin, ITEMSTATS.difficulty] = 1;
 	global.ItemIndex[# ITEM.Javelin, ITEMSTATS.ItemColor] = c_gray;
 	global.ItemIndex[# ITEM.Javelin, ITEMSTATS.AmmoSpriteID] = 6;
@@ -792,7 +780,7 @@ function ItemDataBase(){
 
 	global.ItemIndex[# ITEM.Glock, ITEMSTATS.Type] = "Weapon";
 	WeaponStats(ITEM.Glock, "Glock-17", 0.75 * game_get_speed(gamespeed_fps), 650, 25, 300, 24, WEAPON_TYPE.SECONDARY, 2.5, 9, snd_Glock, 3, 1, false,
-	24, 24, 5, 8, .07, 4, 10, 0, 4, .99, 0, WEAPON_CLASS.PISTOL, .92, .47, 0.05 * game_get_speed(gamespeed_fps), .9, 20, .5, 4, false, "9x19 mm", CALIBER.LOW);
+	24, 24, 5, 8, .07, 4, 10, 0, 4, .99, 0, WEAPON_CLASS.PISTOL, .92, .42, 0.05 * game_get_speed(gamespeed_fps), .9, 20, .5, 4, false, "9x19 mm", CALIBER.LOW);
 	global.ItemIndex[# ITEM.Glock, ITEMSTATS.difficulty] = 2;
 	global.ItemIndex[# ITEM.Glock, ITEMSTATS.ItemColor] = c_gray;
 	global.ItemIndex[# ITEM.Glock, ITEMSTATS.AmmoSpriteID] = 7;
@@ -818,7 +806,7 @@ function ItemDataBase(){
 
 	global.ItemIndex[# ITEM.MK18, ITEMSTATS.Type] = "Weapon";
 	WeaponStats(ITEM.MK18, "MK18", 1.55 * game_get_speed(gamespeed_fps), 775, 30, 700, 30, WEAPON_TYPE.PRIMARY, 2.5, 5.5, snd_MK18, 2, 1, true,
-	10, 20, 13, 9, .007, 17, 16, 1, 7, .5, 0, WEAPON_CLASS.ASSAULT_RIFLE, .84, .71, .175 * game_get_speed(gamespeed_fps), .73, 260, .75, 2, true, "5.56x45 mm NATO", CALIBER.MEDIUM);
+	10, 20, 13, 9, .007, 25, 16, 1, 7, .5, 0, WEAPON_CLASS.ASSAULT_RIFLE, .84, .71, .175 * game_get_speed(gamespeed_fps), .73, 260, .75, 2, true, "5.56x45 mm NATO", CALIBER.MEDIUM);
 	global.ItemIndex[# ITEM.MK18, ITEMSTATS.difficulty] = 3;
 	global.ItemIndex[# ITEM.MK18, ITEMSTATS.ItemColor] = c_gray;
 	global.ItemIndex[# ITEM.MK18, ITEMSTATS.AmmoSpriteID] = 8;
@@ -828,8 +816,8 @@ function ItemDataBase(){
 		    dist,
 		    global.ItemIndex[# ITEM.MK18, ITEMSTATS.Range],
 		    0.3, 0.525,
-		    0.87, 0.8,
-		    0.76, 4.0, 5.0
+		    0.87, 0.75,
+		    0.71, 4.0, 5.0
 		);
 	}
 	global.ItemIndex[# ITEM.MK18, ITEMSTATS.accuracy_drop] = function(dist)  {
@@ -837,14 +825,14 @@ function ItemDataBase(){
 		    dist,
 		    global.ItemIndex[# ITEM.MK18, ITEMSTATS.Range],
 		    0.5, 0.75, 
-			0.85, 0.71, 0.5,   // 170% spread na max range
+			0.85, 0.71, 0.4,   // 170% spread na max range
 		    3.0
 		);
 	}	
 
 	global.ItemIndex[# ITEM.m4a1, ITEMSTATS.Type] = "Weapon";
 	WeaponStats(ITEM.m4a1, "M4A1", 1.7 * game_get_speed(gamespeed_fps), 790, 31, 550, 25, WEAPON_TYPE.PRIMARY, 2, 6, snd_m4a1, 2.5, 1, true,
-	10, 15, -5, 3.9, .006, 18, 12, 1, 5.75, .55, 0, WEAPON_CLASS.ASSAULT_RIFLE, .82, .7, .3 * game_get_speed(gamespeed_fps), .73, 265, .75, 2, true, "5.56x45 mm NATO", CALIBER.MEDIUM);
+	10, 15, -5, 3.9, .006, 25, 12, 1, 5.75, .55, 0, WEAPON_CLASS.ASSAULT_RIFLE, .82, .7, .3 * game_get_speed(gamespeed_fps), .73, 265, .75, 2, true, "5.56x45 mm NATO", CALIBER.MEDIUM);
 	global.ItemIndex[# ITEM.m4a1, ITEMSTATS.difficulty] = 2;
 	global.ItemIndex[# ITEM.m4a1, ITEMSTATS.preattached] = { suppressor: ITEM.suppressor };
 	global.ItemIndex[# ITEM.m4a1, ITEMSTATS.ItemColor] = c_gray;
@@ -870,13 +858,13 @@ function ItemDataBase(){
 	}
 	
 	global.ItemIndex[# ITEM.m200, ITEMSTATS.Type] = "Weapon";
-	WeaponStats(ITEM.m200, "M200", 1.9 * game_get_speed(gamespeed_fps), 950, 159, 90, 3, WEAPON_TYPE.PRIMARY, 1, 35, snd_M200, 50, 4, false,
-	0, 0, 35, 55, 75, 50, 20, 0, 0, .01, 1, WEAPON_CLASS.SNIPER_RIFLE, .75, .98, 0.55 * game_get_speed(gamespeed_fps), .15, 350, 2, 2, true, ".408 Chey Tac", CALIBER.HIGH);
+	WeaponStats(ITEM.m200, "M200", 1.25 * game_get_speed(gamespeed_fps), 950, 159, 90, 5, WEAPON_TYPE.PRIMARY, 1, 35, snd_M200, 50, 4, false,
+	0, 0, 35, 55, 75, 50, 20, 0, 0, .575, 1, WEAPON_CLASS.SNIPER_RIFLE, .85, .98, 0.4 * game_get_speed(gamespeed_fps), .15, 350, 2, 2, true, ".408 Chey Tac", CALIBER.HIGH);
 	global.ItemIndex[# ITEM.m200, ITEMSTATS.difficulty] = 5;
 	global.ItemIndex[# ITEM.m200, ITEMSTATS.preattached] = { scope: ITEM.two_scope };
 	global.ItemIndex[# ITEM.m200, ITEMSTATS.ItemColor] = c_dkgray;
 	global.ItemIndex[# ITEM.m200, ITEMSTATS.AmmoSpriteID] = 22;
-	global.ItemIndex[# ITEM.m200, ITEMSTATS.ScopeInaccuracyResetTimer] = 50;
+	global.ItemIndex[# ITEM.m200, ITEMSTATS.ScopeInaccuracyResetTimer] = 30;
 	global.ItemIndex[# ITEM.m200, ITEMSTATS.Rarity] = RARITY.LEGENDARY;
 	global.ItemIndex[# ITEM.m200, ITEMSTATS.damage_drop] = function(dist)  {
 		return curve_explinlin(
@@ -896,13 +884,13 @@ function ItemDataBase(){
 	}
 
 	global.ItemIndex[# ITEM.awm, ITEMSTATS.Type] = "Weapon";
-	WeaponStats(ITEM.awm, "AWM", 1.75 * game_get_speed(gamespeed_fps), 900, 123, 150, 5, WEAPON_TYPE.PRIMARY, 1, 30, snd_awm, 30, 2, false,
-	0, 0, 25, 50, 50, 25, 18, 0, 0, .05, 1, WEAPON_CLASS.SNIPER_RIFLE, .78, .95, 0.5 * game_get_speed(gamespeed_fps), .33, 310, 2, 2, false, ".338 LM", CALIBER.HIGH);
+	WeaponStats(ITEM.awm, "AWM", 1.75 * game_get_speed(gamespeed_fps), 900, 133, 150, 10, WEAPON_TYPE.PRIMARY, 1, 30, snd_awm, 30, 2, false,
+	0, 0, 25, 50, 50, 25, 18, 0, 0, .75, 1, WEAPON_CLASS.SNIPER_RIFLE, .88, .95, 0.25 * game_get_speed(gamespeed_fps), .33, 310, 2, 2, false, ".338 LM", CALIBER.HIGH);
 	global.ItemIndex[# ITEM.awm, ITEMSTATS.difficulty] = 3;
 	global.ItemIndex[# ITEM.awm, ITEMSTATS.preattached] = { scope: ITEM.two_scope };
 	global.ItemIndex[# ITEM.awm, ITEMSTATS.ItemColor] = c_green;
 	global.ItemIndex[# ITEM.awm, ITEMSTATS.AmmoSpriteID] = 9;
-	global.ItemIndex[# ITEM.awm, ITEMSTATS.ScopeInaccuracyResetTimer] = 35;
+	global.ItemIndex[# ITEM.awm, ITEMSTATS.ScopeInaccuracyResetTimer] = 15;
 	global.ItemIndex[# ITEM.awm, ITEMSTATS.Rarity] = RARITY.LEGENDARY;
 	global.ItemIndex[# ITEM.awm, ITEMSTATS.damage_drop] = function(dist)  {
 		return curve_explinlog(
@@ -922,8 +910,8 @@ function ItemDataBase(){
 	}	
 	
 	global.ItemIndex[# ITEM.Dragunov, ITEMSTATS.Type] = "Weapon";
-	WeaponStats(ITEM.Dragunov, "Dragunov", 2 * game_get_speed(gamespeed_fps), 890, 94, 125, 15, WEAPON_TYPE.PRIMARY, 2, 20, snd_Dragunov, 20, 1.5, false,
-	0, 0, 15, 25, 2, 25, 19, 0, 0, .15, 1, WEAPON_CLASS.SNIPER_RIFLE, .73, .975, 0.75 * game_get_speed(gamespeed_fps), .25, 330, 2, 2, false, "7.62x54 mm", CALIBER.HIGH);
+	WeaponStats(ITEM.Dragunov, "Dragunov", 2 * game_get_speed(gamespeed_fps), 890, 94, 120, 20, WEAPON_TYPE.PRIMARY, 2, 20, snd_Dragunov, 20, 1.5, false,
+	0, 0, 15, 25, 2, 25, 19, 0, 0, .7, 1, WEAPON_CLASS.SNIPER_RIFLE, .83, .925, 0.25 * game_get_speed(gamespeed_fps), .25, 330, 2, 2, false, "7.62x54 mm", CALIBER.HIGH);
 	global.ItemIndex[# ITEM.Dragunov, ITEMSTATS.difficulty] = 2;
 	global.ItemIndex[# ITEM.Dragunov, ITEMSTATS.random_bullet_spread] = true;
 	global.ItemIndex[# ITEM.Dragunov, ITEMSTATS.preattached] = { scope: ITEM.two_scope };
@@ -954,7 +942,7 @@ function ItemDataBase(){
 
 	global.ItemIndex[# ITEM.usp, ITEMSTATS.Type] = "Weapon";
 	WeaponStats(ITEM.usp, "USP", 1 * game_get_speed(gamespeed_fps), 700, 34, 350, 15, WEAPON_TYPE.SECONDARY, 2, 8, snd_usp, 2, 1, false,
-	9, 12, 1, 1, .125, 11, 13, 0, 5, .93, 0, WEAPON_CLASS.PISTOL, .91, .44, 0.1 * game_get_speed(gamespeed_fps), .87, 25, .75, 4, false, "9x19 mm", CALIBER.LOW);
+	9, 12, 1, 1, .125, 18, 13, 0, 5, .93, 0, WEAPON_CLASS.PISTOL, .91, .4, 0.1 * game_get_speed(gamespeed_fps), .87, 25, .75, 4, false, "9x19 mm", CALIBER.LOW);
 	global.ItemIndex[# ITEM.usp, ITEMSTATS.KBStabilization] = 10;
 	global.ItemIndex[# ITEM.usp, ITEMSTATS.difficulty] = 4;
 	global.ItemIndex[# ITEM.usp, ITEMSTATS.preattached] = { suppressor: ITEM.suppressor };
@@ -983,7 +971,7 @@ function ItemDataBase(){
 	
 	global.ItemIndex[# ITEM.p250, ITEMSTATS.Type] = "Weapon";
 	WeaponStats(ITEM.p250, "P250", 0.8 * game_get_speed(gamespeed_fps), 730, 29, 200, 15, WEAPON_TYPE.SECONDARY, 3, 7, snd_p250, 2, 1, false,
-	15, 15, 1, 4, .25, 8, 13, 0, 4.9, .99, 0, WEAPON_CLASS.PISTOL, .9, .5, .125 * game_get_speed(gamespeed_fps), .95, 70, 1, 3, false, "9x19 mm", CALIBER.LOW);
+	15, 15, 1, 4, .25, 11, 13, 0, 4.9, .99, 0, WEAPON_CLASS.PISTOL, .9, .5, .125 * game_get_speed(gamespeed_fps), .95, 70, 1, 3, false, "9x19 mm", CALIBER.LOW);
 	global.ItemIndex[# ITEM.p250, ITEMSTATS.difficulty] = 3;
 	global.ItemIndex[# ITEM.p250, ITEMSTATS.ItemColor] = c_gray;
 	global.ItemIndex[# ITEM.p250, ITEMSTATS.AmmoSpriteID] = 12;
@@ -1008,7 +996,7 @@ function ItemDataBase(){
 
 	global.ItemIndex[# ITEM.tec9, ITEMSTATS.Type] = "Weapon";
 	WeaponStats(ITEM.tec9, "TEC-9", 1.1 * game_get_speed(gamespeed_fps), 690, 23, 280, 18, WEAPON_TYPE.SECONDARY, 3.5, 7, snd_Tec9, 2, 1.1, false,
-	7, 12, 1, 3, .0175, 4, 13, 2, 4, .95, 0, WEAPON_CLASS.PISTOL, .89, .73, .15 * game_get_speed(gamespeed_fps), .98, 75, 1, 3, false, "9x19 mm", CALIBER.LOW);
+	7, 12, 1, 3, .0175, 5, 13, 2, 4, .95, 0, WEAPON_CLASS.PISTOL, .89, .68, .15 * game_get_speed(gamespeed_fps), .98, 75, 1, 3, false, "9x19 mm", CALIBER.LOW);
 	global.ItemIndex[# ITEM.tec9, ITEMSTATS.difficulty] = 2;
 	global.ItemIndex[# ITEM.tec9, ITEMSTATS.ItemColor] = c_gray;
 	global.ItemIndex[# ITEM.tec9, ITEMSTATS.AmmoSpriteID] = 15;
@@ -1034,7 +1022,7 @@ function ItemDataBase(){
 
 	global.ItemIndex[# ITEM.CZ75, ITEMSTATS.Type] = "Weapon";
 	WeaponStats(ITEM.CZ75, "CZ-75", 1.25 * game_get_speed(gamespeed_fps), 650, 21, 175, 15, WEAPON_TYPE.SECONDARY, 2.5, 7, snd_CZ75, 1, 1, true,
-	5, 8, 7, 5, .01, 9, 12, 5, 7, .75, 0, WEAPON_CLASS.PISTOL, .88, .67, .175 * game_get_speed(gamespeed_fps), .75, 85, 1.25, 5, false, "9x19 mm", CALIBER.LOW);
+	5, 8, 7, 5, .01, 13, 12, 5, 7, .75, 0, WEAPON_CLASS.PISTOL, .88, .625, .175 * game_get_speed(gamespeed_fps), .75, 85, 1.25, 5, false, "9x19 mm", CALIBER.LOW);
 	global.ItemIndex[# ITEM.CZ75, ITEMSTATS.difficulty] = 3;
 	global.ItemIndex[# ITEM.CZ75, ITEMSTATS.ItemColor] = c_gray;
 	global.ItemIndex[# ITEM.CZ75, ITEMSTATS.AmmoSpriteID] = 18;
@@ -1186,6 +1174,7 @@ function ItemDataBase(){
 	///Reprezentace exploze jako itemu kvůli jeho statistikám
 	global.ItemIndex[# ITEM.base_explosion, ITEMSTATS.Name] = "Explosion";
 	global.ItemIndex[# ITEM.base_explosion, ITEMSTATS.Damage] = 95;
+	global.ItemIndex[# ITEM.base_explosion, ITEMSTATS.reward] = BASE_REWARD;
 	global.ItemIndex[# ITEM.base_explosion, ITEMSTATS.PenetrationPower] = .5;
 	//global.ItemIndex[# ITEM.base_explosion, ITEMSTATS.damage_drop] = .001;
 	global.ItemIndex[# ITEM.base_explosion, ITEMSTATS.damage_drop] = function(dist)  {
@@ -1200,6 +1189,7 @@ function ItemDataBase(){
 	///Reprezentace nukleární exploze jako itemu kvůli jeho statistikám
 	global.ItemIndex[# ITEM.nuclear_explosion, ITEMSTATS.Name] = "Nuclear explosion";
 	global.ItemIndex[# ITEM.nuclear_explosion, ITEMSTATS.Damage] = 152;
+	global.ItemIndex[# ITEM.nuclear_explosion, ITEMSTATS.reward] = BASE_REWARD;
 	global.ItemIndex[# ITEM.nuclear_explosion, ITEMSTATS.PenetrationPower] = .9;
 	//global.ItemIndex[# ITEM.nuclear_explosion, ITEMSTATS.damage_drop] = .001;
 	global.ItemIndex[# ITEM.nuclear_explosion, ITEMSTATS.damage_drop] = function(dist)  {
@@ -1214,7 +1204,7 @@ function ItemDataBase(){
 	///Reprezentace základní machine gun
 	global.ItemIndex[# ITEM.basic_machine_gun, ITEMSTATS.Type] = "Weapon";
 	WeaponStats(ITEM.basic_machine_gun, "Basic machine gun", 3 * game_get_speed(gamespeed_fps), 600, 53, 500, 50, WEAPON_TYPE.PRIMARY, 5, 6, snd_machine_gun, 10, 2, false,
-	0, 0, 10, 30, .05, 1, 15, 0, 0, 1, 1, WEAPON_CLASS.MACHINE_GUN, .85, .775, 1 * game_get_speed(gamespeed_fps), 1, 0, 1, 4, false, "5.56x45 mm NATO", CALIBER.MEDIUM);
+	0, 0, 10, 30, .05, 1, 15, 0, 0, 1, 1, WEAPON_CLASS.MACHINE_GUN, .85, .7, 1 * game_get_speed(gamespeed_fps), 1, 0, 1, 4, false, "5.56x45 mm NATO", CALIBER.MEDIUM);
 	global.ItemIndex[# ITEM.basic_machine_gun, ITEMSTATS.ItemColor] = c_ltgray;
 	global.ItemIndex[# ITEM.basic_machine_gun, ITEMSTATS.AmmoSpriteID] = 11;	
 	global.ItemIndex[# ITEM.basic_machine_gun, ITEMSTATS.damage_drop] = function(dist)  {
@@ -1238,7 +1228,7 @@ function ItemDataBase(){
 	
 	global.ItemIndex[# ITEM.famas, ITEMSTATS.Type] = "Weapon";
 	WeaponStats(ITEM.famas, "FAMAS", 1.4 * game_get_speed(gamespeed_fps), 780, 27, 300, 25, WEAPON_TYPE.PRIMARY, 2.5, 5.5, snd_Famas, 2, 1, true,
-	5, 10, 7, 4, .0125, 18, 14, -1, 7, .7, 0, WEAPON_CLASS.ASSAULT_RIFLE, .84, .69, .25 * game_get_speed(gamespeed_fps), .75, 190, 1, 3, false, "5.56x45 mm NATO", CALIBER.MEDIUM);
+	5, 10, 7, 4, .0125, 22, 14, -1, 7, .7, 0, WEAPON_CLASS.ASSAULT_RIFLE, .84, .67, .25 * game_get_speed(gamespeed_fps), .75, 190, 1, 3, false, "5.56x45 mm NATO", CALIBER.MEDIUM);
 	global.ItemIndex[# ITEM.famas, ITEMSTATS.difficulty] = 3;
 	global.ItemIndex[# ITEM.famas, ITEMSTATS.ItemColor] = c_dkgray;
 	global.ItemIndex[# ITEM.famas, ITEMSTATS.AmmoSpriteID] = 14;
@@ -1263,8 +1253,8 @@ function ItemDataBase(){
 	
 	
 	global.ItemIndex[# ITEM.galil, ITEMSTATS.Type] = "Weapon";
-	WeaponStats(ITEM.galil, "Galil", 1.25 * game_get_speed(gamespeed_fps), 800, 33, 270, 30, WEAPON_TYPE.PRIMARY, 3.5, 6, snd_galil, 5, 1, true,
-	8, 20, 12, 5.9, .0175, 20, 15, 2, 5, .59, 1, WEAPON_CLASS.ASSAULT_RIFLE, .86, .71, .2 * game_get_speed(gamespeed_fps), .85, 180, 1, 3, true, "5.56x45 mm NATO", CALIBER.MEDIUM);
+	WeaponStats(ITEM.galil, "Galil", 1.25 * game_get_speed(gamespeed_fps), 800, 31, 270, 30, WEAPON_TYPE.PRIMARY, 4, 8, snd_galil, 5, 1, true,
+	8, 20, 12, 5.9, .0175, 24, 15, 2, 5, .5, 1, WEAPON_CLASS.ASSAULT_RIFLE, .86, .7, .2 * game_get_speed(gamespeed_fps), .85, 180, 1, 3, true, "5.56x45 mm NATO", CALIBER.MEDIUM);
 	global.ItemIndex[# ITEM.galil, ITEMSTATS.difficulty] = 4;
 	global.ItemIndex[# ITEM.galil, ITEMSTATS.ItemColor] = c_ltgray;
 	global.ItemIndex[# ITEM.galil, ITEMSTATS.AmmoSpriteID] = 11;
@@ -1282,14 +1272,14 @@ function ItemDataBase(){
 		    dist,
 		    global.ItemIndex[# ITEM.galil, ITEMSTATS.Range],
 		    0.5, 0.86, 
-			0.83, 0.58, .2,   // 200% spread na max range
+			0.83, 0.58, .1,   // 200% spread na max range
 		    4.0
 		);
 	}
 
 	global.ItemIndex[# ITEM.steel_knife, ITEMSTATS.Type] = "Weapon";
 	WeaponStats(ITEM.steel_knife, "Steel knife", .5 * game_get_speed(gamespeed_fps), 48, 27, -1, -1, WEAPON_TYPE.TERTIARY, 0, 10, snd_knife, 5, 2, false,
-	0, 0, 0, 0, 10, 0, 0, 0, 0, 0, 0, WEAPON_CLASS.KNIFE, .97, 1, .1 * game_get_speed(gamespeed_fps), 0, 0, 1, 10, false, "", 0);
+	0, 0, 0, 0, 10, 0, 0, 0, 0, 0, 0, WEAPON_CLASS.KNIFE, 1, 1, .05 * game_get_speed(gamespeed_fps), 0, 0, 1, 10, false, "", 0);
 	global.ItemIndex[# ITEM.steel_knife, ITEMSTATS.ItemColor] = c_ltgray;
 	
 	global.ItemIndex[# ITEM.low_cal_box, ITEMSTATS.Type] = "Item";

@@ -88,7 +88,7 @@ if(can_damage){
 			continue;
 		}
 		
-		if(hit_object.stats.Health_points <= 0){
+		if(hit_object.object_index != oHostage && hit_object.stats.Health_points <= 0){
 			continue;
 		}
 

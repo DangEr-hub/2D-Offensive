@@ -72,6 +72,7 @@ if (rebuild_bloom) {
 }
 
 shader_set(shd_BloomBlend);
+shader_set_uniform_f(shader_get_uniform(shd_BloomBlend, "scene_texel_size"), 1 / surface_get_width(menu_background_surface), 1 / surface_get_height(menu_background_surface));
 shader_set_uniform_f(shader_get_uniform(shd_BloomBlend, "bloom_intensity"), menu_bloom_intensity);
 shader_set_uniform_f(shader_get_uniform(shd_BloomBlend, "bloom_darken"), 1);
 shader_set_uniform_f(shader_get_uniform(shd_BloomBlend, "bloom_saturation"), menu_bloom_saturation);

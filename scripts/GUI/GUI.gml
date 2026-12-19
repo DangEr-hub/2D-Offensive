@@ -196,6 +196,14 @@ function open_ingame_settings(){
 }
 
 function reset_gui(){
+	var restore_choose_team = instance_exists(oChooseTeam);
+	var chosen_team = restore_choose_team ? oChooseTeam.chosen_team : TEAM.NONE;
+	var return_to_respawn = restore_choose_team && oChooseTeam.return_to_respawn;
+	var restore_team_button = instance_exists(oDraw) && instance_exists(oDraw.team_menu_button);
+	var restore_bot_target = instance_exists(oBotTab) ? oBotTab.target_bot : noone;
+	with (oChooseTeam) zui_destroy();
+	with (oBotTab) zui_destroy();
+	if (restore_team_button) with (oDraw.team_menu_button) zui_destroy();
 	// Respawn / konec kola má přednost před pauzou i jejím případným potvrzovacím popupem.
 	if (instance_exists(oDraw) && oDraw.RespawnMenu && oDraw.PauseMenu) {
 		oDraw.PauseMenu = false;
@@ -259,7 +267,7 @@ function reset_gui(){
 			if(PauseMenu == true){
 				instance_destroy(objZUIMain);
 				pause(id);
-			}else if(RespawnMenu == true && !(instance_exists(global.local_player) && global.local_player.stats.Team == TEAM.NONE)){
+			}else if(RespawnMenu == true && !restore_choose_team && !(instance_exists(global.local_player) && global.local_player.stats.Team == TEAM.NONE)){
 				instance_destroy(objZUIMain);
 				with(zui_main()){
 					if(other.GameEndMenu == true){
@@ -313,6 +321,40 @@ function reset_gui(){
 	if(restore_terminal){
 		with(zui_main()){
 			zui_create(zui_get_width() * .5, zui_get_height() * .5, oTerminal, -2000);
+		}
+	}
+	if (restore_choose_team) {
+		with (objUIBlack) zui_destroy();
+		with (zui_main()) {
+			zui_create(0, 0, objUIBlack, -1000);
+			zui_create(zui_get_width() * .5, zui_get_height() * .5, oChooseTeam, -1000);
+		}
+		oChooseTeam.chosen_team = chosen_team;
+		oChooseTeam.return_to_respawn = return_to_respawn;
+	}
+	if (instance_exists(restore_bot_target) && instance_exists(oDraw)
+	&& instance_exists(oCrosshair) && !oDraw.PauseMenu && !oDraw.RespawnMenu && !oDraw.GameEndMenu && !restore_choose_team) {
+		var bot_tab_x = (oCrosshair.x + oCrosshair.x_offset - oDraw.ViewX) * (global.GuiW / oDraw.ViewW);
+		var bot_tab_y = (oCrosshair.y + oCrosshair.y_offset - oDraw.ViewY) * (global.GuiH / oDraw.ViewH);
+		with (zui_main()) {
+			var bot_tab = zui_create(bot_tab_x, bot_tab_y, oBotTab, -2000);
+			bot_tab.target_bot = restore_bot_target;
+		}
+	}
+	if (restore_team_button && !restore_choose_team) {
+		with (zui_main()) {
+			oDraw.team_menu_button = zui_create(zui_get_width() * .5, zui_get_height() * .82, objUIButton, -999);
+		}
+		with (oDraw.team_menu_button) {
+			zui_set_anchor(.5, 0);
+			zui_set_size(160 * global.gui_scale, 28 * global.gui_scale);
+			caption = "Choose team";
+			callback = function() {
+				open_choose_team_menu();
+				var menu_button_id = oDraw.team_menu_button;
+				oDraw.team_menu_button = noone;
+				with (menu_button_id) zui_destroy();
+			};
 		}
 	}
 }

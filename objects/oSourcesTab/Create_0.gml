@@ -74,6 +74,7 @@ source_names = [
 	"MP7: ",
 	"SCAR: ",
 	"M200: ",
+	"Defusing:" ,
 ];
 
 sources = [
@@ -127,8 +128,8 @@ sources = [
 	"https://marketplace.gamemaker.io/assets/1356/developer-console",
 	"https://pixabay.com/sound-effects/film-special-effects-m1911a1-168854/",
 	"https://pixabay.com/sound-effects/film-special-effects-single-gunshot-52-80191/",
-	"https://pixabay.com/sound-effects/film-special-effects-sniper-rifle-firing-2-39885/"
-	
+	"https://pixabay.com/sound-effects/film-special-effects-sniper-rifle-firing-2-39885/",
+	"https://pixabay.com/sound-effects/technology-beep-beep-6151/"
 	
 	
 ];

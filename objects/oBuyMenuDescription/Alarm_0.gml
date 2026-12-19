@@ -189,30 +189,37 @@ global.ItemIndex[# item_variable, ITEMSTATS.Type] == "Shield"){
 	    return 3;
 	}
 	
-	#region Armour
-	var base_armour = global.ItemIndex[#item_variable, ITEMSTATS.Defense];
-	var armour_value = armour_to_stars(base_armour);
-	var armour_label = zui_create(start_x, start_y, objUILabel);
-	with(armour_label){
-		zui_set_anchor(0, 0);
-		font = set_font("GUI_grid");
-		color = c_white;
-		caption = tr("Armour") + ": ";
-	}
-
-	for(var i=0;i<armour_value;i++){
-		with(zui_create(start_x + string_width(armour_label.caption)*1.15 + (i*32), start_y, objUIImage)){
-			zui_set_size(64, 64);
-			sprite = spr_difficulty_star;
-			sprite_image_index = 0
-			sprite_width_size = 64;
-			sprite_height_size = 64;
+	var price_gap = 0;
+	if(global.ItemIndex[# item_variable, ITEMSTATS.Type] == "Shield"){
+		
+		price_gap = text_gap;
+		
+		#region Armour
+		var base_armour = global.ItemIndex[#item_variable, ITEMSTATS.Defense];
+		var armour_value = armour_to_stars(base_armour);
+		var armour_label = zui_create(start_x, start_y, objUILabel);
+		with(armour_label){
+			zui_set_anchor(0, 0);
+			font = set_font("GUI_grid");
+			color = c_white;
+			caption = tr("Armour") + ": ";
 		}
+
+		for(var i=0;i<armour_value;i++){
+			with(zui_create(start_x + string_width(armour_label.caption)*1.15 + (i*32), start_y, objUIImage)){
+				zui_set_size(64, 64);
+				sprite = spr_difficulty_star;
+				sprite_image_index = 0
+				sprite_width_size = 64;
+				sprite_height_size = 64;
+			}
+		}
+		#endregion
+	
 	}
-	#endregion
 	
 	#region Price
-	var armour_price_label = zui_create(start_x, start_y + text_gap, objUILabel);
+	var armour_price_label = zui_create(start_x, start_y + price_gap, objUILabel);
 	with(armour_price_label){
 		zui_set_anchor(0, 0);
 		font = set_font("GUI_grid");

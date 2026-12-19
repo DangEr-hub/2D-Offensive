@@ -6,9 +6,11 @@ last_item_use_id = -1;
 item_use_resync_timer = 0;
 
 if (is_server) {
+	rating_match_started = current_time;
 	if (match_number > 0) {
 		// The old room has finished cleanup. Items in the new room register in their alarm.
 		var item_keys = ds_map_keys_to_array(item_registry);
+		if (!is_array(item_keys)) item_keys = [];
 		for (var i = 0; i < array_length(item_keys); i++) ds_map_destroy(item_registry[? item_keys[i]]);
 		ds_map_clear(item_registry);
 		ds_map_clear(bird_registry);
@@ -42,7 +44,9 @@ if (is_server) {
 	for (var i = 255; i >= 0; i--) {
 		ds_stack_push(free_airplane_ids, i);
 	}
+	server_fill_bot_teams();
 } else if (is_connected == true) {
+	ds_map_clear(bot_registry);
 	create_local_player(my_pid, join_spawn);
 	if (!match_init_pending) {
 		with (global.local_player) {

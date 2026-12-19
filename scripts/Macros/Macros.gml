@@ -1,3 +1,7 @@
+#macro VISIBILITY_TIME 3 * game_get_speed(gamespeed_fps)
+#macro BASE_FOV 30
+#macro MP_REWARD 5
+#macro BASE_REWARD 10
 #macro BUY_TIME 60 * game_get_speed(gamespeed_fps)
 #macro ROUND_STARTING_MONEY 100
 #macro DILATATION_TIME 7.5 * game_get_speed(gamespeed_fps)
@@ -11,15 +15,16 @@
 #macro DEFUSE_TIME 5 * game_get_speed(gamespeed_fps)
 #macro ROUND_END_TIMER 5 * game_get_speed(gamespeed_fps)
 #macro CAM_ACTIVE_TIME 15 * game_get_speed(gamespeed_fps)
-#macro ROUND_WIN_REWARD 200
+#macro ROUND_WIN_REWARD 225
 #macro PRONE_SPD .135
 #macro WALK_SPD .5
 #macro RUN_SPD 1.2
-#macro ROUND_LOSS_REWARD 75
+#macro ROUND_LOSS_REWARD 100
 #macro BOMB_TIME 60 * game_get_speed(gamespeed_fps)
 #macro BOMB_TIME_SINGLE 10 * game_get_speed(gamespeed_fps)
 #macro TEAM_KILL_PENALTY 25
 #macro HOSTAGE_RANGE 128
+#macro HOSTAGE_HIT_PENALTY 25
 #macro HITMAP_KEY_BOMB -1000000
 #macro ROUND_LOSS_STREAK_BONUS 75
 #macro ROUND_WIN_STREAK_DEBUFF 25
@@ -34,7 +39,7 @@
 #macro INTERPOLATION_SPD 0.3
 #macro MOUSE_DEBOUNCE_MS 45
 #macro HOTBAR_SIZE 4
-#macro PENETRATION_VALUE 2
+#macro PENETRATION_VALUE 5
 #macro FLASH_LERP 0.0075
 #macro MAX_FOG 20
 #macro BOT_SELECT_RADIUS 512
@@ -68,28 +73,24 @@
 #macro MIN_EP 500
 #macro ES_MODIFIER 100
 #macro SILVERI_EP 500
-#macro SILVERII_EP 530
-#macro SILVERIII_EP 580
-#macro SILVERIV_EP 625
-#macro SILVERV_EP 675
+#macro SILVERII_EP 570
+#macro SILVERIII_EP 600
+#macro SILVERIV_EP 650
 #macro SILVER_MASTER_EP 725
 #macro GOLDI_EP 800
 #macro GOLDII_EP 850
 #macro GOLDIII_EP 900
-#macro GOLDIV_EP 950
 #macro GOLD_MASTER_EP 1025
 #macro DIAMONDI_EP 1075
 #macro DIAMONDII_EP 1150
-#macro DIAMONDIII_EP 1225
 #macro DIAMOND_MASTER_EP 1300
-#macro ASSAULT_ELITEI_EP 1400
-#macro ASSAULT_ELITEII_EP 1500
+#macro ASSAULT_ELITE_EP 1400
 #macro ASSAULT_MASTER_EP 1650
 #macro VERSATILE_MASTER_EP 1800
-#macro EXPERIENCED_VERSATILE_MASTER_EP 2000
 #macro SUPREME_MASTER_EP 2200
 #macro GLOBAL_MASTER_EP 2500
 #macro MAX_ROUNDS 8
 #macro TRACKING_PERIOD 5
 #macro ITEM_CELL_HEIGHT 24
 #macro LIGHT_UPDATE 10
+#macro ASSIST_THRESHOLD 0.4

@@ -1,15 +1,12 @@
 event_inherited();
-armour_description_width = max(700 * global.gui_scale, 1080);
+armour_description_width = max(384 * global.gui_scale, 512);
 armour_description_height = max(192 * global.gui_scale, 256);
 
 draw_set_font(set_font("GUI_small"));
 zui_set_size(armour_description_width, armour_description_height);
 
-cell_width = min(192 * global.gui_scale, 256);
-offset_position_x = zui_get_width() * .01;
+offset_position_x = zui_get_width() * .05;
 offset_position_y = zui_get_height() * .2;
-grid_width = cell_width * 3.15;
-grid_height = ITEM_CELL_HEIGHT * global.gui_scale * 2; 
 
 with (zui_create(0, 0, objUIWindowCaption, depth - 1)) {
 	caption = oDraw.item_description;
@@ -72,23 +69,41 @@ with(zui_create(zui_get_width() * .25, zui_get_height() - button_height*1.25, ob
 	};
 }
 
-with(zui_create(offset_position_x, offset_position_y, objUIGrid)){
-	zui_set_anchor(0, 0);
-	type = "Armour description";
-	cell_width = other.cell_width;
-}
+draw_set_font(set_font("GUI_grid"));
+var text_gap = string_height("A") * 1.5;
+var armour_item_id = global.Inventory[# oDraw.var_slot, INDEX.slot_id];
+var current_durability = global.Inventory[# oDraw.var_slot, INDEX.slot_durability];
+var max_durability = global.ItemIndex[# armour_item_id, ITEMSTATS.BaseDurability];
 
-var description_position_x = offset_position_x + grid_width;
-var description_position_y = offset_position_y;
-if(global.gui_scale < 2){
-	description_position_x = offset_position_x;
-	description_position_y = offset_position_y + grid_height;
-}
-with(zui_create(description_position_x, description_position_y, objUILabel)){
+var price_label = zui_create(offset_position_x, offset_position_y, objUILabel);
+with(price_label){
 	zui_set_anchor(0, 0);
 	font = set_font("GUI_grid");
-	item_id = global.Inventory[#oDraw.var_slot, INDEX.slot_id];
+	color = c_white;
+	caption = tr("Price") + ": " + string(global.ItemIndex[# armour_item_id, ITEMSTATS.Cost]);
+}
+var coin_size = min(32 * global.gui_scale, text_gap);
+with(zui_create(offset_position_x + string_width(price_label.caption) + 8 * global.gui_scale,
+	offset_position_y + (string_height("A") - coin_size) * .5, objUIImage)){
+	zui_set_anchor(0, 0);
+	zui_set_size(coin_size, coin_size);
+	clickable = false;
+	sprite = spr_Coin;
+	sprite_image_index = 0;
+	sprite_width_size = coin_size;
+	sprite_height_size = coin_size;
+}
+with(zui_create(offset_position_x, offset_position_y + text_gap, objUILabel)){
+	zui_set_anchor(0, 0);
+	font = set_font("GUI_grid");
+	color = c_white;
+	caption = tr("Durability") + ": " + string_format(current_durability / max_durability * 100, 0, 1) + " %";
+}
+with(zui_create(offset_position_x, offset_position_y + text_gap * 2, objUILabel)){
+	zui_set_anchor(0, 0);
+	font = set_font("GUI_grid");
+	item_id = armour_item_id;
 	description = "Inventory";
 	color = c_white;
-	caption = tr_desc(global.Inventory[#oDraw.var_slot, INDEX.slot_id]);
+	caption = tr_desc(armour_item_id);
 }

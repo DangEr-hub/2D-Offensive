@@ -24,10 +24,7 @@ function create_buy_item(_x, _y, _item, _clickable){
 		case ITEM.NightVision:
 		case ITEM.KevlarHelm:
 		case ITEM.KevlarVest:
-		case ITEM.MilitaryHelm:
-		case ITEM.MilitaryVest:
 		case ITEM.kevlar_shield:
-		case ITEM.military_shield:
 		case ITEM.HealingKit:
 		case ITEM.MAC11:
 			item_offset_y = oBuyMenu.button_height * .12;
@@ -63,11 +60,15 @@ function create_buy_item(_x, _y, _item, _clickable){
         sprite_height_size = other.button_height;
     }
 
-    if(!IS_NET && global.ItemIndex[#_item, ITEMSTATS.is_locked]){
+    if((!IS_NET && global.ItemIndex[#_item, ITEMSTATS.is_locked])
+    || _item == ITEM.Bomb || (IS_NET && item_buy_limit_index(_item) >= 0)){
         with(zui_create(_x, _y + oBuyMenu.button_height/2, objUIImage)){
             zui_set_size(45 * global.gui_scale, 45 * global.gui_scale);
             zui_set_depth(-1000);
             sprite = spr_Lock;
+            item_variable = _item;
+            buy_menu_lock = true;
+            zui_set_visible(item_buy_locked(_item));
             clickable = false;
             zui_set_enabled(false);
             alpha = .9;
@@ -78,6 +79,9 @@ function create_buy_item(_x, _y, _item, _clickable){
 			zui_set_size(other.button_width, other.button_height);
 			zui_set_depth(-1000);
 			sprite = spr_lockbg;
+			item_variable = _item;
+			buy_menu_lock = true;
+			zui_set_visible(item_buy_locked(_item));
 			clickable = false;
             zui_set_enabled(false);
 			sprite_image_index = 0;
@@ -95,9 +99,9 @@ buy_items = [
 	[ITEM.SSG08, ITEM.awm, ITEM.Dragunov, ITEM.m200, ITEM.blue_laser, ITEM.None, ITEM.None],
     [ITEM.Glock, ITEM.usp, ITEM.DesertEagle, ITEM.p250, ITEM.tec9, ITEM.CZ75, ITEM.None],
     [ITEM.Javelin, ITEM.Spas, ITEM.None, ITEM.None, ITEM.None, ITEM.None, ITEM.None],
-    [ITEM.HEGrenade, ITEM.smoke, ITEM.StickyGrenade, ITEM.flashbang, ITEM.HELandMine, ITEM.LELandMine, ITEM.CELandMine, ITEM.NightVision],
-    [ITEM.KevlarHelm, ITEM.KevlarVest, ITEM.MilitaryHelm, ITEM.MilitaryVest, ITEM.None, ITEM.None, ITEM.None],
-	[ITEM.kevlar_shield, ITEM.military_shield, ITEM.HealingKit, ITEM.Bomb, ITEM.None, ITEM.None, ITEM.None]
+    [ITEM.HEGrenade, ITEM.smoke, ITEM.StickyGrenade, ITEM.flashbang, ITEM.HELandMine, ITEM.LELandMine, ITEM.CELandMine, ITEM.None],
+    [ITEM.KevlarHelm, ITEM.KevlarVest, ITEM.kevlar_shield, ITEM.NightVision, ITEM.None, ITEM.None, ITEM.None],
+	[ITEM.Bomb, ITEM.HealingKit, ITEM.None, ITEM.None, ITEM.None, ITEM.None, ITEM.None]
 ];
 
 var start_x = zui_get_width() * .055;

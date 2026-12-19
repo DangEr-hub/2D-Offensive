@@ -82,7 +82,7 @@ stats = {
 	Penetration_damage: 0,
 	Tracer_image: 4,
 	Object_index: -1,
-	Owner_name: global.ItemIndex[# item_id, ITEMSTATS.Name],
+	Owner_name: tr_name(item_id),
 	Owner_id: -1
 };
 

@@ -63,18 +63,24 @@ if(show_stats){
 	if (IS_NET) {
 		scoreboard_bots = [];
 		var bot_ids = ds_map_keys_to_array(oNetworkManager.bot_registry);
+		if (!is_array(bot_ids)) bot_ids = [];
 		for (var bot_index = 0; bot_index < array_length(bot_ids); bot_index++) {
 			var bot_stats = network_actor_stats(bot_ids[bot_index]);
-			if (is_struct(bot_stats)) array_push(scoreboard_bots, bot_stats);
+			if (is_struct(bot_stats) && (!variable_struct_exists(bot_stats, "network_removal") || bot_stats.network_removal.died)) array_push(scoreboard_bots, bot_stats);
 		}
 	}
 
+	var friendly_bot_count = 0;
+	var enemy_bot_count = 0;
 	if (array_length(scoreboard_bots) > 0) {
 		var friendly_bot_rows = [];
 		var enemy_bot_rows = [];
 		for(var bot_index = 0; bot_index < array_length(scoreboard_bots); bot_index++){
 			var bot_stats = scoreboard_bots[bot_index];
 
+			// Historii ponechame v tabulce, ale pocet patri jen zivym botum teto roomky.
+			var bot_on_map = IS_NET || (variable_struct_exists(bot_stats, "scoreboard_present")
+				&& bot_stats.scoreboard_present && bot_stats.Health_points > 0);
 			var bot_row = [
 				bot_stats.Name,
 				bot_stats.Kills,
@@ -82,12 +88,15 @@ if(show_stats){
 				bot_stats.Deaths,
 				bot_stats.Deaths > 0 ? bot_stats.Kills / bot_stats.Deaths : 0,
 				bot_stats.Money,
-				max(RankType.Unranked, get_rank(bot_stats.Rank_ep))
+				max(RankType.Unranked, get_rank(bot_stats.Rank_ep)),
+				bot_on_map
 			];
 			if(bot_stats.Team == local_team){
 				array_push(friendly_bot_rows, bot_row);
+				if (bot_on_map) friendly_bot_count++;
 			}else if(bot_stats.Team == enemy_team){
 				array_push(enemy_bot_rows, bot_row);
+				if (bot_on_map) enemy_bot_count++;
 			}
 		}
 
@@ -119,7 +128,7 @@ if(show_stats){
 		}
 	}
 
-	var draw_scoreboard_section = function(_title, _rows, _top, _height, _row_height, _grid_width, _columns, _column_ratios){
+	var draw_scoreboard_section = function(_title, _rows, _top, _height, _row_height, _grid_width, _columns, _column_ratios, _bot_count, _has_player){
 		draw_set_font(set_font("GUI_grid"));
 		draw_text_outlined(x, _top, _title, MAIN_COLOR, c_black, 1);
 		var table_top = _top + _row_height;
@@ -136,7 +145,8 @@ if(show_stats){
 		draw_set_color(MAIN_COLOR);
 		draw_line(x, table_top, x + _grid_width, table_top);
 
-		var max_rows = max(1, floor((_height - _row_height * 2) / _row_height));
+		// V SP nechame pod tabulkou jeden radek pro pocet nezobrazenych botu.
+		var max_rows = max(1, floor((_height - _row_height * (IS_NET ? 2 : 3)) / _row_height));
 		for(var row = 0; row < min(array_length(_rows), max_rows); row++){
 			current_x = x;
 			var row_top = table_top + (row + 1) * _row_height;
@@ -161,10 +171,20 @@ if(show_stats){
 				current_x += width;
 			}
 		}
+		if (!IS_NET) {
+			var shown_rows = min(array_length(_rows), max_rows);
+			var shown_bots = 0;
+			for (var bot_row_index = _has_player ? 1 : 0; bot_row_index < shown_rows; bot_row_index++) {
+				if (_rows[bot_row_index][7]) shown_bots++;
+			}
+			var hidden_bots = max(0, _bot_count - shown_bots);
+			draw_text_outlined(x, table_top + (shown_rows + 1) * _row_height * 1.1,
+				tr("Other_bots") + ": " + string(hidden_bots), c_white, c_black, 1);
+		}
 	};
 
-	draw_scoreboard_section(friendly_title, local_rows, y, section_height, row_height, grid_width, columns, column_ratios);
-	draw_scoreboard_section(enemy_title, remote_rows, y + section_height, section_height, row_height, grid_width, columns, column_ratios);
+	draw_scoreboard_section(friendly_title, local_rows, y, section_height, row_height, grid_width, columns, column_ratios, friendly_bot_count, true);
+	draw_scoreboard_section(enemy_title, remote_rows, y + section_height, section_height, row_height, grid_width, columns, column_ratios, enemy_bot_count, false);
 	draw_set_alpha(1);
 }else if(type == "Respawn menu"){
 	
@@ -177,6 +197,7 @@ if(show_stats){
 	var cell_x = x;
 	var cell_y = y;
 	var Keys = ds_map_keys_to_array(global.local_player.HitMap);
+	if (!is_array(Keys)) Keys = [];
 	var Damages = array_create(ds_map_size(global.local_player.HitMap), -1);
 	var NumRows = ds_map_size(global.local_player.HitMap) + 1; // +1 for header row
 	
@@ -336,57 +357,6 @@ if(show_stats){
 			draw_text_outlined(text_x, text_y, text, c_white, c_black, 1);
 		}
 	}		
-	#endregion
-	
-	#endregion
-	
-}else if(type == "Armour description"){
-	 
-	#region Armour description
-	var rows = 1;
-	var columns = 2;
-	var cell_height = ITEM_CELL_HEIGHT * global.gui_scale;
-	var statTitles = [tr("Defense") + ": ", tr("Durability") + ": "];
-						
-	#region Draw grid
-	for (var i = 0; i < rows; i++) {
-		for (var j = 0; j < columns; j++) {
-			var cell_x = x + j * cell_width;
-			var cell_y = y + i * cell_height;
-			draw_set_color(MAIN_COLOR);
-			draw_rectangle(cell_x, cell_y, cell_x + cell_width, cell_y + cell_height, true);
-			draw_set_color(c_white);
-							
-			draw_set_font(set_font("GUI_grid"));
-			var Id = global.Inventory[#oDraw.var_slot, INDEX.slot_id];
-			var text = "";
-			var statIndex = ITEMSTATS.Defense + i * columns + j;
-			if (statIndex - ITEMSTATS.Defense <= array_length(statTitles)){
-								
-				#region Specific cases
-				switch(statIndex){
-										
-					case ITEMSTATS.BaseDurability:
-						text = 
-							statTitles[statIndex - ITEMSTATS.Defense] + 
-							string(global.Inventory[#oDraw.var_slot, INDEX.slot_durability]/global.ItemIndex[#Id, ITEMSTATS.BaseDurability]*100) +
-							" %";
-					break;
-					case ITEMSTATS.Defense:
-						text = 
-							statTitles[statIndex - ITEMSTATS.Defense] + 
-							string_format((1 - global.ItemIndex[# Id, ITEMSTATS.Defense]) * 100, 0, 1) +
-							" %";
-					break;
-				}
-				#endregion
-								
-			}
-			var text_x = cell_x + cell_width / 2 - string_width(text) / 2;
-			var text_y = cell_y + cell_height/2;
-			draw_text_outlined(text_x, text_y, text, c_white, c_black, 1);
-		}
-	}
 	#endregion
 	
 	#endregion

@@ -1,7 +1,7 @@
 event_inherited();
 timer = global.bomb_time;
 Visible = false;
-VisibilityTime = 10 * game_get_speed(gamespeed_fps);
+
 VisibilityTimer = 0;
 check_vis_time = 10;
 check_vis_timer = irandom_range(1, check_vis_time);

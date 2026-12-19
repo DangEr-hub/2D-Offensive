@@ -52,6 +52,7 @@ function create_grenade(PositionX, PositionY, ID, GrenadeSpeed, TargetX, TargetY
 		Direction: point_direction(PositionX, PositionY, TargetX, TargetY)
 	};
 	GrenadeObject.image_index = ID;
+	GrenadeObject.Visible = ObjectType == global.local_player; // Vlastni granat vidime hned, i mimo FOV.
 
 	if(IS_NET && instance_exists(oNetworkManager) && oNetworkManager.is_server){
 		GrenadeObject.network_id = compute_grenade_network_id();
@@ -97,7 +98,45 @@ function create_molotov_impact(PositionX, PositionY, Damage, ObjectType, ItemID,
 	return impact;
 }
 
+// Jen staticky otisk: zadny cekajici objekt ani opozdeny rozlet.
+function queue_particle_stain(stain) {
+	if (!global.DrawParticles || !instance_exists(oParticleSurface)) return;
+	with (oParticleSurface) {
+		if (array_length(pending_particle_stains) >= 128) return;
+		var nearby_stains = 0;
+		for (var stain_index = 0; stain_index < array_length(pending_particle_stains); stain_index++) {
+			var pending_stain = pending_particle_stains[stain_index];
+			// Krev, nabojnice a zasobniky si navzajem nevycerpaji mistni limit.
+			if (pending_stain.sprite == stain.sprite
+			&& point_distance(stain.pos_x, stain.pos_y, pending_stain.pos_x, pending_stain.pos_y) <= 64) nearby_stains++;
+		}
+		if (nearby_stains >= 8) return;
+		array_push(pending_particle_stains, stain);
+	}
+}
+
 function particle_create(Number, Friction, Angle, Sprite, Speed, AngleRandomness, Dir, ImageSpeed, CanStay, CanBounce, ImageIndex, pos, Alpha = 1, FadeAwayTime = 1, BlendColor = c_white, scale = 1){
+	// Treti prvek pozice je volitelna viditelnost; [x, y] znamena viditelny partikl.
+	var particle_visible = true;
+	if (array_length(pos) > 2) particle_visible = pos[2];
+	if (!particle_visible) {
+		if (CanStay) {
+			repeat (min(Number, 3)) {
+				queue_particle_stain({
+					pos_x: pos[0] + random_range(-12, 12),
+					pos_y: pos[1] + random_range(-12, 12),
+					sprite: Sprite,
+					frame: ImageIndex,
+					image_xscale: scale,
+					image_yscale: scale,
+					image_angle: Angle,
+					image_blend: BlendColor,
+					image_alpha: Alpha
+				});
+			}
+		}
+		return noone;
+	}
 	var created_particle = noone;
 	if(global.DrawParticles == true){
 		repeat(Number){
@@ -130,7 +169,7 @@ function create_remote_reload_particle(actor, item_id){
 	particle_create(1, 0.75, random(360), spr_AmmoType, random_range(10, 30),
 		random_range(-90, 90),
 		point_direction(actor.x, actor.y, actor.x + lengthdir_x(35, actor.RotationAngle - 90), actor.y + lengthdir_y(40, actor.RotationAngle - 90)),
-		0, true, true, global.ItemIndex[# item_id, ITEMSTATS.AmmoSpriteID], [actor.x, actor.y]);
+		0, true, true, global.ItemIndex[# item_id, ITEMSTATS.AmmoSpriteID], [actor.x, actor.y, actor.Visible]);
 }
 
 function create_wall_debris(particle_number, pos_x, pos_y, impact_color, impact_dir, can_stay){
@@ -234,6 +273,7 @@ function landmine_create(PositionX, PositionY, ItemID, ObjectType = id){
 	LandMine = instance_create_layer(PositionX, PositionY, "ItemsO", oLandMine);
 	LandMine.ImageIndex = global.ItemIndex[#ItemID, ITEMSTATS.BulletCasingID];
 	LandMine.image_index = LandMine.ImageIndex;
+	LandMine.Visible = ObjectType == global.local_player; // Vlastni mina neceka na vstup do FOV.
 	LandMine.stats = {
 		Owner_name: ObjectType.stats.Name,
 		Object: ObjectType,

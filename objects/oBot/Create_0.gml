@@ -5,6 +5,7 @@ network_visual_only = IS_NET && !oNetworkManager.is_server;
 if (network_visual_only && !network_replica) { instance_destroy(); exit; }
 if (!variable_instance_exists(id, "network_id")) network_id = -1;
 network_ready = false;
+network_spawn_sequence = -1; // Rozlisuje novy zivot pri zachovani stejneho network_id.
 network_sent_groups = array_create(7, undefined);
 network_group_sequences = array_create(7, -1);
 network_motion_sequence = -1;
@@ -21,7 +22,8 @@ predefined_primary = ITEM.None;
 predefined_secondary = ITEM.None;
 if (IS_NET) {
 	if (!network_visual_only && network_id < 256) network_id = oNetworkManager.next_bot_id++;
-	ds_map_set(oNetworkManager.bot_registry, network_id, id);
+	// Server registruje bota az v Alarm[0], po vycisteni registru v Room Start.
+	if (network_visual_only) ds_map_set(oNetworkManager.bot_registry, network_id, id);
 }
 event_inherited();
 br_phase = random(360);
@@ -64,7 +66,7 @@ EquippedLandMine = ITEM.None;
 stats = {};
 NearestDangerX = -1;
 NearestDangerY = -1;
-stats = create_enemy(88, [random_range(170, 200), random_range(70, 120)], irandom_range(25, 50), choose("John", "Joe", "Jorge de Guzman", "Lalo salamanca", "Elvis", "Stuart", "Lewis", "Tommy hilfiger", "Hector", "Cortez", "Rico", "Nico", "Leo"), 85);
+stats = create_enemy(88, [random_range(170, 200), random_range(70, 120)], irandom_range(25, 50), network_visual_only ? "" : global.bot_names[irandom(array_length(global.bot_names) - 1)], 85);
 stats.Max_health_points = stats.Health_points;
 stats.Max_stamina_points = stats.Stamina_points;
 
@@ -155,9 +157,9 @@ EquippedLandMineID = ITEM.None;
 LandMineAngle = random(360);
 EquippedLandMineTime = .25 * game_get_speed(gamespeed_fps);
 EquippedLandMineTimer = -1;
-LandMines = [3, 3, 3];
+LandMines = array_create(3, irandom(1));
 AccelX = 0;AccelY = 0;VelocityX = 0;VelocityY = 0;
-Grenades = [3, 3, 3, 3]; //HEGrenades, FlashGrenades, smokes, molotovs
+Grenades = array_create(4, irandom(2)); //HEGrenades, FlashGrenades, smokes, molotovs
 GrenadeObject = noone;
 check_chasing_timer = max(1, round(0.5 * game_get_speed(gamespeed_fps)));
 alarm[6] = 1;
@@ -174,42 +176,50 @@ enum EQUIPMENT_LEVEL {
 
 equipment_level = 0;
 alarm[0] = 3;
-var primary_weapons = [ITEM.None];
-var secondary_weapons = [];
-var knifes = [];
-for(var item_id = 1; item_id < ITEM.Total; item_id++){
-	if(global.ItemIndex[# item_id, ITEMSTATS.Type] != "Weapon"
-	|| global.ItemIndex[# item_id, ITEMSTATS.Cost] <= 0){
-		continue;
+// Klientska kopie dostane cele vybaveni prvnim BOT_FIELDS.ALL paketem.
+if (network_visual_only) {
+	ArmourID = ITEM.None;
+	HelmetID = ITEM.None;
+	ShieldID = ITEM.None;
+	ArmourDurability = [0, 0, 0];
+} else {
+	var primary_weapons = [ITEM.None];
+	var secondary_weapons = [];
+	var knifes = [];
+	for(var item_id = 1; item_id < ITEM.Total; item_id++){
+		if(global.ItemIndex[# item_id, ITEMSTATS.Type] != "Weapon"
+		|| global.ItemIndex[# item_id, ITEMSTATS.Cost] <= 0){
+			continue;
+		}
+
+		if(global.ItemIndex[# item_id, ITEMSTATS.WeaponType] == WEAPON_TYPE.PRIMARY){
+			array_push(primary_weapons, item_id);
+		}else if(global.ItemIndex[# item_id, ITEMSTATS.WeaponType] == WEAPON_TYPE.SECONDARY){
+			array_push(secondary_weapons, item_id);
+		}else if(global.ItemIndex[# item_id, ITEMSTATS.WeaponType] == WEAPON_TYPE.TERTIARY){
+			array_push(knifes, item_id);
+		}
 	}
 
-	if(global.ItemIndex[# item_id, ITEMSTATS.WeaponType] == WEAPON_TYPE.PRIMARY){
-		array_push(primary_weapons, item_id);
-	}else if(global.ItemIndex[# item_id, ITEMSTATS.WeaponType] == WEAPON_TYPE.SECONDARY){
-		array_push(secondary_weapons, item_id);
-	}else if(global.ItemIndex[# item_id, ITEMSTATS.WeaponType] == WEAPON_TYPE.TERTIARY){
-		array_push(knifes, item_id);
-	}
+	WeaponID[0] = primary_weapons[irandom(array_length(primary_weapons) - 1)];
+	WeaponID[1] = array_length(secondary_weapons) > 0
+		? secondary_weapons[irandom(array_length(secondary_weapons) - 1)]
+		: ITEM.None;
+	ArmourID = choose(ITEM.None, ITEM.KevlarVest);
+	HelmetID = choose(ITEM.None, ITEM.KevlarHelm);
+	ShieldID = ITEM.None;
+	Ammo[0] = global.ItemIndex[#WeaponID[0], ITEMSTATS.MaxAmmo];
+	ClipAmmo[0] = global.ItemIndex[#WeaponID[0], ITEMSTATS.ClipAmmo];
+	MaxAmmo[0] = global.ItemIndex[#WeaponID[0], ITEMSTATS.MaxAmmo];
+	Ammo[1] = global.ItemIndex[#WeaponID[1], ITEMSTATS.MaxAmmo];
+	ClipAmmo[1] = global.ItemIndex[#WeaponID[1], ITEMSTATS.ClipAmmo];
+	MaxAmmo[1] = global.ItemIndex[#WeaponID[1], ITEMSTATS.MaxAmmo];
+	ArmourDurability = [global.ItemIndex[#ArmourID, ITEMSTATS.BaseDurability], global.ItemIndex[#HelmetID, ITEMSTATS.BaseDurability], global.ItemIndex[# ShieldID, ITEMSTATS.BaseDurability]];		
+
+	WeaponID[2] = array_length(knifes) > 0
+		? knifes[irandom(array_length(knifes) - 1)]
+		: ITEM.None;
 }
-
-WeaponID[0] = primary_weapons[irandom(array_length(primary_weapons) - 1)];
-WeaponID[1] = array_length(secondary_weapons) > 0
-	? secondary_weapons[irandom(array_length(secondary_weapons) - 1)]
-	: ITEM.None;
-ArmourID = choose(ITEM.None, ITEM.KevlarVest, ITEM.MilitaryVest);
-HelmetID = choose(ITEM.None, ITEM.KevlarHelm, ITEM.MilitaryHelm);
-ShieldID = ITEM.None;
-Ammo[0] = global.ItemIndex[#WeaponID[0], ITEMSTATS.MaxAmmo];
-ClipAmmo[0] = global.ItemIndex[#WeaponID[0], ITEMSTATS.ClipAmmo];
-MaxAmmo[0] = global.ItemIndex[#WeaponID[0], ITEMSTATS.MaxAmmo];
-Ammo[1] = global.ItemIndex[#WeaponID[1], ITEMSTATS.MaxAmmo];
-ClipAmmo[1] = global.ItemIndex[#WeaponID[1], ITEMSTATS.ClipAmmo];
-MaxAmmo[1] = global.ItemIndex[#WeaponID[1], ITEMSTATS.MaxAmmo];
-ArmourDurability = [global.ItemIndex[#ArmourID, ITEMSTATS.BaseDurability], global.ItemIndex[#HelmetID, ITEMSTATS.BaseDurability], global.ItemIndex[# ShieldID, ITEMSTATS.BaseDurability]];		
-
-Weapon[2] = array_length(knifes) > 0
-	? knifes[irandom(array_length(knifes) - 1)]
-	: ITEM.None;
 
 
 
@@ -218,8 +228,9 @@ FlashedTimer = -1;
 FlashedTime = 7 * game_get_speed(gamespeed_fps);
 #endregion
 
-rank_ep = global.game_struct.Enemy_ep[global.game_struct.Current_game];
+rank_ep = IS_NET ? global.game_struct.Multi_ep : global.game_struct.Enemy_ep[global.game_struct.Current_game];
 stats.Rank_ep = rank_ep;
+stats.Rank_rd = IS_NET ? global.game_struct.Multi_rd : global.game_struct.Enemy_rd[global.game_struct.Current_game];
 rank_boost = get_rank_boost(rank_ep);
 rank_less = get_rank_less(rank_ep);
 cs_spread = 128 * rank_less;

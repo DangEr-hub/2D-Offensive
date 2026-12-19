@@ -1,7 +1,7 @@
-if(IS_NET) exit;
 if(!instance_exists(oDraw) || !oDraw.spectating || !instance_exists(oDraw.spectate_target)) exit;
-if(oDraw.spectate_target.stats.Team != global.local_player.stats.Team
-|| (instance_exists(oGameController) && oGameController.round_ended)) exit;
+if(oDraw.spectate_target.object_index != oBot || oDraw.spectate_target.stats.Health_points <= 0
+|| oDraw.spectate_target.stats.Team != global.local_player.stats.Team) exit;
+if (IS_NET ? oNetworkManager.round_resolved : (global.player_stats.Lifes > 0 || (instance_exists(oGameController) && oGameController.round_ended))) exit;
 
 draw_set_font(set_font("GUI_small"));
 var take_prompt = tr("Take") + " - [" + keycode_to_string(global.KeyBinds[| KEY.TakeBot]) + "]";

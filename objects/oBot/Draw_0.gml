@@ -1,5 +1,6 @@
 /// @description Insert description here
 // You can write your code in this editor
+if (network_visual_only && !network_ready) exit;
 image_alpha = point_in_grenade_smoke(x, y) ? 0.75 : 1;
 if (instance_exists(Weapon)) Weapon.image_alpha = image_alpha;
 if (instance_exists(Shield)) Shield.image_alpha = image_alpha;
@@ -13,6 +14,15 @@ if(stats.Health_points <= 0){
 	exit;
 }
 if(Visible == true){
+	if (healing) {
+		// Stejny offset v ruce jako u hrace; v prone je ruka dale od stredu tela.
+		var item_offset_x = 40;
+		var item_offset_y = -10;
+		if (State == STATES.Prone) { item_offset_x = 100; item_offset_y = -3; }
+		var item_pos_x = x + lengthdir_x(item_offset_x, RotationAngle) - lengthdir_y(item_offset_y, RotationAngle);
+		var item_pos_y = y + lengthdir_y(item_offset_x, RotationAngle) + lengthdir_x(item_offset_y, RotationAngle);
+		draw_sprite_ext(spr_Items, ITEM.HealingKit, item_pos_x, item_pos_y, 1, 1, RotationAngle, c_white, image_alpha);
+	}
 	if(State != STATES.MACHINE_GUN && State != STATES.Shielding) with(Weapon){
 		var owner_can_draw = instance_exists(Owner) && Owner.stats.Health_points > 0;
 
@@ -39,7 +49,7 @@ if(Visible == true){
 		}
 	}
 	
-	if(State != STATES.MACHINE_GUN && WeaponID[WeaponPositionID] != ITEM.None && Weapon.Visible
+	if(instance_exists(Weapon) && State != STATES.MACHINE_GUN && WeaponID[WeaponPositionID] != ITEM.None && Weapon.Visible
 	&& EquippedGrenadeTimer == -1 && EquippedLandMineTimer == -1){
 		draw_weapon_attachments(
 			Weapon, WeaponDistance,

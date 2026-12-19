@@ -77,10 +77,9 @@ function WeaponStats(){
 }
 
 
-function ArmourStats(ID, Name, Defense, Cost){
+function ArmourStats(ID, Name, Cost){
 	ItemID = ID;
 	global.ItemIndex[#ItemID, ITEMSTATS.Name] = Name;
-	global.ItemIndex[#ItemID, ITEMSTATS.Defense] = Defense;
 	global.ItemIndex[#ItemID, ITEMSTATS.Cost] = Cost;
 	global.ItemIndex[# ItemID, ITEMSTATS.WeaponType] = -1;
 }

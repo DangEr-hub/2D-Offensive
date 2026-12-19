@@ -1,4 +1,5 @@
 /* Step */
+if (network_visual_only && !network_ready) exit;
 event_inherited();
 
 #region Respiratory effect
@@ -70,90 +71,98 @@ if(stats.Health_points <= 0){
 	instance_destroy(LegHB);
 	instance_destroy(Legs);
 	if (!IS_NET) drop_experience(1, xp_value, x, y, sprite_width/4);
-	if(WeaponID[drop_weapon_slot] != ITEM.None && percent_chance(5)){
-		ItemDrop(
-			WeaponID[drop_weapon_slot], 
-			x + lengthdir_x(WeaponDistance, RotationAngle), 
-			y + lengthdir_y(WeaponDistance, RotationAngle), 
-			Ammo[drop_weapon_slot],
-			ClipAmmo[drop_weapon_slot],
-			0,
-			1,
-			attachments[drop_weapon_slot][ATTACHMENTS.scope],
-			attachments[drop_weapon_slot][ATTACHMENTS.barrel],
-			attachments[drop_weapon_slot][ATTACHMENTS.grip],
-			attachments[drop_weapon_slot][ATTACHMENTS.suppressor]
-		);
-	}
-	if(ArmourID != ITEM.None){
-		if(percent_chance(5)){
+	if (IS_NET) {
+		var carried_items = get_death_drop_items(id);
+		for (var carried_index = 0; carried_index < array_length(carried_items); carried_index++) {
+			var carried = carried_items[carried_index];
+			ItemDrop(carried[1], x, y, carried[2], carried[3], carried[4], carried[5], carried[6], carried[7], carried[8], carried[9]);
+		}
+	} else {
+		if(WeaponID[drop_weapon_slot] != ITEM.None && percent_chance(5)){
 			ItemDrop(
-				ArmourID, 
-				random_range(x - sprite_width/4, x + sprite_width/4), 
-				random_range(y - sprite_height/4, y + sprite_height/4), 
-				0, 
+				WeaponID[drop_weapon_slot], 
+				x + lengthdir_x(WeaponDistance, RotationAngle), 
+				y + lengthdir_y(WeaponDistance, RotationAngle), 
+				Ammo[drop_weapon_slot],
+				ClipAmmo[drop_weapon_slot],
 				0,
-				ArmourDurability[0]
+				1,
+				attachments[drop_weapon_slot][ATTACHMENTS.scope],
+				attachments[drop_weapon_slot][ATTACHMENTS.barrel],
+				attachments[drop_weapon_slot][ATTACHMENTS.grip],
+				attachments[drop_weapon_slot][ATTACHMENTS.suppressor]
 			);
 		}
-	}
-	if(HelmetID != ITEM.None){
-		if(percent_chance(5)){
-			ItemDrop(
-				HelmetID, 
-				random_range(x - sprite_width/4, x + sprite_width/4), 
-				random_range(y - sprite_height/4, y + sprite_height/4), 
-				0, 
-				0,
-				ArmourDurability[1]
-			);
-		}
-	}
-	if(has_defuse_kit && percent_chance(50)){
-		ItemDrop(
-			ITEM.defuse_kit,
-			random_range(x - sprite_width/4, x + sprite_width/4),
-			random_range(y - sprite_height/4, y + sprite_height/4)
-		);
-	}
-
-	if(percent_chance(10)){
-		var drop_items = [
-			{item:	ITEM.dilatation_pill, weight: 35},
-			{item:	ITEM.adrenaline, weight: 15},
-			{item:	ITEM.steroids, weight: 15},
-			{item:	ITEM.low_cal_box, weight: 50},
-			{item:	ITEM.gauge_box, weight: 35},
-			{item:	ITEM.med_cal_box, weight: 25},
-			{item:	ITEM.high_cal_box, weight: 15}
-		];
-
-		var weight_sum = 0;
-		for (var i = 0; i < array_length(drop_items); i++) {
-		    weight_sum += drop_items[i].weight;
-		}
-
-		var roll = random(weight_sum);
-		var chosen_item = noone;
-		var current_tally = 0;
-
-		for (var i = 0; i < array_length(drop_items); i++) {
-		    current_tally += drop_items[i].weight;
-		    if (roll <= current_tally) {
-		        chosen_item = drop_items[i].item;
-		        break;
-		    }
-		}
-	
-		ItemDrop(chosen_item, random_range(x - sprite_width/4, x + sprite_width/4), random_range(y - sprite_height/4, y + sprite_height/4));
-	}
-	
-	
-	var gnd_id = [ITEM.HEGrenade, ITEM.flashbang, ITEM.smoke, ITEM.molotov];
-	for(var i = 0; i < array_length(Grenades); i ++){
-		if(Grenades[i] > 0){
+		if(ArmourID != ITEM.None){
 			if(percent_chance(5)){
-				ItemDrop(gnd_id[i],  random_range(x - sprite_width/4, x + sprite_width/4), random_range(y - sprite_height/4, y + sprite_height/4));	
+				ItemDrop(
+					ArmourID, 
+					random_range(x - sprite_width/4, x + sprite_width/4), 
+					random_range(y - sprite_height/4, y + sprite_height/4), 
+					0, 
+					0,
+					ArmourDurability[0]
+				);
+			}
+		}
+		if(HelmetID != ITEM.None){
+			if(percent_chance(5)){
+				ItemDrop(
+					HelmetID, 
+					random_range(x - sprite_width/4, x + sprite_width/4), 
+					random_range(y - sprite_height/4, y + sprite_height/4), 
+					0, 
+					0,
+					ArmourDurability[1]
+				);
+			}
+		}
+		if(has_defuse_kit && percent_chance(50)){
+			ItemDrop(
+				ITEM.defuse_kit,
+				random_range(x - sprite_width/4, x + sprite_width/4),
+				random_range(y - sprite_height/4, y + sprite_height/4)
+			);
+		}
+
+		if(percent_chance(10) && !IS_NET){
+			var drop_items = [
+				{item:	ITEM.dilatation_pill, weight: 35},
+				{item:	ITEM.adrenaline, weight: 15},
+				{item:	ITEM.steroids, weight: 15},
+				{item:	ITEM.low_cal_box, weight: 50},
+				{item:	ITEM.gauge_box, weight: 35},
+				{item:	ITEM.med_cal_box, weight: 25},
+				{item:	ITEM.high_cal_box, weight: 15}
+			];
+
+			var weight_sum = 0;
+			for (var i = 0; i < array_length(drop_items); i++) {
+			    weight_sum += drop_items[i].weight;
+			}
+
+			var roll = random(weight_sum);
+			var chosen_item = noone;
+			var current_tally = 0;
+
+			for (var i = 0; i < array_length(drop_items); i++) {
+			    current_tally += drop_items[i].weight;
+			    if (roll <= current_tally) {
+			        chosen_item = drop_items[i].item;
+			        break;
+			    }
+			}
+		
+			ItemDrop(chosen_item, random_range(x - sprite_width/4, x + sprite_width/4), random_range(y - sprite_height/4, y + sprite_height/4));
+		}
+		
+		
+		var gnd_id = [ITEM.HEGrenade, ITEM.flashbang, ITEM.smoke, ITEM.molotov];
+		for(var i = 0; i < array_length(Grenades); i ++){
+			if(Grenades[i] > 0){
+				if(percent_chance(5)){
+					ItemDrop(gnd_id[i],  random_range(x - sprite_width/4, x + sprite_width/4), random_range(y - sprite_height/4, y + sprite_height/4));	
+				}
 			}
 		}
 	}
@@ -230,7 +239,7 @@ if(healing == true){
 	healing_time += global.time_step;
 }
 if(healing_time >= global.ItemIndex[#ITEM.HealingKit, ITEMSTATS.ReloadSpeed]){
-	damage_indicator("+" + string(global.ItemIndex[#ITEM.HealingKit, ITEMSTATS.Damage]), x, y - 30, c_green, spr_Icons, ICON.health);
+	if (Visible) damage_indicator("+" + string(global.ItemIndex[#ITEM.HealingKit, ITEMSTATS.Damage]), x, y - 30, c_green, spr_Icons, ICON.health);
 	healing = false;
 	CanShoot = true;
 	stats.Health_points += global.ItemIndex[#ITEM.HealingKit, ITEMSTATS.Damage];
@@ -1057,7 +1066,7 @@ if(Reloading && reload_timer <= 0){
 #endregion
 
 #region Flashlight
-if(FlashLight != undefined){
+if(is_struct(FlashLight)){
 	FlashLightX = headshot_x;
 	FlashLightY = headshot_y;
 	FlashLight.angle = RotationAngle;
@@ -1066,9 +1075,7 @@ if(FlashLight != undefined){
 	Weapon.FlashLightX = FlashLightX;
 	Weapon.FlashLightY = FlashLightY;
 		
-	if(FlashLight.visible != Visible){
-		FlashLight.visible = Visible;
-	}
+	FlashLight.visible = false;
 }
 #endregion
 

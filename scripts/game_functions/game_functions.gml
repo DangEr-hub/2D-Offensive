@@ -138,14 +138,34 @@ function collision_triangle_init(size=256)
     return true;
 }
 
+/// Vola se v kontextu pozorovaneho objektu. Uhel je polovina celeho FOV.
+/// Dosah neni omezen; zdi a kour kontroluje volajici kod samostatne.
+function object_in_fov(observer, half_angle = global.fov) {
+	if (!instance_exists(observer)) return false;
+	var target_angle = point_direction(observer.x, observer.y, x, y);
+	return abs(angle_difference(target_angle, observer.RotationAngle)) <= half_angle;
+}
+
+// Respektuje strechy odkryte lokalnim hracem, vcetne prekryvajicich se strech.
+function position_under_visible_roof(pos_x, pos_y) {
+	for (var roof_index = 0; roof_index < instance_number(oRoof); roof_index++) {
+		var roof = instance_find(oRoof, roof_index);
+		if (roof.visible && roof.image_alpha > 0 && position_meeting(pos_x, pos_y, roof)) return true;
+	}
+	return false;
+}
+
 function get_weapon_muzzle_distance(weapon_sprite, weapon_frame) {
 	if(weapon_frame == 0) return 0;
 	var uvs = sprite_get_uvs(weapon_sprite, weapon_frame);
-	// The cropped frame ends at the muzzle; measure it from the sprite origin.
 	return max(0, uvs[4] + round(uvs[6] * sprite_get_width(weapon_sprite)) - sprite_get_xoffset(weapon_sprite));
 }
 
 function get_weapon_price_weight(item_id, equipment_level) {
+	// Prvni kolo: pouze pistole a pripadne MAC11, zadna jina primarni zbran.
+	if (equipment_level == EQUIPMENT_LEVEL.FIRST
+	&& global.ItemIndex[# item_id, ITEMSTATS.WeaponType] == WEAPON_TYPE.PRIMARY
+	&& item_id != ITEM.MAC11) return 0;
     var price = global.ItemIndex[# item_id, ITEMSTATS.Cost];
     if (price <= 0) { return 0; }
 
@@ -378,6 +398,8 @@ function create_haze_effect(pos_x, pos_y, haze_timer, haze_follow_object, haze_t
 }
 
 function buy_item(ItemID){
+	if (item_buy_locked(ItemID)) return;
+	if (IS_NET && (oNetworkManager.round_resolved || oDraw.buy_time <= 0 || !instance_exists(global.local_player) || global.local_player.stats.Health_points <= 0)) return;
 	if (ItemID == ITEM.Bomb && global.local_player.stats.Team != TEAM.TERRORIST) return;
 	if(global.player_stats.Money >= global.ItemIndex[#ItemID, ITEMSTATS.Cost] && !is_inventory_full(ItemID) && (IS_NET || global.ItemIndex[#ItemID, ITEMSTATS.is_locked] == false)){
 		if(IS_NET && instance_exists(oNetworkManager) && !oNetworkManager.is_server){
@@ -390,10 +412,12 @@ function buy_item(ItemID){
 		}
 		global.player_stats.Money -= global.ItemIndex[#ItemID, ITEMSTATS.Cost];
 		if(IS_NET && instance_exists(oNetworkManager) && oNetworkManager.is_server){
+			server_record_item_purchase(oNetworkManager.my_pid, ItemID);
 			var host_stats = ds_map_find_value(oNetworkManager.player_stats, oNetworkManager.my_pid);
 			if(!is_undefined(host_stats)) ds_map_set(host_stats, "Money", global.player_stats.Money);
 			send_stats_broadcast();
 		}
+		if (!IS_NET && ItemID == ITEM.Bomb) oGameController.bomb_bought = true;
 		grant_bought_item(ItemID);
 	}
 }
@@ -435,6 +459,9 @@ function create_bullet_tracer(pos, shot_pos, BulletImage, item_dir_spd_dist, Bul
 		BulletDamage *= STEROIDS_MOD;
 	}
 	var bullet_tracer = instance_create_layer(pos[0], pos[1], "ItemsO", oBulletTracer);
+	// Strelu odhaluje viditelny strelec; strepiny skutecny zdroj exploze (granat/mina), ne jeho vlastnik.
+	var tracer_emitter = explosion ? id : BulletObject;
+	bullet_tracer.Visible = instance_exists(tracer_emitter) && variable_instance_exists(tracer_emitter, "Visible") && tracer_emitter.Visible;
 	var bullet_x = shot_pos[0];
 	var bullet_y = shot_pos[1];
 	
@@ -504,6 +531,7 @@ function create_bullet_tracer(pos, shot_pos, BulletImage, item_dir_spd_dist, Bul
 		image_index = BulletImage;
 		image_angle = item_dir_spd_dist[1];
 		LightObject = new BulbLight(oLightRenderer.lighting, sLightTracer, 0, x, y); 
+		LightObject.visible = Visible;
 		LightObject.angle = item_dir_spd_dist[1];
 		LightObject.castShadows = false;
 		move_towards_point(shot_pos[0], shot_pos[1], item_dir_spd_dist[2]);	
@@ -987,25 +1015,29 @@ function create_shooting_effects(shooter, weapon_id){
 	with(shooter){
 		
 		#region Create smoke effect
-		create_fog(muzzle_flash_x, muzzle_flash_y, 20, RotationAngle - 180, 5, 5, 10, .1, .75,
-			clamp(global.ItemIndex[# weapon_id, ITEMSTATS.ShootTimer], 10, 30),
-			[lengthdir_x(5, RotationAngle - 180), lengthdir_y(5, RotationAngle - 180), true]
-		);
+		// Visible zahrnuje i dobihajici visibility timer; rozhoduje pohled tohoto klienta.
+		if (Visible) {
+			create_fog(muzzle_flash_x, muzzle_flash_y, 20, RotationAngle - 180, 5, 5, 10, .1, .75,
+				clamp(global.ItemIndex[# weapon_id, ITEMSTATS.ShootTimer], 10, 30),
+				[lengthdir_x(5, RotationAngle - 180), lengthdir_y(5, RotationAngle - 180), true]
+			);
+		}
 		#endregion
 		
 						
 		#region Create bullet casing
 		if(global.ItemIndex[#weapon_id, ITEMSTATS.BulletCasingID] != -1){
 			particle_create(global.ItemIndex[#weapon_id, ITEMSTATS.Bullets], 0.75, random(360), spr_BulletCasing, random_range(10, 30),
-			0, RotationAngle - 180, 0, true, true, global.ItemIndex[#weapon_id, ITEMSTATS.BulletCasingID], [x, y], 1, 60);
+			0, RotationAngle - 180, 0, true, true, global.ItemIndex[#weapon_id, ITEMSTATS.BulletCasingID], [x, y, Visible], 1, 60);
 		}
 		#endregion
 				
 		#region Create flash effect
-		if(stats.Health_points > 0 && instance_exists(oLightRenderer)){
+		if(Visible && stats.Health_points > 0 && instance_exists(oLightRenderer)){
 			if(flash_effect_timer == -1){
 				flash_effect_timer = round(global.ItemIndex[#weapon_id, ITEMSTATS.ShootTimer] * 2);
 				MuzzleFlashLight = new BulbLight(oLightRenderer.lighting, sLightTorch, 0, muzzle_flash_x, muzzle_flash_y);
+				MuzzleFlashLight.visible = Visible;
 				MuzzleFlashLight.angle = RotationAngle;
 				MuzzleFlashLight.alpha = FLASHLIGHT_ALPHA * 2;
 				MuzzleFlashLight.blend = c_red;
@@ -1013,7 +1045,7 @@ function create_shooting_effects(shooter, weapon_id){
 		}
 		#endregion	
 		
-		if(instance_exists(oParticleSystem)){
+		if(Visible && instance_exists(oParticleSystem)){
 			part_type_size(oParticleSystem.Spark, .05, .1,0,.1);
 			part_particles_create(global.ParticleSystem, muzzle_flash_x, muzzle_flash_y, oParticleSystem.Spark, global.ItemIndex[# weapon_id, ITEMSTATS.Damage]/5);
 			part_type_size(oParticleSystem.Spark, .1,.25,0,.1)
@@ -1025,8 +1057,8 @@ function create_shooting_effects(shooter, weapon_id){
 function player_shooting(){
 	oCrosshair.recoil_pending = true;
 	
-	if(global.ranked_game == true
-	&& global.ItemIndex[#wpn_id, ITEMSTATS.WeaponTypeClass] != WEAPON_CLASS.MISSILE){
+	if(global.ItemIndex[#wpn_id, ITEMSTATS.WeaponTypeClass] != WEAPON_CLASS.MISSILE
+	&& global.ItemIndex[#wpn_id, ITEMSTATS.WeaponTypeClass] != WEAPON_CLASS.KNIFE){
 		var projectiles_fired = max(1, global.ItemIndex[#wpn_id, ITEMSTATS.Bullets]);
 		global.player_stats.All_shots += projectiles_fired;
 		oGameController.all_shots += projectiles_fired;
@@ -1225,10 +1257,14 @@ function inaccuracy_formula(WID, ObjectType){
 				behind_smoke_inaccuracy = 5 * smoke_number + 1;
 				ds_list_destroy(smoke_list);
 
-				if(point_in_grenade_smoke(ObjectType.ChasingObject.x, ObjectType.ChasingObject.y)){
-					InSmokeInaccuracy = 8;
-				}else if(ObjectType.ChasingObject.hidden == true){
-					InSmokeInaccuracy = 5;
+				var chasing_target = ObjectType.ChasingObject;
+				if (instance_exists(chasing_target)) {
+					if (point_in_grenade_smoke(chasing_target.x, chasing_target.y)) {
+						InSmokeInaccuracy = 8;
+					} else if (variable_instance_exists(chasing_target, "hidden") && chasing_target.hidden) {
+						// Tank muze byt take cilem, ale nema promennou hidden.
+						InSmokeInaccuracy = 5;
+					}
 				}
 			
 				if(ObjectType.Flashed == true){
@@ -1381,6 +1417,7 @@ function array_shift_left(array, new_value) {
 }
 	
 function drop_experience(number, value, xx, yy, position_range){
+	if (IS_NET) return;
 	for(var i=0;i<number;i++){
 		var random_x = random_range(xx - position_range, xx + position_range);
 		var random_y = random_range(yy - position_range, yy + position_range);
@@ -1410,6 +1447,7 @@ function create_enemy(EnemyBaseHP, EnemyPhysical, EnemyAge, EnemyName, EnemyBase
     var Stamina = round((EnemyBaseStamina + height * 0.025 + weight * 0.04) * age_multiplier);
     var Health = round((EnemyBaseHP + height * 0.025 + weight * 0.04) * age_multiplier);
 
+    if (IS_NET) { Health = 100; Stamina = 100; }
     var enemy_struct = {
         Health_points: Health,
         Height: height,
@@ -1425,12 +1463,14 @@ function create_enemy(EnemyBaseHP, EnemyPhysical, EnemyAge, EnemyName, EnemyBase
 }
 
 function create_player(PlayerHP, PlayerStamina, PlayerName, PlayerTeam){
+	if (IS_NET) { PlayerHP = 100; PlayerStamina = 100; }
     var player_struct = {
 		Name: PlayerName,
         Health_points: PlayerHP,
 		Max_health_points: PlayerHP,
 		Damage_health_points: PlayerHP,
 		Stamina_points: PlayerStamina,
+		Max_stamina_points: PlayerStamina,
 		Damage_stamina_points: PlayerStamina,
 		Team: PlayerTeam,
 		Kills: 0,

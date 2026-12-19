@@ -3,6 +3,7 @@ shutdown_gc_pending = false;
 mouse_pressed = array_create(max(mb_left, mb_right, mb_middle) + 1, false);
 mouse_next_press_ms = array_create(array_length(mouse_pressed), 0);
 
+
 application_surface_draw_enable(false);
 draw_texture_flush();
 decor_n = irandom_range(50, 100);
@@ -19,6 +20,9 @@ KilledByWeapon = "Nothing";
 KilledByName = "No one";
 var_slot = 0;
 item_description = "";
+money_x = 0;
+money_y = 0;
+money_pos = 0;
 Pick = "[" + string(keycode_to_string(global.KeyBinds[| KEY.PickUp])) + "]";
 HUDShift = 16;
 buy_time = 0;
@@ -257,6 +261,7 @@ ViewH = camera_get_view_height(CAM);
 ViewX = camera_get_view_x(CAM);
 ViewY = camera_get_view_y(CAM);
 shader_bloom_blend = shd_BloomBlend;
+u_scene_texel_size = shader_get_uniform(shader_bloom_blend, "scene_texel_size");
 u_bloom_intensity = shader_get_uniform(shader_bloom_blend, "bloom_intensity");
 u_bloom_darken = shader_get_uniform(shader_bloom_blend, "bloom_darken");
 u_bloom_saturation = shader_get_uniform(shader_bloom_blend, "bloom_saturation");

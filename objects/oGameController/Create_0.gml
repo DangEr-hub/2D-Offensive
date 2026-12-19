@@ -21,6 +21,7 @@ round_ended = false;
 round_result_processed = false;
 next_round_requested = false;
 round_start_money = global.player_stats.Money;
+bomb_bought = false;
 bot_spawn_position = [0, 0];
 
 /// @description Round economy controller
@@ -67,9 +68,11 @@ resolve_round = function(winning_team) {
 	if (!IS_NET) {
 		var local_player = global.local_player;
 		if (instance_exists(local_player)) {
-			global.player_stats.Money += local_player.stats.Team == winning_team
+			var reward = local_player.stats.Team == winning_team
 				? win_reward
 				: loss_reward;
+			global.player_stats.Money += reward;
+			damage_indicator("+ " + string(reward), oDraw.money_pos.xx, oDraw.money_pos.yy, MAIN_COLOR, spr_Coin, 0);					
 		}
 
 		for(var bot_index = 0; bot_index < array_length(global.BotMatchStats); bot_index++){
@@ -106,15 +109,21 @@ resolve_round = function(winning_team) {
 				: ROUND_STARTING_MONEY;
 			var reward = player_team == winning_team ? win_reward : loss_reward;
 			ds_map_set(player_stats, "Money", current_money + reward);
+			var round_reward = max(0, ds_map_find_value(player_stats, "Money") - current_money);
+			ds_map_set(player_stats, "Round_reward", server_player_stat_value(player_stats, "Round_reward") + round_reward);
 
 			if (pid == oNetworkManager.my_pid) {
 				global.player_stats.Money = current_money + reward;
+				if (round_reward > 0 && instance_exists(oDraw) && is_struct(oDraw.money_pos)) {
+					damage_indicator("+ " + string(round_reward), oDraw.money_pos.xx, oDraw.money_pos.yy, MAIN_COLOR, spr_Coin, 0);
+				}
 			}
 		}
 
 		pid = ds_map_find_next(oNetworkManager.player_states, pid);
 	}
 
+	send_stats_broadcast();
 	return true;
 };
 

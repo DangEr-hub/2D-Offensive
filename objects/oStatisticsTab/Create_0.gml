@@ -167,6 +167,11 @@ with(zui_create(level_x + string_width(" ") + string_width(stamina_string), cont
 	caption = other.bonus_stamina_string;
 }
 
+with(zui_create(level_x, content_title_y + text_gap * 5, objUILabel)){
+	color = c_white;
+	caption = "(" + tr("Singleplayer_only") + ")";
+}
+
 stamina_plot_x = level_x + stamina_row_width + control_gap;
 stamina_plot_y = content_title_y + text_gap * 4 - (plot_button_height - label_height) * .5;
 with(zui_create(stamina_plot_x, stamina_plot_y, objUIButton)){
@@ -182,103 +187,98 @@ with(zui_create(stamina_plot_x, stamina_plot_y, objUIButton)){
 var statistics_x = content_left + column_width;
 with(zui_create(statistics_x, content_title_y, objUILabel)){
 	color = MAIN_COLOR;
-	caption = "Statistics";
+	caption = tr("Statistics");
 }
 
 with(zui_create(statistics_x, content_title_y + text_gap, objUILabel)){
 	icon_sprite_index = spr_Icons;
 	icon_image_index = ICON.kills;
 	color = c_white;
-	caption = "Kills: " + string(global.player_stats.Kills);
+	caption = tr("Kills") + " (B/P/O): " + string(global.player_stats.Bot_Kills) + "/" + string(global.player_stats.Player_Kills) + "/" + string(global.player_stats.Other_Kills);
 }
 
 with(zui_create(statistics_x, content_title_y + text_gap * 2, objUILabel)){
 	icon_sprite_index = spr_Icons;
 	icon_image_index = ICON.assists;
 	color = c_white;
-	caption = "Assists: " + string(global.player_stats.Assists);
+	caption = tr("Assists") + " (B/P/O): " + string(global.player_stats.Bot_Assists) + "/" + string(global.player_stats.Player_Assists) + "/" + string(global.player_stats.Other_Assists);
 }
 
 with(zui_create(statistics_x, content_title_y + text_gap * 3, objUILabel)){
 	icon_sprite_index = spr_Icons;
 	icon_image_index = ICON.deaths;
 	color = c_dkgray;
-	caption = "Deaths: " + string(global.player_stats.Deaths);
-}
-
-kd_ratio_color = c_green;
-if(global.player_stats.Get_KD() < 1 && global.player_stats.Get_KD() > 0){
-	kd_ratio_color = c_red;
+	caption = tr("Deaths") + " (B/P/O): " + string(global.player_stats.Bot_Deaths) + "/" + string(global.player_stats.Player_Deaths) + "/" + string(global.player_stats.Other_Deaths);
 }
 
 with(zui_create(statistics_x, content_title_y + text_gap * 4, objUILabel)){
 	icon_sprite_index = spr_Icons;
 	icon_image_index = ICON.kd;
-	color = other.kd_ratio_color;
-	caption = "K/D ratio: " + string(global.player_stats.Get_KD());
+	color = c_white;
+	caption = "K/D (B/P): " + string_format(global.player_stats.Get_KD(false), 0, 2) + "/" + string_format(global.player_stats.Get_KD(true), 0, 2);
 }
 
 with(zui_create(statistics_x, content_title_y + text_gap * 5, objUILabel)){
 	icon_sprite_index = spr_Icons;
 	icon_image_index = ICON.headshot_percentage;
 	color = c_white;
-	caption = "Headshot percentage: " + string(global.player_stats.Get_headshot_percentage()) + " %";
+	caption = tr("Headshot_percentage") + " (B/P): " + string_format(global.player_stats.Get_headshot_percentage(false), 0, 1) + "/" + string_format(global.player_stats.Get_headshot_percentage(true), 0, 1) + " %";
 }
 
 with(zui_create(statistics_x, content_title_y + text_gap * 6, objUILabel)){
 	icon_sprite_index = spr_Icons;
 	icon_image_index = ICON.headshot_percentage;
 	color = c_white;
-	caption = "Headshots: " + string(global.player_stats.Headshots);
+	caption = tr("Headshots") + " (B/P): " + string(global.player_stats.Bot_Headshots) + "/" + string(global.player_stats.Player_Headshots);
 }
 
 with(zui_create(statistics_x, content_title_y + text_gap * 7, objUILabel)){
 	icon_sprite_index = spr_Icons;
 	icon_image_index = ICON.headshot_percentage;
 	color = c_white;
-	caption = "Headshot hits: " + string(global.player_stats.Headshot_hits);
+	caption = tr("Headshot_hits") + " (B/P): " + string(global.player_stats.Bot_Headshot_hits) + "/" + string(global.player_stats.Player_Headshot_hits);
 }
 
 with(zui_create(statistics_x, content_title_y + text_gap * 8, objUILabel)){
 	icon_sprite_index = spr_Icons;
 	icon_image_index = ICON.headshot_percentage;
 	color = c_white;
-	caption = "Headhit percentage: " + string_format(global.player_stats.Get_headhit_percentage(), 0, 1) + " %";
+	caption = tr("Headhit_percentage") + " (B/P): " + string_format(global.player_stats.Get_headhit_percentage(false), 0, 1) + "/" + string_format(global.player_stats.Get_headhit_percentage(true), 0, 1) + " %";
 }
 
 with(zui_create(statistics_x, content_title_y + text_gap * 9, objUILabel)){
 	icon_sprite_index = spr_Icons;
 	icon_image_index = ICON.accuracy;
 	color = c_white;
-	caption = "Accuracy: " + string_format(global.player_stats.Get_accuracy(), 0, 1) + "%";
+	caption = tr("Accuracy") + ": " + string_format(global.player_stats.Get_accuracy(), 0, 1) + "%";
 }
 
 with(zui_create(statistics_x, content_title_y + text_gap * 10, objUILabel)){
 	icon_sprite_index = spr_Icons;
 	icon_image_index = ICON.game;
 	color = c_white;
-	caption = "Finished games: " + string(global.game_struct.Played_games);
+	caption = tr("Finished_games") + " (SP/MP): " + string(global.game_struct.Played_games) + "/" + string(global.game_struct.Multi_history.Played_games);
 }
 
 with(zui_create(statistics_x, content_title_y + text_gap * 11, objUILabel)){
 	icon_sprite_index = spr_Icons;
 	icon_image_index = ICON.won_game;
 	color = c_white;
-	caption = "Won games: " + string(global.game_struct.Won_games);
+	caption = tr("Won_games") + " (SP/MP): " + string(global.game_struct.Won_games) + "/" + string(global.game_struct.Multi_history.Won_games);
 }
 
 with(zui_create(statistics_x, content_title_y + text_gap * 12, objUILabel)){
 	icon_sprite_index = spr_Icons;
 	icon_image_index = ICON.lost_game;
 	color = c_white;
-	caption = "Lost games: " + string(global.game_struct.Lost_games);
+	caption = tr("Lost_games") + " (SP/MP): " + string(global.game_struct.Lost_games) + "/" + string(global.game_struct.Multi_history.Lost_games);
 }
 
 with(zui_create(statistics_x, content_title_y + text_gap * 13, objUILabel)){
 	icon_sprite_index = spr_Icons;
 	icon_image_index = ICON.tied_game;
 	color = c_white;
-	caption = "Tied games: " + string(global.game_struct.Tied_games);
+	caption = tr("Tied_games") + " (SP/MP): " + string(global.game_struct.Tied_games) + "/" + string(global.game_struct.Multi_history.Tied_games);
 }
 
 #endregion
@@ -303,6 +303,6 @@ with(zui_create(content_left, zui_get_height() - 32, objUIButton)){
 }
 
 with(zui_create(0, 0, objUIWindowCaption)){
-	caption = "Statistics";
+	caption = tr("Statistics");
 	draggable = 1;
 }

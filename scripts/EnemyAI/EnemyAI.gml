@@ -299,29 +299,13 @@ function bot_bullet_create(DangerShotX, DangerShotY){
 }
 
 function check_enemy_rotation(EnemyObject, ChasingObject){
-	// return true - enemy vidí chasing object
-	// return false - enemy nevidí chasing object
-	
-	if!(instance_exists(ChasingObject)){
-		return;
-	}
-    var rotation = false;
-    var enemy_x = EnemyObject.x;
-    var enemy_y = EnemyObject.y;
-        
-    var angle_to_target = point_direction(enemy_x, enemy_y, ChasingObject.x, ChasingObject.y);
-    var angle_diff = angle_to_target - EnemyObject.RotationAngle;
-    angle_diff = angle_diff % 360;
-    if (angle_diff > 180) angle_diff -= 360;
-    if (angle_diff < -180) angle_diff += 360;
-
-    if (angle_diff > -100 && angle_diff < 100) {
-        rotation = true;
-    }	
-	
-	return rotation;
+	if (!instance_exists(EnemyObject) || !instance_exists(ChasingObject)) return false;
+	var target_in_fov = false;
+	// AI ponechava sve puvodni periferne videni +/-100 stupnu.
+	with (ChasingObject) target_in_fov = object_in_fov(EnemyObject, 100);
+	return target_in_fov;
 }
-	
+
 function check_if_available(ObjectType) {
 	if (!bot_target_is_enemy(ObjectType)) { return false; }
 	if ((ObjectType.object_index != oTank && ObjectType.hidden)
@@ -340,6 +324,11 @@ function check_if_available(ObjectType) {
 }
 	
 function ChasingObjectSpot(Time){
+	if (!bot_target_is_enemy(ChasingObject)) {
+		chasing_available = false;
+		ChasingObjectSpotted = false;
+		return;
+	}
 	chasing_available = check_if_available(ChasingObject);
 	if(ChasingObjectSpotted == false){
 		ReactionTimer = ReactionTime;
@@ -404,7 +393,7 @@ function EnemyShooting(DangerX, DangerY){
 	if(CanShoot == true && ChasingObjectSpotted == true && distance_to_object(ChasingObject) <= ChasingDistance && Ammo[WeaponPositionID] > 0){
 
 		var weapon_id = WeaponID[WeaponPositionID];
-		if (Visible) create_shooting_effects(id, weapon_id);
+		create_shooting_effects(id, weapon_id);
 
 		Weapon.KickBackEffect = global.ItemIndex[# weapon_id, ITEMSTATS.KickBackPower];
 		KickBackAngle = random_range(-Weapon.KickBackEffect, Weapon.KickBackEffect);	
@@ -856,6 +845,7 @@ function handle_offensive_movement(){
 }
 
 function ThrowGrenadeAI() {
+	if (!bot_target_is_enemy(ChasingObject)) return;
     if (distance_to_object(ChasingObject) > ChasingDistance * 0.75) {
         //handle_offensive_movement();
         return;
@@ -876,6 +866,7 @@ function ThrowGrenadeAI() {
 }
 
 function LayDownLandMineAI(){
+	if (!bot_target_is_enemy(ChasingObject)) return;
 	if(distance_to_object(ChasingObject) <= ChasingDistance*.5){
 		if(State !=	STATES.LayDownLandMine && EquippedLandMineTimer == -1){
 			EquippedLandMine = ChooseLandMine();
@@ -893,6 +884,9 @@ function get_xp(value, type){
 
 // Stejná skladba textur a hitboxů pro AI na serveru i síťovou kopii u klienta.
 function bot_update_texture(){
+	// Pri deaktivaci na hranici kamery nemusi byt vsechny casti tela aktivni soucasne.
+	if (!instance_exists(Weapon) || !instance_exists(HeadHB) || !instance_exists(BodyHB)
+	|| !instance_exists(ArmHB) || !instance_exists(LegHB)) return;
 	shield_equip = State == STATES.Shielding && ShieldID != ITEM.None && ArmourDurability[2] > 0;
 
 	#region Texture
@@ -909,6 +903,17 @@ function bot_update_texture(){
 		HeadHB.image_index = HITBOX.Head;
 		BodyHB.image_index = HITBOX.BodyNoWeapon;
 		ArmHB.image_index = HITBOX.ArmNoWeapon;
+		Weapon.image_index = 0;
+		WeaponDistance = 0;
+		return;
+	}
+	if (healing && !bot_is_prone) {
+		// Ruce v poze pro drzeni itemu misto pusky nebo pistole.
+		var healing_flashed = FlashedTimer > FlashedTime * .25;
+		image_index = healing_flashed ? TEXTURES.flashed_no_weapon : TEXTURES.no_weapon;
+		HeadHB.image_index = healing_flashed ? HITBOX.HeadFlashed : HITBOX.Head;
+		BodyHB.image_index = HITBOX.BodyNoWeapon;
+		ArmHB.image_index = healing_flashed ? HITBOX.ArmFlashedNoWeapon : HITBOX.ArmNoWeapon;
 		Weapon.image_index = 0;
 		WeaponDistance = 0;
 		return;
@@ -1006,7 +1011,7 @@ function bot_update_texture(){
 // Shared visuals: AI and network replicas derive this from State, ID and durability.
 function bot_update_shield(){
 	shield_equip = State == STATES.Shielding && ShieldID != ITEM.None && ArmourDurability[2] > 0;
-	Weapon.Visible = Visible && stats.Health_points > 0 && State != STATES.MACHINE_GUN && !shield_equip;
+	if (instance_exists(Weapon)) Weapon.Visible = Visible && stats.Health_points > 0 && State != STATES.MACHINE_GUN && !shield_equip && !healing;
 	if (instance_exists(Shield)) {
 		Shield.Visible = Visible && stats.Health_points > 0 && shield_equip;
 		Shield.image_index = !shield_equip ? 0 : (ShieldID == ITEM.kevlar_shield ? 1 : 2);
@@ -1025,5 +1030,5 @@ function bot_reload_particles(){
 	|| global.ItemIndex[# item_id, ITEMSTATS.BaseDurability] == 1) return;
 	particle_create(1, .75, random(360), spr_AmmoType, random_range(10, 30), random_range(-90, 90),
 		point_direction(x, y, x + lengthdir_x(35, RotationAngle - 90), y + lengthdir_y(40, RotationAngle - 90)),
-		0, true, true, global.ItemIndex[# item_id, ITEMSTATS.AmmoSpriteID], [x, y]);
+		0, true, true, global.ItemIndex[# item_id, ITEMSTATS.AmmoSpriteID], [x, y, Visible]);
 }

@@ -8,5 +8,5 @@ network_last_hp = -1;
 alarm[0] = 1;
 
 stats = {
-	Health_points: 100
+	Health_points: 25
 };

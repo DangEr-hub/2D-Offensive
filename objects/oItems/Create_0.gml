@@ -1,5 +1,7 @@
 /* oItems Create event */
 PushForce = 0;
+Visible = false; // Po prvnim vstupu do FOV zustane item odhaleny.
+drop_owner_pid = 65535; // Roomove itemy nemaji vlastnika.
 scope_attachment = ITEM.None;
 barrel_attachment = ITEM.None;
 grip_attachment = ITEM.None;
@@ -23,6 +25,7 @@ target_y = y;
 last_x = x;
 last_y = y;
 network_id = -1;
+network_spawn_sequence = -1; // Klient rozlisi stare pickupy od nove vytvorenych po resetu.
 creating_network_item = false;
 needs_sync = false;
 VelocityX = 0;

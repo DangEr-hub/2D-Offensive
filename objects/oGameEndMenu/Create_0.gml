@@ -18,29 +18,24 @@ gap = 128;
 
 #region Rank callbacks
 rank_callbacks = [    
-    function(){ ui_show_popup(global.RankIndex[# RankType.Unranked, RankStat.Name], "Min R: " + string(global.RankIndex[# RankType.Unranked, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
-    function(){ ui_show_popup(global.RankIndex[# RankType.SilverI, RankStat.Name], "Min R: " + string(global.RankIndex[# RankType.SilverI, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
-    function(){ ui_show_popup(global.RankIndex[# RankType.SilverII, RankStat.Name], "Min R: " + string(global.RankIndex[# RankType.SilverII, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
-    function(){ ui_show_popup(global.RankIndex[# RankType.SilverIII, RankStat.Name], "Min R: " + string(global.RankIndex[# RankType.SilverIII, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
-    function(){ ui_show_popup(global.RankIndex[# RankType.SilverIV, RankStat.Name], "Min R: " + string(global.RankIndex[# RankType.SilverIV, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
-    function(){ ui_show_popup(global.RankIndex[# RankType.SilverV, RankStat.Name], "Min R: " + string(global.RankIndex[# RankType.SilverV, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
-    function(){ ui_show_popup(global.RankIndex[# RankType.SilverMaster, RankStat.Name], "Min R: " + string(global.RankIndex[# RankType.SilverMaster, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
-    function(){ ui_show_popup(global.RankIndex[# RankType.GoldI, RankStat.Name], "Min R: " + string(global.RankIndex[# RankType.GoldI, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
-    function(){ ui_show_popup(global.RankIndex[# RankType.GoldII, RankStat.Name], "Min R: " + string(global.RankIndex[# RankType.GoldII, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
-    function(){ ui_show_popup(global.RankIndex[# RankType.GoldIII, RankStat.Name], "Min R: " + string(global.RankIndex[# RankType.GoldIII, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
-    function(){ ui_show_popup(global.RankIndex[# RankType.GoldIV, RankStat.Name], "Min R: " + string(global.RankIndex[# RankType.GoldIV, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
-    function(){ ui_show_popup(global.RankIndex[# RankType.GoldMaster, RankStat.Name], "Min R: " + string(global.RankIndex[# RankType.GoldMaster, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
-    function(){ ui_show_popup(global.RankIndex[# RankType.DiamondI, RankStat.Name], "Min R: " + string(global.RankIndex[# RankType.DiamondI, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
-    function(){ ui_show_popup(global.RankIndex[# RankType.DiamondII, RankStat.Name], "Min R: " + string(global.RankIndex[# RankType.DiamondII, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
-    function(){ ui_show_popup(global.RankIndex[# RankType.DiamondIII, RankStat.Name], "Min R: " + string(global.RankIndex[# RankType.DiamondIII, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
-    function(){ ui_show_popup(global.RankIndex[# RankType.DiamondMaster, RankStat.Name], "Min R: " + string(global.RankIndex[# RankType.DiamondMaster, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
-    function(){ ui_show_popup(global.RankIndex[# RankType.AssaultEliteI, RankStat.Name], "Min R: " + string(global.RankIndex[# RankType.AssaultEliteI, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
-    function(){ ui_show_popup(global.RankIndex[# RankType.AssaultEliteII, RankStat.Name], "Min R: " + string(global.RankIndex[# RankType.AssaultEliteII, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
-    function(){ ui_show_popup(global.RankIndex[# RankType.AssaultMaster, RankStat.Name], "Min R: " + string(global.RankIndex[# RankType.AssaultMaster, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
-    function(){ ui_show_popup(global.RankIndex[# RankType.VersatileMaster, RankStat.Name], "Min R: " + string(global.RankIndex[# RankType.VersatileMaster, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
-    function(){ ui_show_popup(global.RankIndex[# RankType.ExperiencedVersatileMaster, RankStat.Name], "Min R: " + string(global.RankIndex[# RankType.ExperiencedVersatileMaster, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
-    function(){ ui_show_popup(global.RankIndex[# RankType.SupremeMaster, RankStat.Name], "Min R: " + string(global.RankIndex[# RankType.SupremeMaster, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
-    function(){ ui_show_popup(global.RankIndex[# RankType.GlobalMaster, RankStat.Name], "Min R: " + string(global.RankIndex[# RankType.GlobalMaster, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); }
+    function(){ ui_show_popup(tr(global.RankIndex[# RankType.Unranked, RankStat.Name]), "Min R: " + string(global.RankIndex[# RankType.Unranked, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
+    function(){ ui_show_popup(tr(global.RankIndex[# RankType.SilverI, RankStat.Name]), "Min R: " + string(global.RankIndex[# RankType.SilverI, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
+    function(){ ui_show_popup(tr(global.RankIndex[# RankType.SilverII, RankStat.Name]), "Min R: " + string(global.RankIndex[# RankType.SilverII, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
+    function(){ ui_show_popup(tr(global.RankIndex[# RankType.SilverIII, RankStat.Name]), "Min R: " + string(global.RankIndex[# RankType.SilverIII, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
+    function(){ ui_show_popup(tr(global.RankIndex[# RankType.SilverIV, RankStat.Name]), "Min R: " + string(global.RankIndex[# RankType.SilverIV, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
+    function(){ ui_show_popup(tr(global.RankIndex[# RankType.SilverMaster, RankStat.Name]), "Min R: " + string(global.RankIndex[# RankType.SilverMaster, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
+    function(){ ui_show_popup(tr(global.RankIndex[# RankType.GoldI, RankStat.Name]), "Min R: " + string(global.RankIndex[# RankType.GoldI, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
+    function(){ ui_show_popup(tr(global.RankIndex[# RankType.GoldII, RankStat.Name]), "Min R: " + string(global.RankIndex[# RankType.GoldII, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
+    function(){ ui_show_popup(tr(global.RankIndex[# RankType.GoldIII, RankStat.Name]), "Min R: " + string(global.RankIndex[# RankType.GoldIII, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
+    function(){ ui_show_popup(tr(global.RankIndex[# RankType.GoldMaster, RankStat.Name]), "Min R: " + string(global.RankIndex[# RankType.GoldMaster, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
+    function(){ ui_show_popup(tr(global.RankIndex[# RankType.DiamondI, RankStat.Name]), "Min R: " + string(global.RankIndex[# RankType.DiamondI, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
+    function(){ ui_show_popup(tr(global.RankIndex[# RankType.DiamondII, RankStat.Name]), "Min R: " + string(global.RankIndex[# RankType.DiamondII, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
+    function(){ ui_show_popup(tr(global.RankIndex[# RankType.DiamondMaster, RankStat.Name]), "Min R: " + string(global.RankIndex[# RankType.DiamondMaster, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
+    function(){ ui_show_popup(tr(global.RankIndex[# RankType.AssaultElite, RankStat.Name]), "Min R: " + string(global.RankIndex[# RankType.AssaultElite, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
+    function(){ ui_show_popup(tr(global.RankIndex[# RankType.AssaultMaster, RankStat.Name]), "Min R: " + string(global.RankIndex[# RankType.AssaultMaster, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
+    function(){ ui_show_popup(tr(global.RankIndex[# RankType.VersatileMaster, RankStat.Name]), "Min R: " + string(global.RankIndex[# RankType.VersatileMaster, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
+    function(){ ui_show_popup(tr(global.RankIndex[# RankType.SupremeMaster, RankStat.Name]), "Min R: " + string(global.RankIndex[# RankType.SupremeMaster, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); },
+    function(){ ui_show_popup(tr(global.RankIndex[# RankType.GlobalMaster, RankStat.Name]), "Min R: " + string(global.RankIndex[# RankType.GlobalMaster, RankStat.Ep]), "OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1); }
 ];
 
 #endregion
@@ -212,7 +207,7 @@ with(zui_create(zui_get_width() * .5, button_start_y + button_spacing*3, objUIBu
 }
 
 spectate_button = noone;
-if(!IS_NET && global.sudo && instance_exists(oSpectateControl)
+if(!IS_NET && global.player_stats.Lifes <= 0 && global.sudo && instance_exists(oSpectateControl)
 && array_length(oSpectateControl.candidate_bots) > 0){
 	spectate_button = zui_create(zui_get_width() * .5, button_start_y - button_spacing, objUIButton, -999);
 	with(spectate_button){

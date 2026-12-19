@@ -1,4 +1,5 @@
 /* oNetworkManager - Step */
+if (!is_server && is_connected && is_struct(pending_pickup) && current_time >= pending_pickup.retry_at) send_item_pickup_request();
 // Historie projektilů žije 5 sekund; stačí ji uklízet 2× za sekundu na obou stranách.
 if (is_connected) {
 	// Ptáci mají společný síťový životní cyklus i mimo kameru; jinak se zastaví i jejich úklid.
@@ -11,6 +12,14 @@ if (is_connected) {
 		projectile_cleanup_timer = 0;
 	}
 }
+// Inventar posilame pri zmene, ne kazdy tick. Pravidelny resync nahradi ztracene UDP.
+if (is_connected && !is_server && instance_exists(global.local_player) && global.local_player.stats.Health_points > 0) {
+	var inventory_snapshot = ds_grid_write(global.Inventory) + ds_grid_write(global.MouseSlot);
+	if (inventory_snapshot != last_inventory_snapshot) {
+		last_inventory_snapshot = inventory_snapshot;
+		weapon_sync = true;
+	}
+}
 if (room == rm_ServerTest && instance_exists(global.local_player) && global.local_player.object_index == oPlayer) {
 	item_use_resync_timer += delta_time / 1000000;
 	var current_item_use_id = global.Inventory[# global.local_player.item_use_position, INDEX.slot_id];
@@ -19,6 +28,7 @@ if (room == rm_ServerTest && instance_exists(global.local_player) && global.loca
 	}
 	var item_use_changed = current_item_use_id != last_item_use_id;
 	if (item_use_changed || item_use_resync_timer >= item_use_resync_interval) {
+		if (!is_server && global.local_player.stats.Health_points > 0) weapon_sync = true;
 		last_item_use_id = current_item_use_id;
 		item_use_resync_timer = 0;
 
@@ -37,10 +47,11 @@ if (room == rm_ServerTest && instance_exists(global.local_player) && global.loca
 }
 
 if (is_server) {
+	if (round_resolved && next_round_at >= 0 && current_time >= next_round_at) server_try_unlock_round(true);
 	server_update_health_regeneration();
 	server_update_defusing();
 	match_state_sync_timer += delta_time / 1000000;
-	if (match_state_sync_timer >= 5 && instance_exists(oDraw)) {
+	if (match_state_sync_timer >= (round_resolved ? 1 : 5) && instance_exists(oDraw)) {
 		server_broadcast_match_state();
 		server_send_destructible_snapshots();
 		server_send_grenade_snapshots();
@@ -194,3 +205,12 @@ if (!is_server && is_connected) {
 	}
 }
 
+
+
+// Odpocet je jen zobrazeni casu potvrzeneho serverem, klient kolo nespousti.
+if (IS_NET) with (oRoundEndMenu) {
+	if (instance_exists(next_round_label)) {
+		with (next_round_label) zui_set_visible(oNetworkManager.round_resolved && oNetworkManager.next_round_at >= 0);
+		next_round_label.caption = tr("Next_round") + ": " + string(max(0, ceil((oNetworkManager.next_round_at - current_time) / 1000))) + " s";
+	}
+}

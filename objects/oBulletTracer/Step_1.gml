@@ -94,7 +94,10 @@ if(wall_collision != noone){
                 var tank_damage = bullet_damage * global.ItemIndex[# stats.Item_id, ITEMSTATS.PenetrationPower]
                     / (penetration_before_impact + 1) * 0.25;
                 if (tank_damage > 0 && tank_target.stats.Health_points > 0) tank_target.HPTimer = game_get_speed(gamespeed_fps) * .5;
-                tank_target.stats.Health_points = max(0, tank_target.stats.Health_points - max(0, tank_damage));
+                var previous_hp = tank_target.stats.Health_points;
+                record_other_damage(tank_target, tank_damage, stats.Owner_id, stats.Object);
+                tank_target.stats.Health_points = max(0, previous_hp - max(0, tank_damage));
+                if (previous_hp > 0 && tank_target.stats.Health_points <= 0) record_other_kill(tank_target, stats.Owner_id, stats.Object);
             }
             // Pruchod tankem zapocteme hned, aby byl oslabeny i cil tesne za nim.
             stats.Penetration_damage += PENETRATION_VALUE / global.ItemIndex[# stats.Item_id, ITEMSTATS.PenetrationPower];

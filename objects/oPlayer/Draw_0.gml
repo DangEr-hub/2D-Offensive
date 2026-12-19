@@ -6,6 +6,7 @@ event_inherited();
 //draw_text(x, y - 40, "am " + string(AimPunchMultiplier));
 //draw_text(x, y - 60, "def " + string(global.ItemIndex[# global.Inventory[# WeaponID, INDEX.slot_id], ITEMSTATS.Defense]));
 //draw_text(x, y - 110, "rd " + string(global.game_struct.Player_rd));
+//draw_set_alpha(1);
 
 
 if(Visible == true){

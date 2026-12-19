@@ -211,7 +211,7 @@ if(instance_exists(global.local_player)){
 	var target_sway_strength = 0;
 	if(global.local_player.ScopeIn){
 		var stamina_ratio = clamp(
-			global.local_player.stats.Stamina_points / max(1, global.player_stats.Max_stamina),
+			global.local_player.stats.Stamina_points / max(1, (IS_NET ? 100 : global.player_stats.Max_stamina)),
 			0,
 			1
 		);

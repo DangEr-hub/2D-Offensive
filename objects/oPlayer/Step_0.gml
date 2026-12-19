@@ -1,4 +1,7 @@
 event_inherited();
+// MP ignoruje levelove bonusy ulozene v singleplayeru.
+var player_max_hp = IS_NET ? 100 : global.player_stats.Max_health;
+var player_max_stamina = IS_NET ? 100 : global.player_stats.Max_stamina;
 if(laser_respawn_timer > 0) laser_respawn_timer--;
 
 // Zavrene ovladani nesmi ponechat posledni pohyb ani rozbehnutou animaci nohou.
@@ -164,6 +167,15 @@ if(is_local){
 		InaccuracyXSpeed = 0;
 		InaccuracyYSpeed = 0;
 	}
+
+	var fov_observer = id;
+	if (instance_exists(oDraw) && oDraw.spectating && instance_exists(oDraw.spectate_target)) fov_observer = oDraw.spectate_target;
+	var fov_weapon_id = ITEM.None;
+	if (fov_observer == id) fov_weapon_id = global.Inventory[# WeaponID, INDEX.slot_id];
+	else if (fov_observer.object_index == oBot) fov_weapon_id = fov_observer.WeaponID[fov_observer.WeaponPositionID];
+	else if (fov_observer.object_index == oPlayer) fov_weapon_id = fov_observer.network_weapon_id;
+	global.fov = (ScopeIn && fov_observer == id) ? BASE_FOV * 2.5 : BASE_FOV;
+	
 	if(moving_state == STATES_PLAYER.prone_state && global.Inventory[# WeaponID, INDEX.slot_grip] == ITEM.bipod){
 		bipod_mod = global.ItemIndex[# global.Inventory[# WeaponID, INDEX.slot_grip], ITEMSTATS.KickBackInaccuracyMultiplier];
 	}
@@ -297,6 +309,7 @@ if (is_remote) {
 	
 	if(FlashLight != undefined){
 		FlashLight.angle = RotationAngle - flashlight_offset; FlashLight.x = FlashLightX; FlashLight.y = FlashLightY;
+		FlashLight.visible = false;
 	}
 
 	var remote_reload_duration = max(1, global.ItemIndex[# wpn_id, ITEMSTATS.ReloadSpeed]);
@@ -358,7 +371,7 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 	#region Shield
 	if(global.ItemIndex[# wpn_id, ITEMSTATS.Type] == "Shield"){
 		shield_equip = true;	
-		Shield.image_index = (wpn_id == ITEM.kevlar_shield) ? 1 : ((wpn_id == ITEM.military_shield) ? 2 : 3);
+		Shield.image_index = 1;
 	}else{
 		shield_equip = false;
 		Shield.image_index = 0;
@@ -628,6 +641,7 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 		var was_defusing = defusing;
 		var planted_bomb = instance_find(oBomb, 0);
 		var common_interaction_allowed = !oDraw.PauseMenu && !oDraw.RespawnMenu && !oDraw.GameEndMenu
+			&& !global.my_console[? "active"]
 			&& stats.Team == TEAM.POLICE
 			&& stats.Health_points > 0
 			&& !Healing
@@ -660,6 +674,7 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 			defusing_time = 0;
 		}
 		defusing_target = requested_target;
+		
 		defusing = defusing_target != DEFUSE_TARGET.NONE;
 
 		if (defusing) {
@@ -679,6 +694,10 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 			Legs.image_speed = 0;
 
 			if (!IS_NET) {
+				
+				if(defusing_time <= 1){
+					play_sound(x, y, snd_Defusing);		
+				}
 				defusing_time = min(defusing_max, defusing_time + global.time_step);
 				if (defusing_time >= defusing_max) {
 					defusing = false;
@@ -717,16 +736,17 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 	if(!oDraw.RespawnMenu && (!oDraw.PauseMenu || IS_NET)){
 	
 		if(is_local == true){
-			var gameplay_input_allowed = !oDraw.PauseMenu && !oDraw.GameEndMenu && (!IS_NET || !oNetworkManager.round_resolved);
-			if (!gameplay_input_allowed) player_can_shoot = false;
+			var gameplay_input_allowed = !oDraw.PauseMenu && !oDraw.GameEndMenu && !global.my_console[? "active"] && (!IS_NET || !oNetworkManager.round_resolved);
+			// Konzole blokuje vstupy docasne; nesmi trvale vypnout ovladani po zavreni.
+			if (oDraw.PauseMenu || oDraw.GameEndMenu || (IS_NET && oNetworkManager.round_resolved)) player_can_shoot = false;
 
 			
 			
 			#region Timers and variables
 			stats.Health_points = clamp(stats.Health_points, -1, stats.Max_health_points);
 			stats.Damage_health_points = clamp(stats.Damage_health_points, 1, stats.Max_health_points);
-			stats.Stamina_points = clamp(stats.Stamina_points, 0, global.player_stats.Max_stamina);
-			stats.Damage_stamina_points = clamp(stats.Damage_stamina_points, 0, global.player_stats.Max_stamina);
+			stats.Stamina_points = clamp(stats.Stamina_points, 0, player_max_stamina);
+			stats.Damage_stamina_points = clamp(stats.Damage_stamina_points, 0, player_max_stamina);
 			ShootTimer = max(ShootTimer, -1);
 			if(HPTimer > 0){HPTimer = max(0, HPTimer - global.time_step);}
 			if(StaminaTimer > 0){StaminaTimer = max(0, StaminaTimer - global.time_step);}
@@ -773,20 +793,20 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 			if(HPTimer == 0){
 				var points = stats.Health_points;
 			    if(stats.Damage_health_points > points){
-			        stats.Damage_health_points -= max(global.player_stats.Max_health/100, .25);
+			        stats.Damage_health_points -= max(player_max_hp/100, .25);
 			    }else{ HPTimer = -1;}
 			}
 	
 			if(StaminaTimer == 0){
 				var points = stats.Stamina_points - attack_damage;
 			    if(stats.Damage_health_points > points){
-			        stats.Damage_health_points -= max(global.player_stats.Max_stamina/100, .25);
+			        stats.Damage_health_points -= max(player_max_stamina/100, .25);
 			    }else{ StaminaTimer = -1;}
 			}
 	
 			if(!IS_NET && HPHealingTimer == -1){
 				if(HPTimer == -1){
-					if(stats.Health_points >= 0 && stats.Health_points < global.player_stats.Max_health){
+					if(stats.Health_points >= 0 && stats.Health_points < stats.Max_health_points){
 						if(global.healing == true){
 							var HealingPower = BaseHealingPower;
 							stats.Health_points += HealingPower;	
@@ -798,15 +818,15 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 			}	
 	
 			if(StaminaHealingTimer == -1){
-				if(stats.Stamina_points >= 0 && stats.Stamina_points < global.player_stats.Max_stamina){
-					var stamina_healing_power = round(global.player_stats.Max_stamina/50);
+				if(stats.Stamina_points >= 0 && stats.Stamina_points < player_max_stamina){
+					var stamina_healing_power = round(player_max_stamina/50);
 					if(moving_state == STATES_PLAYER.prone_state){
-						stamina_healing_power = round(global.player_stats.Max_stamina/10);
+						stamina_healing_power = round(player_max_stamina/10);
 					}
-					if(stats.Stamina_points <= global.player_stats.Max_stamina - stamina_healing_power){
+					if(stats.Stamina_points <= player_max_stamina - stamina_healing_power){
 						stats.Stamina_points += stamina_healing_power;
 					}else{
-						stats.Stamina_points += (global.player_stats.Max_stamina - stats.Stamina_points);
+						stats.Stamina_points += (player_max_stamina - stats.Stamina_points);
 					}
 					stats.Damage_stamina_points = stats.Stamina_points;
 					StaminaHealingTimer = HealingTimer;
@@ -955,11 +975,11 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 					#endregion
 		
 					#region Low stamina camera shake
-					if(stats.Stamina_points <= global.player_stats.Max_stamina * .75){
-						low_stamina_cs_freq = min(10 * (global.player_stats.Max_health/stats.Health_points), 50);
+					if(stats.Stamina_points <= player_max_stamina * .75){
+						low_stamina_cs_freq = min(10 * (player_max_hp/stats.Health_points), 50);
 						low_hp_cs_amp = 1;
-						LowStaminaViewAngleFrequency = 5 - ((stats.Stamina_points/global.player_stats.Max_stamina));
-						ViewAngleAmplitude += .5 * (stats.Stamina_points/global.player_stats.Max_stamina);
+						LowStaminaViewAngleFrequency = 5 - ((stats.Stamina_points/player_max_stamina));
+						ViewAngleAmplitude += .5 * (stats.Stamina_points/player_max_stamina);
 					}
 					#endregion
 		
@@ -1005,9 +1025,9 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 					#endregion
 		
 					#region Low health camera shake
-					if(stats.Health_points <= round(global.player_stats.Max_health/3)){
-						low_hp_cs_freq = min(10 * (global.player_stats.Max_health/stats.Health_points), 50);
-						low_hp_cs_amp = min(1 * (global.player_stats.Max_health/stats.Health_points), 20);
+					if(stats.Health_points <= round(player_max_hp/3)){
+						low_hp_cs_freq = min(10 * (player_max_hp/stats.Health_points), 50);
+						low_hp_cs_amp = min(1 * (player_max_hp/stats.Health_points), 20);
 						ViewAngleAmplitude += 0.5;
 						LowHPViewAngleFrequency = 75;
 					}
@@ -1160,11 +1180,7 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 				FlashLight.angle = RotationAngle - flashlight_offset; FlashLight.x = FlashLightX; FlashLight.y = FlashLightY;
 			}
 			Weapon.FlashLightX = FlashLightX; Weapon.FlashLightY = FlashLightY;
-			cx = Weapon.FlashLightX; cy = Weapon.FlashLightY;
-			ax = cx + triangle_point_distance * dcos(point_direction(cx, cy, oCrosshair.aim_x, oCrosshair.aim_y) - global.field_view);
-			ay = cy - triangle_point_distance * dsin(point_direction(cx, cy, oCrosshair.aim_x, oCrosshair.aim_y) - global.field_view);
-			bx = cx + triangle_point_distance * dcos(point_direction(cx, cy, oCrosshair.aim_x, oCrosshair.aim_y) + global.field_view);
-			by = cy - triangle_point_distance * dsin(point_direction(cx, cy, oCrosshair.aim_x, oCrosshair.aim_y) + global.field_view);
+
 			#endregion
 	
 			#region Knife texture
@@ -1343,8 +1359,13 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 					WeaponSpeedMultiplier = global.ItemIndex[#wpn_id, ITEMSTATS.MovingSpdMul];
 				}
 	
+				var scope_spd_mod = 1;
+				if(ScopeIn){
+					scope_spd_mod = min(1 + global.ItemIndex[# wpn_id, ITEMSTATS.ScopeInaccuracyResetTimer] * .05, 1.75);
+				}
+				
 				SpeedMul = ReloadingSpeedMultiplier * ShootingSpeedMultiplier * aimpunch_speed_multiplier * moving_speed_multiplier *
-						   WeaponSpeedMultiplier / (ScopeIn + 1) / (Healing + 1) * min(global.time_step * 2, 1);
+						   WeaponSpeedMultiplier / scope_spd_mod / (Healing + 1) * min(global.time_step * 2, 1);
 				if (adrenaline_timer > 0) SpeedMul *= ADRENALINE_MOD;
 
 				#endregion
@@ -1733,11 +1754,11 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 			}
 			if(HealingTime >= global.ItemIndex[#HealingItemId, ITEMSTATS.ReloadSpeed]){
 				if (!IS_NET) {
-					var healing_amount = min(global.ItemIndex[#HealingItemId, ITEMSTATS.Damage], global.player_stats.Max_health - stats.Health_points);
+					var healing_amount = min(global.ItemIndex[#HealingItemId, ITEMSTATS.Damage], stats.Max_health_points - stats.Health_points);
 					stats.Health_points += healing_amount;
 					stats.Damage_health_points = stats.Health_points;
 					if(healing_amount > 0) body_blood_stains = [];
-					damage_indicator("+" + string(round(healing_amount)), x, y - 30, c_green, spr_Icons, ICON.health);
+					if (Visible) damage_indicator("+" + string(round(healing_amount)), x, y - 30, c_green, spr_Icons, ICON.health);
 					CanShoot = true;
 				} else if (oNetworkManager.is_server) {
 					server_process_item_action(network_id, HealingItemId);
@@ -1828,7 +1849,7 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 			#endregion
 
 			#region Level
-			if(global.player_stats.Xp >= global.player_stats.Max_xp){
+			if(!IS_NET && global.player_stats.Xp >= global.player_stats.Max_xp){
 				damage_indicator("Level up!", x - string_width("Level up!")/2, y, MAIN_COLOR, spr_Icons, 0, set_font("Title"));
 				global.player_stats.Xp = 0;
 				global.player_stats.Lvl ++;
@@ -2002,7 +2023,7 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 					#region Normal reloading
 					if(wpn_id != ITEM.Javelin){
 						particle_create(1, 0.75, random(360), spr_AmmoType, random_range(10, 30),
-						random_range(-90, 90), point_direction(x, y, x + lengthdir_x(35, RotationAngle - 90), y + lengthdir_y(40, RotationAngle - 90)), 0, true, true, global.ItemIndex[#wpn_id, ITEMSTATS.AmmoSpriteID], [x, y]);		
+						random_range(-90, 90), point_direction(x, y, x + lengthdir_x(35, RotationAngle - 90), y + lengthdir_y(40, RotationAngle - 90)), 0, true, true, global.ItemIndex[#wpn_id, ITEMSTATS.AmmoSpriteID], [x, y, Visible]);		
 					}
 					Reloading = false;
 					ReloadTime = 0;
@@ -2087,7 +2108,14 @@ if (instance_exists(oDraw) && stats.Health_points > 0){
 			var deactivateBottom = activate_bottom + deactivate_padding;
 
 			if (global.instance_culling) {
-				with (oBot) {
+				// Sitovi boti zustavaji aktivni; jejich Visible urcuje pouze kontrola vyhledu.
+				if (!IS_NET) with (oBot) {
+					// Vzdaleny bot muze usnout driv, nez probehne jeho post-create alarm.
+					// Odkaz na stats zustane v tabulce dostupny i po deaktivaci instance.
+					stats.scoreboard_present = true;
+					if (!array_contains(global.BotMatchStats, stats)) {
+						array_push(global.BotMatchStats, stats);
+					}
 				    if (x < deactivateLeft || x > deactivateRight || y < deactivateTop || y > deactivateBottom) {
 				        Visible = false;
 						if (is_struct(FlashLight)) FlashLight.visible = false;
@@ -2300,9 +2328,6 @@ if (should_handle_death) {
 		stats.Deaths++;
 		if(!IS_NET){
 			global.game_struct.Match_deaths++;
-			if(global.ranked_game){
-				global.player_stats.Deaths++;
-			}
 		}
 	}
 

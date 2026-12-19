@@ -44,6 +44,7 @@ function get_bot_spawn_count(map_index, spawn_friendly) {
 
 	var bot_count = 0;
 	var area_keys = ds_map_keys_to_array(spawn_areas);
+	if (!is_array(area_keys)) area_keys = [];
 	for(var i = 0; i < array_length(area_keys); i++){
 		var area = spawn_areas[? area_keys[i]];
 		bot_count += area[4];
@@ -52,15 +53,11 @@ function get_bot_spawn_count(map_index, spawn_friendly) {
 	return min(bot_count, global.MapProperties[# map_index, maximum_stat]);
 }
 
-function initialize_bot_database(map_index) {
+function init_bot_db(map_index) {
 	if(array_length(global.BotMatchStats) > 0) return;
 
-	var names = [
-		"John", "Joe", "Jorge de Guzman", "Lalo Salamanca", "Elvis",
-		"Stuart", "Lewis", "Tommy Hilfiger", "Hector", "Cortez",
-		"Rico", "Nico", "Leo", "Mike", "Victor", "Alex", "Roman",
-		"Oscar", "Bruno", "Marco", "Leon", "Tobias", "Frank", "Diego", "Henry"
-	];
+	var available_names = array_create(array_length(global.bot_names));
+	array_copy(available_names, 0, global.bot_names, 0, array_length(global.bot_names));
 	var player_team = global.player_stats.Player_team;
 	var enemy_team = player_team == TEAM.POLICE ? TEAM.TERRORIST : TEAM.POLICE;
 	var friendly_count = get_bot_spawn_count(map_index, true);
@@ -68,12 +65,13 @@ function initialize_bot_database(map_index) {
 	var total_count = friendly_count + enemy_count;
 
 	for(var i = 0; i < total_count; i++){
-		var bot_name = "Bot " + string(i + 1);
-		if(array_length(names) > 0){
-			var name_index = irandom(array_length(names) - 1);
-			bot_name = names[name_index];
-			array_delete(names, name_index, 1);
+		// Po vycerpani seznamu zacneme znovu; globalni databazi nemenime.
+		if (array_length(available_names) == 0) {
+			array_copy(available_names, 0, global.bot_names, 0, array_length(global.bot_names));
 		}
+		var name_index = irandom(array_length(available_names) - 1);
+		var bot_name = available_names[name_index];
+		array_delete(available_names, name_index, 1);
 
 		var bot_stats = create_enemy(
 			88, [random_range(170, 200), random_range(70, 120)], irandom_range(25, 50),
@@ -87,6 +85,7 @@ function initialize_bot_database(map_index) {
 		bot_stats.Deaths = 0;
 		bot_stats.Money = ROUND_STARTING_MONEY;
 		bot_stats.Rank_ep = global.game_struct.Enemy_ep[global.game_struct.Current_game];
+		bot_stats.Rank_rd = global.game_struct.Enemy_rd[global.game_struct.Current_game];
 		bot_stats.Team = i < friendly_count ? player_team : enemy_team;
 		array_push(global.BotMatchStats, bot_stats);
 	}
@@ -113,6 +112,7 @@ function spawn_bots(map_index, spawn_friendly = false) {
     if(!ds_exists(spawn_areas, ds_type_map)) return false;
 
     var area_keys = ds_map_keys_to_array(spawn_areas);
+    if (!is_array(area_keys)) area_keys = [];
     var num_areas = array_length(area_keys);
 
     var bots_to_spawn = global.MapProperties[# map_index, maximum_stat];
@@ -123,7 +123,7 @@ function spawn_bots(map_index, spawn_friendly = false) {
 	var team_position_index = spawned_team - TEAM.POLICE;
 
 	if(!IS_NET){
-		initialize_bot_database(map_index);
+		init_bot_db(map_index);
 	}
 
     for (var j = 0; j < num_areas; j += 1) {
@@ -156,7 +156,11 @@ function spawn_bots(map_index, spawn_friendly = false) {
 	            if (attempts < max_attempts) {
 	                var bot = instance_create_layer(spawn_x, spawn_y, "LivingO", oBot);
 				if(!IS_NET && instance_exists(oGameController)){
-					var database_stats = get_bot_database_stats(spawned_team, oGameController.bot_spawn_position[team_position_index]);
+					var database_stats = undefined;
+					// Znovu pouzijeme jen puvodni sestavu. Posily musi mit vlastni statistiky.
+					if (oGameController.bot_spawn_position[team_position_index] < get_bot_spawn_count(map_index, spawn_friendly)) {
+						database_stats = get_bot_database_stats(spawned_team, oGameController.bot_spawn_position[team_position_index]);
+					}
 					if(!is_undefined(database_stats)){
 						bot.stats = database_stats;
 						bot.stats.Rank_ep = bot.rank_ep;
@@ -228,6 +232,7 @@ function draw_spawn_areas(map_index, draw_friendly = false) {
     var spawn_areas = global.MapProperties[# map_index, area_stat];
     if(!ds_exists(spawn_areas, ds_type_map)) return;
     var area_keys = ds_map_keys_to_array(spawn_areas);
+    if (!is_array(area_keys)) area_keys = [];
     var num_areas = array_length(area_keys);
 
     // Set the drawing color and alpha

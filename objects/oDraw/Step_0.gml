@@ -1,5 +1,6 @@
 ViewX = camera_get_view_x(CAM);
 ViewY = camera_get_view_y(CAM);
+money_pos = gui_to_room(oDraw.money_x + string_width(tr("Money")), oDraw.money_y);
 global.GuiW = display_get_gui_width();
 global.GuiH = display_get_gui_height();
 global.local_player = get_local_player();
@@ -146,6 +147,7 @@ if(instance_exists(global.local_player)){
 		if(instance_exists(respawn_point)
 		&& point_distance(global.local_player.x, global.local_player.y, respawn_point.x, respawn_point.y) <= 96){
 			global.player_stats.Respawn_point = [global.local_player.x, global.local_player.y];
+			play_sound(global.local_player.x, global.local_player.y, snd_Beep);
 		}
 	}
 	

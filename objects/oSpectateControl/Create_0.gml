@@ -75,6 +75,7 @@ select_next_bot = function(){
 };
 
 begin_spectate = function(){
+	if (!IS_NET && global.player_stats.Lifes > 0) return;
 	if (!IS_NET && instance_exists(oGameController) && oGameController.round_ended && !global.sudo) return;
 	refresh_candidates();
 	instance_activate_region(x - BOT_SELECT_RADIUS, y - BOT_SELECT_RADIUS,

@@ -15,7 +15,7 @@ if(instance_exists(oPlayer)){
 	}
 	aberration_level = global.aberration_level;
 	saturation_level = global.saturation_level;
-	if(global.local_player.stats.Health_points <= round(global.player_stats.Max_health/2) && global.local_player.stats.Health_points > 0){
+	if(global.local_player.stats.Health_points <= round((IS_NET ? 100 : global.player_stats.Max_health)/2) && global.local_player.stats.Health_points > 0){
 		aberration_level = clamp(global.local_player.stats.Health_points/500, 0.01, 0.05);
 		saturation_level = min(0 + global.local_player.stats.Health_points/100, global.saturation_level);
 	}
@@ -32,7 +32,7 @@ if(instance_exists(oPlayer)){
 	}
 
 	if (aim_punch_active || explosion_active) vignette_aimpunch = 0.25;
-	var hp_ratio = clamp(global.local_player.stats.Health_points / global.player_stats.Max_health, 0, 1);
+	var hp_ratio = clamp(global.local_player.stats.Health_points / (IS_NET ? 100 : global.player_stats.Max_health), 0, 1);
 	var vignette_hp = lerp(1.05, 0, hp_ratio);
 	vignette_level = 0.75 + vignette_explosion + vignette_aimpunch + vignette_hp;
 }
@@ -170,6 +170,7 @@ if(instance_exists(oPlayer)){
 
 		// This shader also handles vignette, aberration, blur and saturation.
 		shader_set(shader_bloom_blend);
+		shader_set_uniform_f(u_scene_texel_size, 1 / surface_get_width(scene_surface), 1 / surface_get_height(scene_surface));
 		shader_set_uniform_f(shader_get_uniform(shader_bloom_blend, "vignette_strength"), vignette_level);
 		shader_set_uniform_f(shader_get_uniform(shader_bloom_blend, "size"), 16, 16, blur_intensity);
 		shader_set_uniform_f(shader_get_uniform(shader_bloom_blend, "aberration_strength"), aberration_level);
@@ -283,6 +284,7 @@ if(instance_exists(oPlayer)){
 		}
 
 		shader_set(shader_bloom_blend);
+		shader_set_uniform_f(u_scene_texel_size, 1 / surface_get_width(scene_surface), 1 / surface_get_height(scene_surface));
 		shader_set_uniform_f(shader_get_uniform(shader_bloom_blend, "vignette_strength"), vignette_level);
 		shader_set_uniform_f(shader_get_uniform(shader_bloom_blend, "size"), 16, 16, blur_intensity);
 		shader_set_uniform_f(shader_get_uniform(shader_bloom_blend, "aberration_strength"), aberration_level);
@@ -377,6 +379,7 @@ if(instance_exists(oPlayer)){
 				shader_reset();
 			}else{
 				shader_set(shader_bloom_blend);
+				shader_set_uniform_f(u_scene_texel_size, 1 / surface_get_width(scene_surface), 1 / surface_get_height(scene_surface));
 				shader_set_uniform_f(shader_get_uniform(shader_bloom_blend, "vignette_strength"), vignette_level);
 				shader_set_uniform_f(shader_get_uniform(shader_bloom_blend, "size"), 16, 16, blur_intensity);
 				shader_set_uniform_f(shader_get_uniform(shader_bloom_blend, "aberration_strength"), aberration_level);

@@ -68,6 +68,7 @@ function reset_hit_map(living_object) {
 	if (!ds_exists(hit_map, ds_type_map)) return;
 
 	var hit_keys = ds_map_keys_to_array(hit_map);
+	if (!is_array(hit_keys)) hit_keys = [];
 	for (var key_index = 0; key_index < array_length(hit_keys); key_index++) {
 		var hit_data = hit_map[? hit_keys[key_index]];
 		if (ds_exists(hit_data, ds_type_map)) ds_map_destroy(hit_data);
@@ -78,12 +79,14 @@ function reset_hit_map(living_object) {
 function award_damage_assists(victim, killer_key){
 	if(!instance_exists(victim)){ return; }
 
+	var is_other = victim.object_index == oTankTop || victim.object_index == oAirPlane;
 	var maximum_hp = global.player_stats.Max_health;
 	if(variable_struct_exists(victim.stats, "Max_health_points")){
 		maximum_hp = victim.stats.Max_health_points;
 	}
-	var assist_threshold = maximum_hp * .4;
+	var assist_threshold = maximum_hp * ASSIST_THRESHOLD;
 	var attacker_keys = ds_map_keys_to_array(victim.HitMap);
+	if (!is_array(attacker_keys)) attacker_keys = [];
 
 	for(var i = 0; i < array_length(attacker_keys); i++){
 		var attacker_key = attacker_keys[i];
@@ -110,7 +113,7 @@ function award_damage_assists(victim, killer_key){
 			}
 		}
 
-		if(!instance_exists(assister) || assister.stats.Team == victim.stats.Team){
+		if(!instance_exists(assister) || (!is_other && assister.stats.Team == victim.stats.Team)){
 			continue;
 		}
 
@@ -122,8 +125,9 @@ function award_damage_assists(victim, killer_key){
 			if(IS_NET && oNetworkManager.is_server && assister.is_local){
 				global.game_struct.Match_assists++;
 			}
-			if(assister.is_local && global.ranked_game){
-				global.player_stats.Assists++;
+			if(!IS_NET && assister.is_local){
+				var assist_key = is_other ? "Other_Assists" : (victim.object_index == oBot ? "Bot_Assists" : "Player_Assists");
+				global.player_stats[$ assist_key] += 1;
 				if(instance_exists(oGameController)){
 					oGameController.assists++;
 				}else if(instance_exists(oEggyEloRatingSystem)){
@@ -150,6 +154,8 @@ function award_damage_assists(victim, killer_key){
 					ds_map_set(assister_stats, "Assists", 0);
 				}
 
+				var assist_key = is_other ? "Other_Assists" : (victim.object_index == oBot ? "Bot_Assists" : "Player_Assists");
+				ds_map_set(assister_stats, assist_key, server_player_stat_value(assister_stats, assist_key) + 1);
 				ds_map_set(assister_stats, "Assists", ds_map_find_value(assister_stats, "Assists") + 1);
 			}
 		}
@@ -188,7 +194,26 @@ function configure_blood_splash(blood, spray_dir, is_gui){
 	}
 }
 
-function create_blood(splash_number, xx, yy, color, part_number, spray_dir = -1){
+// Skryta krev pouziva stejnou frontu otisku jako nabojnice a zasobniky.
+function queue_blood_stain(pos_x, pos_y, blood_color, spray_dir) {
+	var stain = {
+		pos_x: pos_x + random_range(-12, 12),
+		pos_y: pos_y + random_range(-12, 12),
+		sprite: spr_BloodSplash,
+		frame: irandom(sprite_get_number(spr_BloodSplash) - 1),
+		image_blend: blood_color,
+		image_alpha: 0.6
+	};
+	configure_blood_splash(stain, spray_dir, false);
+	queue_particle_stain(stain);
+}
+
+function create_blood(splash_number, xx, yy, color, part_number, spray_dir = -1, blood_visible = true){
+	if (!blood_visible) {
+		// Na jeden skryty zasah nejvyse tri staticke otisky, zadne letici partikly.
+		repeat (min(splash_number, 3)) queue_blood_stain(xx, yy, color, spray_dir);
+		return;
+	}
 	repeat(splash_number){
 		BloodSplash = instance_create_layer(xx, yy, "ItemsO", oBloodSplash);
 		BloodSplash.image_blend = color;
@@ -218,7 +243,8 @@ function create_blood(splash_number, xx, yy, color, part_number, spray_dir = -1)
 	}	
 }
 
-function create_blood_gui(world_x, world_y, splash_number, color = c_red, spray_dir = -1){
+function create_blood_gui(world_x, world_y, splash_number, color = c_red, spray_dir = -1, blood_visible = true){
+	if (!blood_visible) return;
 	
 	// --- kamera (world) ---
 	var cam_x1 = oDraw.ViewX;
@@ -393,6 +419,11 @@ function shield_blocks_hit(hit_object, source_x, source_y){
 	return abs(angle_difference(danger_dir, hit_object.RotationAngle)) < 60;
 }
 
+function hostage_hit_particles(body_part, particle_count, impact_x, impact_y, spray_dir, blood_visible = true) {
+	create_blood(particle_count, impact_x, impact_y, body_part <= HITBOX.HeadProne ? c_maroon : c_red, particle_count, spray_dir, blood_visible);
+	play_sound(impact_x, impact_y, body_part <= HITBOX.HeadProne ? choose(snd_HeadShot1, snd_HeadShot2) : snd_BulletHit);
+}
+
 function hit_living_object(hit_object, BodyPart, attacking_item, ArmourID, HelmetID, ShieldID, impact_x, impact_y){
 	if!(instance_exists(hit_object)){
 		return;
@@ -401,6 +432,37 @@ function hit_living_object(hit_object, BodyPart, attacking_item, ArmourID, Helme
 	var is_player = (hit_object.object_index == oPlayer);
 	var is_bot = (hit_object.object_index == oBot);
 	var is_hostage = (hit_object.object_index == oHostage);
+	if (is_hostage) {
+		if (IS_NET && !oNetworkManager.is_server) return;
+		var particle_count = clamp(round(attacking_item.stats.Damage / 2), 1, 30);
+		var spray_dir = attacking_item.object_index == oBullet ? attacking_item.direction : -1;
+		hostage_hit_particles(BodyPart, particle_count, impact_x, impact_y, spray_dir, hit_object.Visible);
+		var attacker = attacking_item.stats.Object;
+		if (IS_NET) {
+			var attacker_pid = attacking_item.stats.Owner_id;
+			var attacker_stats = ds_map_find_value(oNetworkManager.player_stats, attacker_pid);
+			if (attacker_pid >= 0 && attacker_pid < 256 && !is_undefined(attacker_stats)) {
+				var previous_money = server_player_stat_value(attacker_stats, "Money");
+				var money = max(0, previous_money - HOSTAGE_HIT_PENALTY);
+				var penalty = max(0, previous_money - money);
+				ds_map_set(attacker_stats, "Money", money);
+				ds_map_set(attacker_stats, "Hostage_penalty", server_player_stat_value(attacker_stats, "Hostage_penalty") + penalty);
+				var player = find_network_actor(attacker_pid);
+				if (instance_exists(player)) player.stats.Money = money;
+				if (attacker_pid == oNetworkManager.my_pid){
+					global.player_stats.Money = money; 
+					if (penalty > 0) damage_indicator("- " + string(penalty), oDraw.money_pos.xx, oDraw.money_pos.yy, c_red, spr_Coin, 0);
+				}
+				send_stats_broadcast();
+			}
+			server_hostage_damage_broadcast(hit_object, particle_count, BodyPart, impact_x, impact_y, spray_dir);
+		} else if (instance_exists(attacker) && attacker.object_index == oPlayer && attacker.is_local) {
+			global.player_stats.Money = max(0, global.player_stats.Money - HOSTAGE_HIT_PENALTY);
+			attacker.stats.Money = global.player_stats.Money;
+			damage_indicator("- " + string(HOSTAGE_HIT_PENALTY), oDraw.money_pos.xx, oDraw.money_pos.yy, c_red, spr_Coin, 0);	
+		}
+		return;
+	}
 	var has_godmode = false;
 	var armour_id = ITEM.None;
 	var helmet_id = ITEM.None;
@@ -421,10 +483,6 @@ function hit_living_object(hit_object, BodyPart, attacking_item, ArmourID, Helme
 	}
 	var is_bomb_damage = attacking_item.stats.Item_id == ITEM.Bomb;
 	var is_tank_damage = attacking_item.object_index == oTank;
-
-	if (IS_NET && is_hostage && (!instance_exists(oNetworkManager) || !oNetworkManager.is_server)) {
-		return;
-	}
 
 	if(IS_NET && (is_player || is_bot) && !oNetworkManager.is_server){
 		send_hit(attacking_item, hit_object, BodyPart, [impact_x, impact_y], [0, 0, 0]);
@@ -490,7 +548,7 @@ function hit_living_object(hit_object, BodyPart, attacking_item, ArmourID, Helme
 	}
 	
 	/* Hit marker */
-	if(instance_exists(attacker) && attacker.object_index == oPlayer && attacker.is_local == true){
+	if(instance_exists(attacker) && attacker.object_index == oPlayer && attacker.is_local == true && hit_object.Visible && !position_under_visible_roof(hit_object.x, hit_object.y)){
 		oCrosshair.HitMarker = 0;
 		if(BodyPart <= HITBOX.HeadProne){
 			oCrosshair.HitMarker = 4;
@@ -528,15 +586,15 @@ function hit_living_object(hit_object, BodyPart, attacking_item, ArmourID, Helme
 			DamageMultiplier = ARM_MULTIPLIER;
 		}else if(BodyPart >= HITBOX.BodyNoWeapon){
 			DamageMultiplier = BODY_MULTIPLIER;
-			if(armour_durability > 0 && global.ItemIndex[# armour_id, ITEMSTATS.Defense] <= .95){
-				hit_object.attack_damage *= global.ItemIndex[# armour_id, ITEMSTATS.Defense] * penetration_power;
+			if(armour_durability > 0 && global.ItemIndex[# armour_id, ITEMSTATS.Defense] == 1){
+				hit_object.attack_damage *= penetration_power;
 				aim_punch_modifier *= .05;
 			}
 		}else if(BodyPart >= HITBOX.Head){
 			DamageMultiplier = HEADSHOT_MULTIPLIER;
 			blood_color = c_maroon;
-			if(helmet_durability > 0 && global.ItemIndex[# helmet_id, ITEMSTATS.Defense] <= .95){
-				hit_object.attack_damage *= global.ItemIndex[# helmet_id, ITEMSTATS.Defense] * penetration_power;
+			if(helmet_durability > 0 && global.ItemIndex[# helmet_id, ITEMSTATS.Defense] == 1){
+				hit_object.attack_damage *= penetration_power;
 				aim_punch_modifier *= .05;
 			}
 		}
@@ -547,7 +605,7 @@ function hit_living_object(hit_object, BodyPart, attacking_item, ArmourID, Helme
 		var shield_modifier = 1;
 		var shield_source_x = attacking_item.stats.Starting_x;
 		var shield_source_y = attacking_item.stats.Starting_y;
-		// At close range the muzzle can already be behind the defender's shield.
+		// Blizko muze byt strela az za stitem
 		var shield_attack_type = global.ItemIndex[# attacking_item.stats.Item_id, ITEMSTATS.Type];
 		if (instance_exists(attacker) && (shield_attack_type == "Weapon"
 		|| global.ItemIndex[# attacking_item.stats.Item_id, ITEMSTATS.WeaponTypeClass] == WEAPON_CLASS.KNIFE)) {
@@ -584,16 +642,16 @@ function hit_living_object(hit_object, BodyPart, attacking_item, ArmourID, Helme
 			add_body_blood(hit_object, hit_object.attack_damage, BodyPart, impact_x, impact_y);
 		}
 		var blood_spray_dir = attacking_item.object_index == oBullet ? ((attacking_item.direction + 180) mod 360) : -1;
-		create_blood(round(hit_object.attack_damage / 2), impact_x, impact_y, blood_color, round(hit_object.attack_damage / 2), blood_spray_dir + 180);	
+		create_blood(round(hit_object.attack_damage / 2), impact_x, impact_y, blood_color, round(hit_object.attack_damage / 2), blood_spray_dir + 180, hit_object.Visible);	
 		
 		if(!is_player || (is_player && hit_object.is_local == false)){
 			if(point_distance(hit_object.x, hit_object.y, global.local_player.x, global.local_player.y) <= 192){						
-				create_blood_gui(hit_object.x, hit_object.y, hit_object.attack_damage, BodyPart <= HITBOX.HeadProne ? c_maroon : c_red, blood_spray_dir);
+				create_blood_gui(hit_object.x, hit_object.y, hit_object.attack_damage, BodyPart <= HITBOX.HeadProne ? c_maroon : c_red, blood_spray_dir, hit_object.Visible);
 			}
 		}
 		
 		if(is_player && hit_object.is_local == true){
-			create_blood_gui(attacking_item.stats.Starting_x, attacking_item.stats.Starting_y, hit_object.attack_damage, BodyPart <= HITBOX.HeadProne ? c_maroon : c_red, blood_spray_dir);	
+			create_blood_gui(attacking_item.stats.Starting_x, attacking_item.stats.Starting_y, hit_object.attack_damage, BodyPart <= HITBOX.HeadProne ? c_maroon : c_red, blood_spray_dir, hit_object.Visible);	
 		}
 
 		var attacker_key = -1;
@@ -655,6 +713,15 @@ function hit_living_object(hit_object, BodyPart, attacking_item, ArmourID, Helme
 		var reward = global.ItemIndex[# attacking_item.stats.Item_id, ITEMSTATS.reward];
 
 		if (hp <= hit_object.attack_damage) {
+			if (!IS_NET && is_player && hit_object.is_local) {
+				var death_key = "Other_Deaths";
+				if (attacker != hit_object) {
+					var attacker_type = instance_exists(attacker) ? attacker.object_index : attacking_item.stats.Object_index;
+					if (attacker_type == oBot) death_key = "Bot_Deaths";
+					if (attacker_type == oPlayer) death_key = "Player_Deaths";
+				}
+				global.player_stats[$ death_key] += 1;
+			}
 			if (!is_hostage && !(instance_exists(attacker) && attacker_team == hit_object.stats.Team)) {
 				award_damage_assists(hit_object, attacker_key);
 			}
@@ -663,12 +730,16 @@ function hit_living_object(hit_object, BodyPart, attacking_item, ArmourID, Helme
 				if(!is_hostage && instance_exists(attacker) && attacker.object_index == oPlayer && attacker.is_local){
 					if (attacker_team == hit_object.stats.Team && attacker_key != victim_key) { /// Nesmi dostat penalizaci za zabiti sebe
 						global.player_stats.Money = max(0, global.player_stats.Money - TEAM_KILL_PENALTY);
-					} else {
+						damage_indicator("+ " + string(TEAM_KILL_PENALTY), oDraw.money_pos.xx, oDraw.money_pos.yy, c_red, spr_Coin, 0);	
+					} else if (attacker_team != hit_object.stats.Team) {
 						global.player_stats.Money += reward;
+						if (reward > 0) damage_indicator("+ " + string(reward), oDraw.money_pos.xx, oDraw.money_pos.yy, MAIN_COLOR, spr_Coin, 0);	
 						attacker.stats.Kills++;
 						global.game_struct.Match_kills++;
+						var kill_key = is_bot ? "Bot_Kills" : "Player_Kills";
+						global.player_stats[$ kill_key] += 1;
+
 						if(global.ranked_game){
-							global.player_stats.Kills++;
 							oGameController.kills++;
 						}
 					}
@@ -730,55 +801,28 @@ function hit_living_object(hit_object, BodyPart, attacking_item, ArmourID, Helme
 		
 
 	
-		if (is_player) {
-		    hit_object.AimPunchDir = irandom(sprite_get_number(spr_AimPunch) - 1);
-		} else {
-			var counts_for_accuracy = attacking_item.object_index == oBullet
-				&& attacking_item.stats.Tracer_image == 0;
-		    if (global.ranked_game && counts_for_accuracy) {
-		        if (!IS_NET) {
-		            // SINGLEPLAYER
-		            global.player_stats.Hit_shots++;
-		            oGameController.hit_shots++;
-		            if (BodyPart <= HITBOX.HeadProne) {
-						if(hit_object.stats.Health_points <= hit_object.attack_damage){	
-							global.player_stats.Headshots ++;
-							oGameController.headshots ++;
-						}
-						global.player_stats.Headshot_hits ++;
-						oGameController.headshot_hits ++;
-		            }
-		        } else if (oNetworkManager.is_server && attacker_pid >= 0) {
-		            // MULTIPLAYER HOST
-		            with (oNetworkManager) {
-		                var stats = ds_map_find_value(player_stats, attacker_pid);
-		                if (is_undefined(stats)) {
-		                    stats = ds_map_create();
-		                    ds_map_set(stats, "Kills", 0);
-		                    ds_map_set(stats, "Deaths", 0);
-		                    ds_map_set(stats, "Assists", 0);
-		                    ds_map_set(stats, "Money", 0);
-		                    ds_map_set(stats, "Hit_shots", 0);
-		                    ds_map_set(stats, "Headshots", 0);
-		                    ds_map_add(player_stats, attacker_pid, stats);
-		                }
-
-		                ds_map_set(stats, "Hit_shots", ds_map_find_value(stats, "Hit_shots") + 1);
-		                if (BodyPart <= HITBOX.HeadProne) {
-		                    ds_map_set(stats, "Headshots", ds_map_find_value(stats, "Headshots") + 1);
-		                }
-		            }
-		        }
-		    }
+		if (is_player) hit_object.AimPunchDir = irandom(sprite_get_number(spr_AimPunch) - 1);
+		// Globalni zasahy patri pouze lokalnimu strelci, ne ostatnim botum.
+		var counts_for_accuracy = attacking_item.object_index == oBullet
+			&& (attacking_item.stats.Tracer_image == 0 || attacking_item.stats.Tracer_image == 3);
+		if (!IS_NET && counts_for_accuracy && instance_exists(attacker)
+		&& attacker.object_index == oPlayer && attacker.is_local && attacker_team != hit_object.stats.Team) {
+			var stat_prefix = is_bot ? "Bot_" : "Player_";
+			global.player_stats[$ stat_prefix + "Hit_shots"] += 1;
+			oGameController.hit_shots++;
+			if (BodyPart <= HITBOX.HeadProne) {
+				global.player_stats[$ stat_prefix + "Headshot_hits"] += 1;
+				oGameController.headshot_hits++;
+				if (hp <= hit_object.attack_damage) {
+					global.player_stats[$ stat_prefix + "Headshots"] += 1;
+					oGameController.headshots++;
+				}
+			}
 		}
 
-		
-		
+
 		hit_effects(BodyPart, armour_id, helmet_id, shield_id, armour_durability, helmet_durability, shield_durability, impact_x, impact_y, attacking_item.stats.Object, hit_object, is_player, shield_blocks);
 
-		if (IS_NET && is_hostage && oNetworkManager.is_server) {
-			server_hostage_damage_broadcast(hit_object, hit_object.attack_damage, BodyPart, impact_x, impact_y, attacking_item.object_index == oBullet);
-		}
 		
         if (IS_NET && is_player) {
 			var synced_equip_dur = [
@@ -798,7 +842,7 @@ function hit_living_object(hit_object, BodyPart, attacking_item, ArmourID, Helme
             send_hit(attacking_item, hit_object, BodyPart, [impact_x, impact_y], synced_equip_dur);
         }
 		
-		damage_indicator("-" + string(round(hit_object.attack_damage)), impact_x, impact_y, c_white, spr_Icons, ICON.health);
+		if (hit_object.Visible) damage_indicator("-" + string(round(hit_object.attack_damage)), impact_x, impact_y, c_white, spr_Icons, ICON.health);
 		hit_object.attack_damage = 0; ///Nezapomenout vynulovat!!!!!
 	}
 }
@@ -835,13 +879,13 @@ function hit_effects(BodyPart, armour_id, helmet_id, shield_id, armour_durabilit
     // DAMAGE TO BODY
     if (BodyPart > HITBOX.HeadProne) {
 
-        if (global.ItemIndex[# armour_id, ITEMSTATS.Defense] > .95 || armour_durability <= 0 
+        if (global.ItemIndex[# armour_id, ITEMSTATS.Defense] != 1 || armour_durability <= 0
         || BodyPart >= HITBOX.ArmNoWeapon) {
 
 			play_sound(impact_x, impact_y, snd_BulletHit, attacking_object);
 
         } else {
-            dmg_loss = hit_object.attack_damage / 50 / global.ItemIndex[# armour_id, ITEMSTATS.Defense];
+            dmg_loss = hit_object.attack_damage / 50;
             if (is_player) {
                 if (hit_object.is_local) {
                     global.Inventory[# OtherSlot.Armour, INDEX.slot_durability] = max(global.Inventory[# OtherSlot.Armour, INDEX.slot_durability] - dmg_loss, 0);
@@ -852,7 +896,7 @@ function hit_effects(BodyPart, armour_id, helmet_id, shield_id, armour_durabilit
                 hit_object.ArmourDurability[0] = max(hit_object.ArmourDurability[0] - dmg_loss, 0);
             }
 
-            if (global.DrawParticles && instance_exists(oParticleSystem)) {
+            if (hit_object.Visible && global.DrawParticles && instance_exists(oParticleSystem)) {
                 for (var i = 0; i < round(max(hit_object.attack_damage / 5, 10)); i++) {
                     part_type_direction(oParticleSystem.headshot_particle, randomDirection, randomDirection, 0, 0);
                     part_type_orientation(oParticleSystem.headshot_particle, randomDirection, randomDirection, 0, 0, false);
@@ -867,13 +911,13 @@ function hit_effects(BodyPart, armour_id, helmet_id, shield_id, armour_durabilit
 
     } else {
 		
-        if (global.ItemIndex[# helmet_id, ITEMSTATS.Defense] > .95 || helmet_durability <= 0) {
+        if (global.ItemIndex[# helmet_id, ITEMSTATS.Defense] != 1 || helmet_durability <= 0) {
 
             var sound_effect2 = choose(snd_HeadShot1, snd_HeadShot2);
 			play_sound(impact_x, impact_y, sound_effect2, attacking_object);
 
         } else {
-            var dmg_loss2 = hit_object.attack_damage / 50 / global.ItemIndex[# helmet_id, ITEMSTATS.Defense];
+            var dmg_loss2 = hit_object.attack_damage / 50;
 
             if (is_player) {
                 if (hit_object.is_local) {
@@ -885,7 +929,7 @@ function hit_effects(BodyPart, armour_id, helmet_id, shield_id, armour_durabilit
                 hit_object.ArmourDurability[1] = max(hit_object.ArmourDurability[1] - dmg_loss2, 0);
             }
 
-            if (global.DrawParticles && instance_exists(oParticleSystem)) {
+            if (hit_object.Visible && global.DrawParticles && instance_exists(oParticleSystem)) {
                 for (var j = 0; j < round(max(hit_object.attack_damage / 5, 10)); j++) {
                     part_type_direction(oParticleSystem.headshot_particle, randomDirection, randomDirection, 0, 0);
                     part_type_orientation(oParticleSystem.headshot_particle, randomDirection, randomDirection, 0, 0, false);

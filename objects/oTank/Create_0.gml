@@ -33,7 +33,7 @@ shoot_timer = -1;
 canshoot = true;
 shoot_time = irandom_range(game_get_speed(gamespeed_fps) * 3, game_get_speed(gamespeed_fps) * 5);
 Type = MATERIAL.METAL;
-stats = {Damage: 235, Item_id: ITEM.Javelin, Object: noone, Owner_id: -1,
+stats = {Damage: global.ItemIndex[# ITEM.Javelin, ITEMSTATS.Damage], Item_id: ITEM.Javelin, Object: noone, Owner_id: -1,
     Owner_name: "Tank", Object_index: oTank, Starting_x: x, Starting_y: y, Penetration_damage: 0};
 alarm[0] = 1;
 inaccuracy = 64;

@@ -15,7 +15,6 @@
   "frames": [
     {"resourceType":"GMSpriteFrame","resourceVersion":"1.1","name":"24ee4de4-973e-4098-a13f-fda340949756",},
     {"resourceType":"GMSpriteFrame","resourceVersion":"1.1","name":"c3078d47-5ecb-491a-a1a4-5a3c087a511b",},
-    {"resourceType":"GMSpriteFrame","resourceVersion":"1.1","name":"c446c51f-59d1-4aec-a1c0-45130ae80e40",},
   ],
   "gridX": 0,
   "gridY": 0,
@@ -45,7 +44,7 @@
     "events": {"resourceType":"KeyframeStore<MessageEventKeyframe>","resourceVersion":"1.0","Keyframes":[],},
     "eventStubScript": null,
     "eventToFunction": {},
-    "length": 3.0,
+    "length": 2.0,
     "lockOrigin": false,
     "moments": {"resourceType":"KeyframeStore<MomentsEventKeyframe>","resourceVersion":"1.0","Keyframes":[],},
     "playback": 1,
@@ -58,7 +57,6 @@
       {"resourceType":"GMSpriteFramesTrack","resourceVersion":"1.0","name":"frames","builtinName":0,"events":[],"inheritsTrackColour":true,"interpolation":1,"isCreationTrack":false,"keyframes":{"resourceType":"KeyframeStore<SpriteFrameKeyframe>","resourceVersion":"1.0","Keyframes":[
             {"resourceType":"Keyframe<SpriteFrameKeyframe>","resourceVersion":"1.0","Channels":{"0":{"resourceType":"SpriteFrameKeyframe","resourceVersion":"1.0","Id":{"name":"24ee4de4-973e-4098-a13f-fda340949756","path":"sprites/spr_Shields/spr_Shields.yy",},},},"Disabled":false,"id":"806121d2-d106-4e2c-ab3c-990f024f5070","IsCreationKey":false,"Key":0.0,"Length":1.0,"Stretch":false,},
             {"resourceType":"Keyframe<SpriteFrameKeyframe>","resourceVersion":"1.0","Channels":{"0":{"resourceType":"SpriteFrameKeyframe","resourceVersion":"1.0","Id":{"name":"c3078d47-5ecb-491a-a1a4-5a3c087a511b","path":"sprites/spr_Shields/spr_Shields.yy",},},},"Disabled":false,"id":"7cc8994b-837d-4421-ae70-9fc067177b98","IsCreationKey":false,"Key":1.0,"Length":1.0,"Stretch":false,},
-            {"resourceType":"Keyframe<SpriteFrameKeyframe>","resourceVersion":"1.0","Channels":{"0":{"resourceType":"SpriteFrameKeyframe","resourceVersion":"1.0","Id":{"name":"c446c51f-59d1-4aec-a1c0-45130ae80e40","path":"sprites/spr_Shields/spr_Shields.yy",},},},"Disabled":false,"id":"9729f4af-5425-40c4-91ac-709d4c64047a","IsCreationKey":false,"Key":2.0,"Length":1.0,"Stretch":false,},
           ],},"modifiers":[],"spriteId":null,"trackColour":0,"tracks":[],"traits":0,},
     ],
     "visibleRange": null,

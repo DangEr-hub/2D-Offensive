@@ -4,6 +4,12 @@ global.player_character_seed = irandom(2147483646);
 global.my_console = console_create();
 global.unlocked_items = ds_list_create();
 global.local_player = noone;
+global.bot_names = [
+		"John", "Joe", "Jorge de Guzman", "Lalo Salamanca", "Elvis",
+		"Stuart", "Lewis", "Tommy Hilfiger", "Hector", "Cortez",
+		"Rico", "Nico", "Leo", "Mike", "Victor", "Alex", "Roman",
+		"Oscar", "Bruno", "Marco", "Leon", "Tobias", "Frank", "Diego", "Henry", "Daniel", "Jacob", "Saul Goodman",
+	];
 global.sudo = false;
 global.InventoryEquipLeftTopCorner = [-1, -1];
 global.InventoryEquipRightBottomCorner = [-1, -1];
@@ -22,8 +28,8 @@ global.ConsoleHeight = 256;
 global.ConsoleWidth = 512;
 global.gui_alpha = .75;
 global.draw_fov = false;
-global.instance_culling = true; // Docasne vypnutelne pro izolaci padu, neuklada se.
-global.field_view = 30;
+global.instance_culling = true; // Deaktivace objektů mimo kameru; preference se načte v load_game.
+global.fov = 30;
 global.CameraWidth = 1920/2;
 global.CameraHeight = 1080/2;
 global.ranked_game = false;
@@ -116,6 +122,8 @@ global.translates = {
     Pause: { cz: "Pauza", en: "Pause" },
     Mortar: { cz: "Minomet", en: "Mortar" },
     Scoreboard: { cz: "Tabulka hráčů", en: "Scoreboard" },
+    Other_bots: { cz: "Další boti", en: "Other bots" },
+    Full_loadout: { cz: "Plná výbava", en: "Full loadout" },
     Terminal: { cz: "Terminál", en: "Terminal" },
     Leave: { cz: "Odejít", en: "Leave" },
     Buy_time_remaining: { cz: "Zbývající čas nákupu:", en: "Buy time remaining:" },
@@ -126,17 +134,17 @@ global.translates = {
     Kills: { cz: "Zabití", en: "Kills" },
     Assists: { cz: "Asistence", en: "Assists" },
     Deaths: { cz: "Úmrtí", en: "Deaths" },
-    Headshots: { cz: "Zabití headshotem", en: "Headshot kills" },
+    Headshots: { cz: "Zabití do hlavy", en: "Headshot kills" },
     Headshot_hits: { cz: "Zásahy do hlavy", en: "Headshot hits" },
     Headhit_percentage: { cz: "Podíl zásahů do hlavy", en: "Head hit percentage" },
-    Headshot_percentage: { cz: "Podíl zabití headshotem", en: "Headshot kill percentage" },
+    Headshot_percentage: { cz: "Podíl zabití do hlavy", en: "Headshot kill percentage" },
     Accuracy: { cz: "Přesnost", en: "Accuracy" },
     Finished_games: { cz: "Odehrané hry", en: "Finished games" },
     Won_games: { cz: "Vyhrané hry", en: "Won games" },
     Lost_games: { cz: "Prohrané hry", en: "Lost games" },
     Tied_games: { cz: "Remízy", en: "Tied games" },
     Total_kills: { cz: "Celkem zabití", en: "Total kills" },
-    Total_headshots: { cz: "Celkem zabití headshotem", en: "Total headshot kills" },
+    Total_headshots: { cz: "Celkem zabití do hlavy", en: "Total headshot kills" },
     Time_alive: { cz: "Čas naživu", en: "Time alive" },
     Average_playing_time: { cz: "Průměrná doba hraní", en: "Average playing time" },
     Rank: { cz: "Hodnost", en: "Rank" },
@@ -193,6 +201,13 @@ global.translates = {
     Scale: { cz: "Měřítko", en: "Scale" },
     Reset_crosshair: { cz: "Obnovit zaměřovač", en: "Reset crosshair" },
     Choose_team: { cz: "Vybrat tým", en: "Choose team" },
+    Team_full: { cz: "Tým je plný skutečných hráčů.", en: "The team is full of players." },
+    Police_full: { cz: "Policie (plno)", en: "Police (full)" },
+    Terrorists_full: { cz: "Teroristé (plno)", en: "Terrorists (full)" },
+    Players: { cz: "Hráči", en: "Players" },
+    Bots: { cz: "Boti", en: "Bots" },
+    Free_player_slots: { cz: "Volno pro hráče", en: "Free player slots" },
+    Players_can_replace_bots: { cz: "Hráči mohou nahradit boty", en: "Players can replace bots" },
     Terrorists: { cz: "Teroristé", en: "Terrorists" },
     Count: { cz: "Počet", en: "Count" },
     Toggle_fullscreen: { cz: "Celá obrazovka", en: "Toggle fullscreen" },
@@ -319,9 +334,26 @@ global.translates = {
     Rocket: { cz: "Raketa", en: "Rocket" },
 	Bomb_planted: { cz: "Bomba položena", en: "Bomb planted"},
 	Game: { cz: "Hra", en: "Game"},
-	Unranked: { cz: "Nehodnocen", en: "Unranked"},
+	Unranked: { cz: "Nehodnocen", en: "Unranked" },
+	Silver_I: { cz: "Stříbrná I", en: "Silver I" },
+	Silver_II: { cz: "Stříbrná II", en: "Silver II" },
+	Silver_III: { cz: "Stříbrná III", en: "Silver III" },
+	Silver_IV: { cz: "Stříbrná IV", en: "Silver IV" },
+	Silver_master: { cz: "Mistrovská stříbrná", en: "Silver master" },
+	Gold_I: { cz: "Zlatá I", en: "Gold I" },
+	Gold_II: { cz: "Zlatá II", en: "Gold II" },
+	Gold_III: { cz: "Zlatá III", en: "Gold III" },
+	Gold_master: { cz: "Mistrovská zlatá", en: "Gold master" },
+	Diamond_I: { cz: "Diamantová I", en: "Diamond I" },
+	Diamond_II: { cz: "Diamantová II", en: "Diamond II" },
+	Diamond_master: { cz: "Mistrovská diamantová", en: "Diamond master" },
+	Assault_elite: { cz: "Útočná elita", en: "Assault elite" },
+	Assault_master: { cz: "Mistrovská útočná", en: "Assault master" },
+	Versatile_master: { cz: "Všestranný mistr", en: "Versatile master" },
+	Supreme_master: { cz: "Skvostný mistr", en: "Supreme master" },
+	Global_master: { cz: "Globální mistr", en: "Global master" },
 	Host_not_responding: { cz: "Server neodpovídá", en: "Server is not responding"},
-    Sources_description: { cz: "Inspirace: Counter-Strike, CS2D\n, Unturned a Endless war 4.\nProhlášení o použití AI:\nTento projekt vzniká s pomocí AI,\nkonkrétně agenta ChatGPT Codex.\nJsem hobby programátor v GML\ns vlastním životem a prací. AI mi\npomáhá rychleji realizovat nápady\na přidávat do 2D Offensive věci,\nkteré bych těžko zvládl sám.", en: "Inspired by Counter-Strike, CS2D \n, Unturned and Endless war 4.\nDeclaration of AI usage:\nThis project, as many things in 2026, \nis developed with help of an AI, \nconcretely ChatGPT codex agent.\nI am just a hobby GML programmer\nwith his own life and job. AI speeds up\nimplementing ideas or even helps to\nimplement ideas that I have never imagined\nadding in 2D Offensive." },
+    Sources_description: { cz: "Inspirace: Counter-Strike, CS2D, \nUnturned a Endless war 4.\nProhlášení o použití AI:\nTento projekt vzniká s pomocí AI,\nkonkrétně agenta ChatGPT Codex.\nJsem hobby programátor v GML\ns vlastním životem a prací. AI mi\npomáhá rychleji realizovat nápady\na přidávat do 2D Offensive věci,\nkteré bych těžko zvládl sám.", en: "Inspired by Counter-Strike, CS2D, \nUnturned and Endless war 4.\nDeclaration of AI usage:\nThis project, as many things in 2026, \nis developed with help of an AI, \nconcretely ChatGPT codex agent.\nI am just a hobby GML programmer\nwith his own life and job. AI speeds up\nimplementing ideas or even helps to\nimplement ideas that I have never imagined\nadding in 2D Offensive." },
     Items: array_create(ITEM.Total)
 };
 global.translates[$ "Play!"] = { cz: "Hrát!", en: "Play!" };
@@ -356,12 +388,21 @@ global.cases_cost = {
 global.player_stats = {
 	Name: "DangEr",
 	All_shots: 0,
-	Headshots: 0,
-	Headshot_hits: 0,
-	Kills: 0,
-	Assists: 0,
-	Hit_shots: 0,
-	Deaths: 0,
+	Other_Kills: 0,
+	Other_Assists: 0,
+	Other_Deaths: 0,
+	Bot_Kills: 0,
+	Bot_Assists: 0,
+	Bot_Deaths: 0,
+	Bot_Headshots: 0,
+	Bot_Headshot_hits: 0,
+	Bot_Hit_shots: 0,
+	Player_Kills: 0,
+	Player_Assists: 0,
+	Player_Deaths: 0,
+	Player_Headshots: 0,
+	Player_Headshot_hits: 0,
+	Player_Hit_shots: 0,
 	Diamonds: 1000,
 	AR_cases: 100,
 	Pistol_cases: 100,
@@ -371,17 +412,26 @@ global.player_stats = {
 	Lifes: MAX_LIFES,
 	Respawn_point: [-1, -1],
 	Player_team: TEAM.NONE,
-    Get_KD: function() {
-        return (Deaths != 0) ? (Kills / Deaths) : 0;
-    },
-	Get_headshot_percentage: function() {
-		return (Kills != 0) ? (Headshots / Kills) * 100 : 0;
+    Get_KD: function(against_player = false) {
+		var stat_prefix = against_player ? "Player_" : "Bot_";
+		var numerator = global.player_stats[$ stat_prefix + "Kills"];
+		var denominator = global.player_stats[$ stat_prefix + "Deaths"];
+		return denominator > 0 ? numerator / denominator : 0;
 	},
-	Get_headhit_percentage: function() {
-		return (Hit_shots > 0) ? (Headshot_hits / Hit_shots) * 100 : 0;
+	Get_headshot_percentage: function(against_player = false) {
+		var stat_prefix = against_player ? "Player_" : "Bot_";
+		var numerator = global.player_stats[$ stat_prefix + "Headshots"];
+		var denominator = global.player_stats[$ stat_prefix + "Kills"];
+		return denominator > 0 ? numerator / denominator * 100 : 0;
+	},
+	Get_headhit_percentage: function(against_player = false) {
+		var stat_prefix = against_player ? "Player_" : "Bot_";
+		var numerator = global.player_stats[$ stat_prefix + "Headshot_hits"];
+		var denominator = global.player_stats[$ stat_prefix + "Hit_shots"];
+		return denominator > 0 ? numerator / denominator * 100 : 0;
 	},
 	Get_accuracy: function() {
-		return (All_shots > 0) ? clamp(Hit_shots / All_shots * 100, 0, 100) : 0;
+		return (All_shots > 0) ? clamp((Bot_Hit_shots + Player_Hit_shots) / All_shots * 100, 0, 100) : 0;
 	},
 	Xp: 0,
 	Max_xp: 50,
@@ -828,21 +878,22 @@ enum STATES{
 
 rank_database();
 InventoryInit();
+global.translates.Singleplayer_only = { cz: "Pouze hra pro jednoho hráče", en: "Singleplayer only" };
 global.translates.Items[ITEM.None] = { Name: { cz: "", en: "" }, Desc: { cz: "", en: "" } };
 global.translates.Items[ITEM.AKM] = {
     Name: { cz: "AKM", en: "AKM" },
     Desc: { cz: "AKM je proslulá náročným ovládáním, ale také vysokou smrtonosností. Zvládnutí zpětného rázu vyžaduje cvik, ve zkušených rukou však dokáže nepřátele rychle vyřadit.", en: "Known for its challenging handling yet unmatched lethality on the battlefield. Mastering its recoil demands skill, but once tamed, it becomes a devastating tool capable of swiftly dispatching foes with deadly precision." }
 };
+global.translates.Items[ITEM.red_laser] = { Name: { cz: "Červený laser", en: "Red laser" }, Desc: { cz: "", en: "" } };
+global.translates.Items[ITEM.yellow_laser] = { Name: { cz: "Žlutý laser", en: "Yellow laser" }, Desc: { cz: "", en: "" } };
 global.translates.Items[ITEM.blue_laser] = {
     Name: { cz: "Laserová zbraň", en: "Laser gun" },
     Desc: { cz: "", en: "" }
 };
-global.translates.Items[ITEM.KevlarHelm] = { Name: { cz: "Kevlarová helma", en: "Kevlar helmet" }, Desc: { cz: "Základní helma snižuje poškození hlavy o " + string_format((1 - global.ItemIndex[# ITEM.KevlarHelm, ITEMSTATS.Defense]) * 100, 0, 1) + " %. Chrání před slabšími hrozbami a díky nízké hmotnosti téměř neomezuje pohyb.", en: "This basic helmet provides " + string_format((1 - global.ItemIndex[# ITEM.KevlarHelm, ITEMSTATS.Defense]) * 100, 0, 1) + "% damage reduction, offering essential head protection against low-level threats. Lightweight design ensures mobility is maintained." } };
+global.translates.Items[ITEM.KevlarHelm] = { Name: { cz: "Kevlarová helma", en: "Kevlar helmet" }, Desc: { cz: "Tato helma chrání před všemi typy hrozeb a díky nízké hmotnosti téměř neomezuje pohyb.", en: "This helmet provides is offering essential head protection against every threat. Lightweight design ensures mobility is maintained." } };
 global.translates.Items[ITEM.DesertEagle] = { Name: { cz: "Desert Eagle", en: "Desert Eagle" }, Desc: { cz: "Vysoké poškození a průraznost překážek vyvažuje silný zpětný ráz a malý zásobník. Zkušený střelec dokáže každou dobře mířenou ranou způsobit vážné škody.", en: "Known for its high damage and armor penetration, presents a formidable challenge to master due to its recoil and limited magazine capacity. Despite these drawbacks, skilled player harness its power to devastating effect, making each well-placed shot count in engagements." } };
-global.translates.Items[ITEM.KevlarVest] = { Name: { cz: "Kevlarová vesta", en: "Kevlar vest" }, Desc: { cz: "Lehká vesta snižuje poškození o " + string_format((1 - global.ItemIndex[# ITEM.KevlarVest, ITEMSTATS.Defense]) * 100, 0, 1) + " %. Zvyšuje šanci na přežití, aniž by výrazně omezovala pohyb.", en: "This lightweight vest offers a basic " + string_format((1 - global.ItemIndex[# ITEM.KevlarVest, ITEMSTATS.Defense]) * 100, 0, 1) + "% damage reduction, enhancing survivability against threats. Ideal for added protection without sacrificing mobility." } };
+global.translates.Items[ITEM.KevlarVest] = { Name: { cz: "Kevlarová vesta", en: "Kevlar vest" }, Desc: { cz: "Tato vesta zvyšuje šanci na přežití, aniž by výrazně omezovala pohyb.", en: "This vest offers a enhancing survivability against threats. Ideal for added protection without sacrificing mobility." } };
 global.translates.Items[ITEM.Spas] = { Name: { cz: "SPAS-12", en: "Spas-12" }, Desc: { cz: "Brokovnice SPAS-12 je smrtící na krátkou vzdálenost, ale na dálku ztrácí účinnost. Nejlépe se hodí do stísněných prostor.", en: "A lethal close-quarters option, the SPAS-12 shotgun delivers swift takedowns up close but falters at longer distances. Ideal for tight encounters where its devastating power reigns supreme." } };
-global.translates.Items[ITEM.MilitaryHelm] = { Name: { cz: "Vojenská helma", en: "Military helmet" }, Desc: { cz: "Vojenská helma snižuje poškození hlavy o " + string_format((1 - global.ItemIndex[# ITEM.MilitaryHelm, ITEMSTATS.Defense]) * 100, 0, 1) + " %. Nabízí lepší ochranu proti středně silným hrozbám při zachování dobré pohyblivosti.", en: "With a " + string_format((1 - global.ItemIndex[# ITEM.MilitaryHelm, ITEMSTATS.Defense]) * 100, 0, 1) + "% damage reduction, the Military Helmet offers enhanced head protection against moderate threats. A balanced choice for defense and comfort." } };
-global.translates.Items[ITEM.MilitaryVest] = { Name: { cz: "Vojenská vesta", en: "Military vest" }, Desc: { cz: "Vojenská vesta snižuje poškození o " + string_format((1 - global.ItemIndex[# ITEM.MilitaryVest, ITEMSTATS.Defense]) * 100, 0, 1) + " %. Poskytuje solidní ochranu proti středně silným hrozbám a přitom příliš neomezuje pohyb.", en: "Enhanced with " + string_format((1 - global.ItemIndex[# ITEM.MilitaryVest, ITEMSTATS.Defense]) * 100, 0, 1) + "% damage reduction, this robust military vest provides significant protection against moderate threats, balancing defense with agility." } };
 global.translates.Items[ITEM.SSG08] = { Name: { cz: "SSG 08", en: "SSG 08" }, Desc: { cz: "Přesná odstřelovací puška. Její nižší poškození vyžaduje pečlivé míření, ale zkušeného střelce odmění spolehlivými zásahy na dlouhou vzdálenost.", en: "SSG08 is a precision sniper rifle known for its deadly accuracy. While it offers unmatched precision, its lower damage requires skilled shooters to make each shot count, making it a challenging yet rewarding choice on the battlefield." } };
 global.translates.Items[ITEM.HEGrenade] = { Name: { cz: "Tříštivý granát", en: "HE grenade" }, Desc: { cz: "Výbušný granát působí vysoké poškození v širokém okolí. Hodí se k likvidaci skupin nepřátel i k zajištění důležitých míst. Zacházej s ním opatrně.", en: "Designed for maximum impact, it delivers lethal damage over a broad radius, perfect for neutralizing enemy clusters or securing critical spaces. Handle with care; its potent blast is as swift as it is fierce." } };
 global.translates.Items[ITEM.MAC11] = { Name: { cz: "MAC11", en: "MAC11" }, Desc: { cz: "Lehký samopal s vysokou kadencí a výbornou pohyblivostí. Nízké poškození a slabší průraznost překážek vyžadují rychlý pohyb.", en: "MAC11 is offering exceptional mobility in close-quarters combat, altough it has limited damage output and armor penetration. Has lightweight design and rapid rate of fire but requires skilled maneuvering to maximize its effectiveness while minimizing its drawbacks." } };
@@ -888,7 +939,6 @@ global.translates.Items[ITEM.steroids] = { Name: { cz: "Steroidy", en: "Steroids
 global.translates.Items[ITEM.MP9] = { Name: { cz: "MP9", en: "MP9" }, Desc: { cz: "Samopal s vysokou kadencí a dobrou průrazností překážek, vhodný pro rychlé přepady. Na dálku ztrácí poškození; delší tasení a silný vertikální zpětný ráz vyžadují dobrou kontrolu.", en: "MP9 has a high rate of fire and impressive armor penetration, making it perfect for rapid ambushes. While lethal at close range, it suffers from a lengthy equip time and significant damage drop-off. Its stout vertical recoil demands steady control to balance its high-velocity output against its handling drawbacks." } };
 global.translates.Items[ITEM.CZ75] = { Name: { cz: "CZ-75", en: "CZ-75" }, Desc: { cz: "Plně automatická pistole s vysokou palebnou silou na krátkou vzdálenost. Malý zásobník nedává mnoho prostoru pro chyby.", en: "This fully automatic pistol delivers devastating close-range firepower, but its limited magazine capacity leaves little room for mistakes. A high-risk, high-reward choice for aggressive players." } };
 global.translates.Items[ITEM.kevlar_shield] = { Name: { cz: "Kevlarový štít", en: "Kevlar shield" }, Desc: { cz: "Kevlarový štít blokuje " + string_format((1 - global.ItemIndex[# ITEM.kevlar_shield, ITEMSTATS.Defense]) * 100, 0, 1) + " % příchozího poškození zepředu. Je těžký, zpomaluje pohyb, brání použití zbraně a při delším nasazení se opotřebovává.", en: "This kevlar shield blocks " + string_format((1 - global.ItemIndex[# ITEM.kevlar_shield, ITEMSTATS.Defense]) * 100, 0, 1) + "% of incoming damage, offering superior frontal protection. Heavy weight reduces movement speed, prevents weapon use, and durability limits sustained defense." } };
-global.translates.Items[ITEM.military_shield] = { Name: { cz: "Vojenský štít", en: "Military shield" }, Desc: { cz: "Vojenský štít blokuje " + string_format((1 - global.ItemIndex[# ITEM.military_shield, ITEMSTATS.Defense]) * 100, 0, 1) + " % příchozího poškození zepředu. Vyšší hmotnost omezuje pohyb a nižší výdrž zkracuje dobu, po kterou vydrží palbu.", en: "This military shield blocks " + string_format((1 - global.ItemIndex[# ITEM.military_shield, ITEMSTATS.Defense]) * 100, 0, 1) + "% of incoming damage, providing enhanced frontal protection against sustained fire. Increased weight further reduces mobility, while lower durability limits prolonged engagements." } };
 global.translates.Items[ITEM.MP7] = { Name: { cz: "MP7", en: "MP7" }, Desc: { cz: "Samopal s vysokým poškozením a výbornou přesností na krátkou vzdálenost. Prudký pokles poškození na dálku vyžaduje agresivní přiblížení k cíli.", en: "MP7 combines high damage with outstanding accuracy, allowing it to dominate close-range firefights. However, its severe damage drop-off quickly reduces effectiveness at longer ranges, demanding aggressive positioning to unleash its full potential." } };
 global.translates.Items[ITEM.P90] = { Name: { cz: "P90", en: "P90" }, Desc: { cz: "Samopal s obrovským zásobníkem, nízkým poklesem poškození a dobrou přesností za pohybu. Vyšší cena, nižší pohyblivost a rychlá ztráta přesnosti omezují jeho využití na dálku.", en: "P90 combines a massive magazine with low damage drop-off and reliable accuracy while moving, making it ideal for aggressive engagements. Its high price, reduced mobility, and rapidly declining accuracy limit its effectiveness at longer ranges." } };
 global.translates.Items[ITEM.Scar] = { Name: { cz: "SCAR-L", en: "SCAR-L" }, Desc: { cz: "Puška s velkým zásobníkem, výbornou přesností a malým poklesem poškození na dálku. Má však omezenou rezervní munici, slabší průraznost, nižší pohyblivost a vyšší cenu.", en: "Built for fast and precise eliminations, the SCAR-L combines a large magazine with exceptional accuracy and low damage drop-off. Limited reserve ammunition, low penetration, reduced mobility, and a higher price balance its reliable performance." } };

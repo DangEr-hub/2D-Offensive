@@ -1,6 +1,7 @@
 /// @description Insert description here
 // You can write your code in this editor
 event_inherited();
+HitMap = ds_map_create();
 hp = 250 * (global.hard_mode + 1);
 stats = {
 	Health_points: hp,

@@ -25,11 +25,17 @@ if (stats.Health_points > 0
 && (is_undefined(FlashLight) || FlashLight == noone)
 && instance_exists(oLightRenderer)) {
 	FlashLight = new BulbLight(oLightRenderer.lighting, sLightTorch, 0, x, y);
+	FlashLight.visible = false;
 	FlashLight.alpha = FLASHLIGHT_ALPHA;
 	FlashLight.penumbraSize = 30;
 	FlashLight.xscale = 2;
 	FlashLight.yscale = 2;
 	FlashLight.blend = c_white;
+}
+// Svitilnu vykresluje pouze vlastni zivy hrac. Botum a remote hracum zustava schovana.
+if (is_struct(FlashLight)) {
+	FlashLight.visible = object_index == oPlayer && is_local && Visible && stats.Health_points > 0
+		&& (!IS_NET || stats.Team != TEAM.NONE);
 }
 
 #region In water logic
@@ -87,20 +93,7 @@ if(check_vis_timer == -1){
 	}else if (is_target) {
 
 	    if (!global.enemy_visibility) {
-			var in_fov;
-			if (observer == global.local_player) {
-				var observer_ax = real(observer.ax), observer_ay = real(observer.ay);
-				var observer_bx = real(observer.bx), observer_by = real(observer.by);
-				var observer_cx = real(observer.cx), observer_cy = real(observer.cy);
-
-				in_fov =
-			        point_in_triangle(bbox_left,  bbox_top,    observer_ax, observer_ay, observer_bx, observer_by, observer_cx, observer_cy) ||
-			        point_in_triangle(bbox_right, bbox_top,    observer_ax, observer_ay, observer_bx, observer_by, observer_cx, observer_cy) ||
-			        point_in_triangle(bbox_left,  bbox_bottom, observer_ax, observer_ay, observer_bx, observer_by, observer_cx, observer_cy) ||
-			        point_in_triangle(bbox_right, bbox_bottom, observer_ax, observer_ay, observer_bx, observer_by, observer_cx, observer_cy);
-			} else {
-				in_fov = abs(angle_difference(point_direction(observer.x, observer.y, x, y), observer.RotationAngle)) <= global.field_view;
-			}
+			var in_fov = object_in_fov(observer);
 
 	        var force_visible = stats.Health_points <= 0 || (object_index == oBot && (State == STATES.ThrowGrenade || State == STATES.LayDownLandMine || HPTimer != -1));
 	        if (in_fov || force_visible) {
@@ -120,14 +113,14 @@ if(check_vis_timer == -1){
 						Visible = false;
 						VisibilityTimer = 0;
 					} else if (Visible && VisibilityTimer == -1)
-						VisibilityTimer = VisibilityTime;
+						VisibilityTimer = VISIBILITY_TIME;
 				}else{
 					Visible = true;
 					VisibilityTimer = -1;
 				}
 	        } else {
 	            if (Visible && VisibilityTimer == -1)
-	                VisibilityTimer = VisibilityTime;
+	                VisibilityTimer = VISIBILITY_TIME;
 	        }
 
 	    } else {
@@ -137,9 +130,6 @@ if(check_vis_timer == -1){
 	}
 
 
-	if(FlashLight != undefined && FlashLight.visible != Visible){
-		FlashLight.visible = Visible;
-	}
 	HeadHB.Visible  = Visible;
 	BodyHB.Visible  = Visible;
 	ArmHB.Visible   = Visible;
@@ -161,6 +151,8 @@ if(flash_effect_timer > -1){
 }
 
 if(MuzzleFlashLight != undefined){
+	// Zablesk nesmi prozradit strelce, kteremu mezitim skoncila viditelnost.
+	MuzzleFlashLight.visible = Visible && stats.Health_points > 0;
 	MuzzleFlashLight.alpha -= ALPHA_SPEED*5;
 	MuzzleFlashLight.x = muzzle_flash_x;
 	MuzzleFlashLight.y = muzzle_flash_y;

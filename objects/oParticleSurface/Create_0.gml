@@ -11,3 +11,7 @@ if(percent_chance(90)){
 clear_surfaces_pending = false;
 ParticleSurface = -1;
 gui_particle_surf = -1;
+// Skryte partikly cekaji jen jako staticke otisky, nikdy jako zive objekty.
+pending_particle_stains = [];
+particle_stain_index = 0;
+particle_stain_check_at = 0;

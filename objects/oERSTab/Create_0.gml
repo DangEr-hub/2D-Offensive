@@ -89,7 +89,7 @@ for (var mode = 0; mode < 2; mode++) {
 	}
 	with (zui_create(details_x, title_y + row_gap, objUILabel)) {
 		color = MAIN_COLOR;
-		caption = tr("Rank") + ": " + string(global.RankIndex[#rank, RankStat.Name]);
+		caption = tr("Rank") + ": " + string(tr(global.RankIndex[#rank, RankStat.Name]));
 	}
 
 	for (var i = 0; i <= RankType.Total; i++) {
@@ -105,7 +105,7 @@ for (var mode = 0; mode < 2; mode++) {
 			rank_value = rank_id;
 			callback = function(_image) {
 				ui_show_popup(
-					global.RankIndex[#_image.rank_value, RankStat.Name],
+					tr(global.RankIndex[#_image.rank_value, RankStat.Name]),
 					"Min R: " + string(global.RankIndex[#_image.rank_value, RankStat.Ep]),
 					"OK", -1, 288 * global.gui_scale, 64 * global.gui_scale, -1, -1
 				);

@@ -40,7 +40,7 @@
   ],
   "gridX": 0,
   "gridY": 0,
-  "height": 113,
+  "height": 125,
   "HTile": false,
   "layers": [
     {"resourceType":"GMImageLayer","resourceVersion":"1.0","name":"9689c61a-a135-4f43-880c-89fc3d640d75","blendMode":0,"displayName":"default","isLocked":false,"opacity":100.0,"visible":true,},
@@ -106,7 +106,7 @@
     "visibleRange": null,
     "volume": 1.0,
     "xorigin": 70,
-    "yorigin": 45,
+    "yorigin": 50,
   },
   "swatchColours": null,
   "swfPrecision": 2.525,

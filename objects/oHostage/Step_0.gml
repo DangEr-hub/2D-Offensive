@@ -20,24 +20,13 @@ if (check_vis_timer > 0) {
 	check_vis_timer = check_vis_time;
 	var observer = global.local_player;
 	if (instance_exists(oDraw) && oDraw.spectating && instance_exists(oDraw.spectate_target)) observer = oDraw.spectate_target;
-	var in_fov;
-	if (observer == global.local_player) {
-		var observer_ax = real(observer.ax), observer_ay = real(observer.ay);
-		var observer_bx = real(observer.bx), observer_by = real(observer.by);
-		var observer_cx = real(observer.cx), observer_cy = real(observer.cy);
-		in_fov = point_in_triangle(bbox_left, bbox_top, observer_ax, observer_ay, observer_bx, observer_by, observer_cx, observer_cy)
-			|| point_in_triangle(bbox_right, bbox_top, observer_ax, observer_ay, observer_bx, observer_by, observer_cx, observer_cy)
-			|| point_in_triangle(bbox_left, bbox_bottom, observer_ax, observer_ay, observer_bx, observer_by, observer_cx, observer_cy)
-			|| point_in_triangle(bbox_right, bbox_bottom, observer_ax, observer_ay, observer_bx, observer_by, observer_cx, observer_cy);
-	} else {
-		in_fov = abs(angle_difference(point_direction(observer.x, observer.y, x, y), observer.RotationAngle)) <= global.field_view;
-	}
+	var in_fov = object_in_fov(observer);
 
 	if (in_fov
 	&& collision_line(x, y, observer.x, observer.y, oParentTile, true, false) == noone
 	&& collision_line(x, y, observer.x, observer.y, oSmokeTile, true, false) == noone) {
 		Visible = true;
-		VisibilityTimer = VisibilityTime;
+		VisibilityTimer = VISIBILITY_TIME * 5;
 	}
 }
 
@@ -50,46 +39,13 @@ if (hit_timer > -1) {
 	hit_timer--;
 }
 
-stats.Health_points = clamp(stats.Health_points, 0, stats.Max_health_points);
-stats.Damage_health_points = clamp(stats.Damage_health_points, 0, stats.Max_health_points);
 
-if (HPTimer > 0) {
-	HPTimer = max(0, HPTimer - global.time_step);
-} else if (HPTimer == 0) {
-	stats.Damage_health_points = max(
-		stats.Health_points,
-		stats.Damage_health_points - stats.Max_health_points / 100
-	);
-
-	if (stats.Damage_health_points <= stats.Health_points) {
-		HPTimer = -1;
-	}
-}
-
-if (stats.Health_points <= 0) {
-	if (instance_exists(Legs)) instance_destroy(Legs);
-	if (instance_exists(HeadHB)) instance_destroy(HeadHB);
-	if (instance_exists(BodyHB)) instance_destroy(BodyHB);
-	if (instance_exists(ArmHB)) instance_destroy(ArmHB);
-
-	var EnemyDead = instance_create_depth(x, y, depth, oCharDead);
-	EnemyDead.mask_index = spr_BotDead;
-	EnemyDead.sprite_index = sprite_index;
-	EnemyDead.image_index = 1;
-	EnemyDead.image_angle = image_angle;
-
-	instance_destroy();
-	exit;
-}
-
-// Čím méně životů zbývá, tím rychlejší a hlubší je dech.
-var injury = 1 - stats.Health_points / max(1, stats.Max_health_points);
-var br_amp = lerp(.012, .04, injury);
-var br_spd = lerp(.11, .28, injury);
+// Stálé dýchání; rukojmí nemá životy.
+var br_amp = 0.05;
+var br_spd = 0.25;
 var br_dt_ms = min(delta_time / 1000, 50) * global.time_step;
 br_phase = (br_phase + br_spd * br_dt_ms) mod 360;
 body_visual_scale = 1 + br_amp * dsin(br_phase);
-if (injury == 0 && array_length(body_blood_stains) > 0) body_blood_stains = [];
 
 // Smrt neukončuje kolo; po jeho ukončení se už nerozbíhá následování ani záchrana.
 if (IS_NET && (oNetworkManager.round_resolved || oDraw.bomb_detonation_pending)) {
@@ -209,6 +165,7 @@ var has_rescue_authority = !IS_NET
 if (rescuing && !rescue_completed && has_rescue_authority) {
 	var hostage_areas = global.MapProperties[# global.MapID, MAP_STAT.HostageAreas];
 	var area_keys = ds_map_keys_to_array(hostage_areas);
+	if (!is_array(area_keys)) area_keys = [];
 	var bbox_inset_x = (bbox_right - bbox_left) * .25;
 	var bbox_inset_y = (bbox_bottom - bbox_top) * .25;
 	var rescue_left = bbox_left + bbox_inset_x;

@@ -6,6 +6,67 @@ function return_logical_value(input){
 	return output;
 }
 
+// Jediný seznam sdílených přepínačů: příkaz a jméno globální proměnné.
+function network_sudo_settings() {
+	return [["draw damage", "draw_damage"], ["draw bullet impact", "draw_bullet_impact"],
+		["draw fog", "draw_fog"], ["draw other models", "draw_other_models"],
+		["set enemy visibility", "enemy_visibility"], ["set fov angle", "fov"],
+		["set hitbox alpha", "HitBoxAlpha"], ["toggle camera shake", "ViewShake"],
+		["toggle culling", "instance_culling"], ["draw fov", "draw_fov"],
+		["draw head hb", "draw_head_hb"], ["draw body hb", "draw_body_hb"],
+		["draw arm hb", "draw_arm_hb"], ["draw leg hb", "draw_leg_hb"], ["draw advanced hud", "draw_advanced_hud"],
+		["set enemy movement", "EnemyCanMove"], ["set time speed", "TimeSpeed"],
+		["healing", "healing"], ["random spawn", "random_spawn"]];
+}
+
+function network_apply_sudo_setting(setting_name, setting_value) {
+	var changed = variable_global_get(setting_name) != setting_value;
+	variable_global_set(setting_name, setting_value);
+	if (!changed) return;
+	if (setting_name == "instance_culling" && !setting_value) instance_activate_all();
+	if (setting_name == "draw_fog" && !setting_value) {
+		instance_activate_object(oFog);
+		with (oFog) {
+			cloud_particles = [];
+			if (radius < 96) instance_destroy();
+		}
+	}
+}
+
+function network_capture_singleplayer_settings() {
+	var settings = network_sudo_settings();
+	var snapshot = {};
+	for (var setting_index = 0; setting_index < array_length(settings); setting_index++) {
+		var setting_name = settings[setting_index][1];
+		snapshot[$ setting_name] = variable_global_get(setting_name);
+	}
+	var personal = ["sudo", "GodMode", "PlayerInaccuracy", "Weather"];
+	for (var setting_index = 0; setting_index < array_length(personal); setting_index++) snapshot[$ personal[setting_index]] = variable_global_get(personal[setting_index]);
+	return snapshot;
+}
+
+function network_restore_singleplayer_settings() {
+	with (oNetworkManager) {
+		if (is_server || settings_restored || !is_struct(singleplayer_settings)) return;
+		var setting_names = variable_struct_get_names(singleplayer_settings);
+		for (var setting_index = 0; setting_index < array_length(setting_names); setting_index++) {
+			var setting_name = setting_names[setting_index];
+			// Při ukončování světa pouze vracíme hodnoty, neaktivujeme ničené objekty.
+			variable_global_set(setting_name, singleplayer_settings[$ setting_name]);
+		}
+		settings_restored = true;
+	}
+}
+
+// MP save nesmí přepsat klientovy SP preference hodnotami hostitele.
+function singleplayer_setting_for_save(setting_name) {
+	if (instance_exists(oNetworkManager) && !oNetworkManager.is_server
+	&& !oNetworkManager.settings_restored && is_struct(oNetworkManager.singleplayer_settings) && variable_struct_exists(oNetworkManager.singleplayer_settings, setting_name)) {
+		return oNetworkManager.singleplayer_settings[$ setting_name];
+	}
+	return variable_global_get(setting_name);
+}
+
 function console_has_authority(){
 	return !instance_exists(oNetworkManager)
 		|| !oNetworkManager.is_connected
@@ -26,7 +87,7 @@ function console_command_requires_sudo(command){
 		case "draw bullet impact":
 		case "set hitbox alpha":
 		case "change team":
-		case "random_spawn":
+		case "random spawn":
 		case "healing":
 		case "godmode":
 		case "set enemy movement":
@@ -53,11 +114,13 @@ function console_command_requires_sudo(command){
 	return false;
 }
 
-// Tyto příkazy mění společný svět nebo serverová data hráče. Vizuální nastavení zůstává lokální.
+// Sdílené přepínače, společný svět a serverová data hráče schvaluje server.
 function console_command_is_networked(command_name){
+	var settings = network_sudo_settings();
+	for (var setting_index = 0; setting_index < array_length(settings); setting_index++) if (settings[setting_index][0] == command_name) return true;
 	switch (command_name) {
 		case "godmode":
-		case "random_spawn":
+		case "random spawn":
 		case "healing":
 		case "kick player":
 		case "set buy time":
@@ -75,7 +138,7 @@ function console_command_is_networked(command_name){
 
 function console_command_word_count(words, start_index, last_index){
 	var first_word = words[start_index];
-	if(first_word == "sudo" || first_word == "godmode" || first_word == "healing" || first_word == "random_spawn") return 1;
+	if(first_word == "sudo" || first_word == "godmode" || first_word == "healing" || first_word == "random spawn") return 1;
 	if(start_index + 1 > last_index) return 1;
 	if(first_word == "unlock") return 3;
 	if(first_word == "game" || first_word == "reset" || first_word == "room"
@@ -86,7 +149,7 @@ function console_command_word_count(words, start_index, last_index){
 		if (start_index + 2 <= last_index && words[start_index + 2] == "hb") return 3;
 		if(start_index + 2 <= last_index
 		&& (words[start_index + 1] == "bullet"
-		|| words[start_index + 1] == "admin"
+		|| words[start_index + 1] == "advanced"
 		|| words[start_index + 1] == "other")) return 3;
 		return 2;
 	}
@@ -431,10 +494,14 @@ function console_submit(Console) {
 			}else if(requires_sudo && !console_sudo_enabled() && !sudo_prefix){
 				console_write_debug("[CONSOLE] This command requires sudo.");
 			}else if (IS_NET && console_command_is_networked(c[0])) {
+				if (c[0] == "draw fov" && no == 0) {
+					c[1] = global.draw_fov ? "0" : "1";
+					no = 1;
+				}
 				var can_target_player = c[0] == "set money" || c[0] == "set inaccuracy modifier";
 				if (no >= 1 && no <= (can_target_player ? 2 : 1)
 				&& string_digits(c[1]) != "" && (no < 2 || string_digits(c[2]) != "")
-				&& ((c[0] != "healing" && c[0] != "random_spawn") || c[1] == "0" || c[1] == "1")) {
+				&& ((c[0] != "healing" && c[0] != "random spawn") || c[1] == "0" || c[1] == "1")) {
 					var command_target_pid = c[0] == "kick player" ? real(c[1])
 						: (no == 2 ? round(real(c[2])) : oNetworkManager.my_pid);
 					if (command_target_pid >= 0 && command_target_pid <= 255 && floor(command_target_pid) == command_target_pid) {
@@ -447,6 +514,8 @@ function console_submit(Console) {
 				} else {
 					console_write_debug("[CONSOLE] Invalid command arguments.");
 				}
+			}else if (IS_NET && !console_has_authority() && requires_sudo && c[0] != "change team") {
+				console_write_debug("[CONSOLE] This command is available only to the server host.");
 			}else{
 	            switch(c[0]) 
 	            {
@@ -518,7 +587,7 @@ function console_submit(Console) {
 							GiveITEM.image_index = clamp(round(real(c[1])), 0, ITEM.Total - 1);
 						}
 					break;
-					case "draw admin hud":
+					case "draw advanced hud":
 						if(no == 1 && string_digits(c[1]) != ""){
 							global.draw_advanced_hud = return_logical_value(real(c[1]));
 						}
@@ -537,8 +606,8 @@ function console_submit(Console) {
 							}
 						}
 					break;
-					case "random_spawn":
-						console_write_debug("[CONSOLE] random_spawn is available only in multiplayer.");
+					case "random spawn":
+						console_write_debug("[CONSOLE] random spawn is available only in multiplayer.");
 					break;
 					case "healing":
 						if (no == 1 && (c[1] == "0" || c[1] == "1")) {
@@ -575,7 +644,7 @@ function console_submit(Console) {
 						}
 					break;
 					case "set fov angle":
-						if(no == 1 && string_digits(c[1]) != "") then global.field_view = real(c[1]) % 360;
+						if(no == 1 && string_digits(c[1]) != "") then global.fov = real(c[1]) % 360;
 					break;
 					case "toggle bloom":
 						if(no == 1 && string_digits(c[1]) != "") then global.bloom_shader = return_logical_value(real(c[1]));
@@ -639,6 +708,8 @@ function console_submit(Console) {
 					case "clear particles":
 						if (no == 1 && string_digits(c[1]) != "" && instance_exists(oParticleSurface)) {
 							oParticleSurface.clear_surfaces_pending = true;
+							oParticleSurface.pending_particle_stains = [];
+							oParticleSurface.particle_stain_index = 0;
 						}
 					break;
 

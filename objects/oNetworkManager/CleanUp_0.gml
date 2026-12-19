@@ -1,13 +1,17 @@
 shutdown_trace("network cleanup begin");
 /* oNetworkManager clean up event */
-global.sudo = false;
-global.healing = true;
+if (is_server) {
+	global.sudo = false;
+	global.healing = true;
+}
+network_restore_singleplayer_settings();
 ds_map_destroy(destructible_states);
 ds_map_destroy(bot_registry);
 ds_map_destroy(bot_remove_sequences);
 
 if(ds_exists(player_stats, ds_type_map)){
 	var stat_keys = ds_map_keys_to_array(player_stats);
+	if (!is_array(stat_keys)) stat_keys = [];
 	for(var stat_index = 0; stat_index < array_length(stat_keys); stat_index++){
 		var stats = ds_map_find_value(player_stats, stat_keys[stat_index]);
 		if(ds_exists(stats, ds_type_map)) ds_map_destroy(stats);

@@ -1,4 +1,6 @@
 /* NetworkManager - Create Event */
+singleplayer_settings = network_capture_singleplayer_settings();
+settings_restored = false;
 enum PLAYER_FLAGS {
     GODMODE = 1,  // 0b00000001 1 << 0
     MOVING = 2, // 0b00000010 1 << 1
@@ -29,6 +31,10 @@ server_ip = variable_global_exists("saved_server_ip") ? global.saved_server_ip :
 max_clients = 4;
 server_max_damage_per_hit = 500;
 round_resolved = false;
+team_bomb_bought = false;
+last_inventory_snapshot = "";
+pending_pickup = undefined;
+next_round_at = -1; // Cas dalsiho kola v ms; -1 znamena, ze se neodpocitava.
 global.healing = false;
 global.random_spawn = false;
 team_round_wins = array_create(TEAM.TERRORIST + 1, 0);
@@ -68,9 +74,15 @@ receive_buffer = buffer_create(1024, buffer_grow, 1);
 player_states = ds_map_create();
 projectiles_seen = ds_map_create(); // key = proj_id, val = true
 player_stats = ds_map_create();
+career_stat_keys = ["Bot_Kills", "Bot_Assists", "Bot_Deaths", "Bot_Headshots", "Bot_Headshot_hits", "Bot_Hit_shots", "Player_Kills", "Player_Assists", "Player_Deaths", "Player_Headshots", "Player_Headshot_hits", "Player_Hit_shots", "Other_Kills", "Other_Deaths", "Other_Assists"];
+career_stat_totals = array_create(15, 0); // Kolik z tohoto zápasu už bylo přičteno do uložených statistik.
 item_registry = ds_map_create();
 destructible_states = ds_map_create();
 bot_registry = ds_map_create();
+bot_cleanup_parts = []; // Casti odstraneneho bota, ktere byly pri uklidu deaktivovane.
+clear_round_corpses = false;
+clear_round_items = false;
+round_reset_sequence = 0;
 bot_remove_sequences = ds_map_create();
 next_bot_id = 256;
 bot_roster = [];
@@ -189,6 +201,7 @@ stats_sync_interval = .25;
 match_state_sync_timer = 0;
 game_win_diamond_granted = false;
 final_rating_roster = [];
+rating_match_started = current_time;
 molotov_sync_timer = 0;
 molotov_sync_interval = .5;
 ping_send_time = 0;

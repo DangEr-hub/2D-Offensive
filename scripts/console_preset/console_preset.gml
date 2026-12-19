@@ -26,7 +26,7 @@ function console_preset(argument0) {
 	console_add(c, "room restart" + sudo_text);
 	console_add(c, "godmode {0,1} " + string(global.GodMode) + sudo_text);
 	console_add(c, "healing {0,1} " + string(global.healing) + sudo_text);
-	console_add(c, "random_spawn {0,1} " + string(global.random_spawn) + " (multiplayer)" + sudo_text);
+	console_add(c, "random spawn {0,1} " + string(global.random_spawn) + " (multiplayer)" + sudo_text);
 	console_add(c, "give item <item id>" + sudo_text);
 	console_add(c, "change team {0=police,1=terrorist} " + string(global.player_stats.Player_team - 1) + sudo_text);
 	console_add(c, "set money <amount> [player id]" + sudo_text);
@@ -34,7 +34,7 @@ function console_preset(argument0) {
 	console_add(c, "set dynamic crosshair {0,1} " + string(global.cs_conf.dynamic));
 	console_add(c, "set crosshair alpha <0;1> " + string(global.cs_conf.alpha));
 	console_add(c, "draw bullet impact {0,1} " + string(global.draw_bullet_impact) + sudo_text);
-	console_add(c, "draw admin hud {0,1} " + string(global.draw_advanced_hud));
+	console_add(c, "draw advanced hud {0,1} " + string(global.draw_advanced_hud));
 	console_add(c, "set hitbox alpha <0;1> " + string(global.HitBoxAlpha) + sudo_text);
 	console_add(c, "draw head hb " + string(real(global.draw_head_hb == -1 ? global.draw_other_models : global.draw_head_hb)));
 	console_add(c, "draw body hb " + string(real(global.draw_body_hb == -1 ? global.draw_other_models : global.draw_body_hb)));
@@ -46,7 +46,7 @@ function console_preset(argument0) {
 	console_add(c, "set console width " + string(global.ConsoleWidth));
 	console_add(c, "set gui scale <1;2> " + string(global.gui_scale));
 	console_add(c, "draw fov {0,1} " + string(global.draw_fov));
-	console_add(c, "set fov angle <0;360> " + string(global.field_view) + sudo_text);
+	console_add(c, "set fov angle <0;360> " + string(global.fov) + sudo_text);
 	console_add(c, "toggle bloom {0,1} " + string(global.bloom_shader));
 	console_add(c, "set time speed " + string(global.TimeSpeed) + sudo_text);
 	console_add(c, "set time <minutes>" + sudo_text);
@@ -70,7 +70,7 @@ function console_preset(argument0) {
 	console_add(c, "set aberration " + string(global.aberration_level));
 	console_add(c, "set clear timer " + string(global.clear_particles_timer));
 	console_add(c, "get latency");
-	console_add(c, "unlock all items {0,1}" + sudo_text);
+	console_add(c, "unlock all items {0,1} (singleplayer)" + sudo_text);
 	console_add(c, "set crosshair scale " + string(global.cs_conf.scale));
 	console_add(c, "draw hud {0,1} " + string(global.draw_hud));
 	c[? "preset"] = true;

@@ -1,3 +1,4 @@
+if (!Visible) exit;
 //draw_text(x, y - 70, ExplosionTimer);
 
 if(stats.Speed > .1){

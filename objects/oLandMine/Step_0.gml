@@ -1,3 +1,9 @@
+if (!Visible) {
+	var observer = global.local_player;
+	if (instance_exists(oDraw) && oDraw.spectating && instance_exists(oDraw.spectate_target)) observer = oDraw.spectate_target;
+	if (object_in_fov(observer)) Visible = true;
+}
+
 if (alpha_timer > -1) {
     alpha_timer -= global.time_step;
 } else {

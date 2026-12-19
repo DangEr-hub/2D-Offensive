@@ -4,7 +4,7 @@ LightObject.x = x;
 LightObject.y = y;
 LightObject.angle = image_angle;
 
-if(global.DrawParticles && instance_exists(oParticleSystem) && (image_index == 0 || image_index == 3)){
+if(Visible && global.DrawParticles && instance_exists(oParticleSystem) && (image_index == 0 || image_index == 3)){
 	var rand_a = random_range(-10, 10);
 	part_type_direction(oParticleSystem.bullet_trail_particle, image_angle + rand_a - 180, image_angle + rand_a - 180, 0, 0);
 	part_type_orientation(oParticleSystem.bullet_trail_particle, image_angle + rand_a, image_angle + rand_a, 0, 0, false);
@@ -31,7 +31,7 @@ if(global.local_player.ToggleInfraVision == true || global.local_player.ToggleNi
 #endregion
 
 // Motorovy efekt je lokalni; klientsky tankovy projektil neresi zasahy ani explozi.
-if (image_index == 1) {
+if (Visible && image_index == 1) {
 		var MotorAngle = direction - 180;
 		if(instance_exists(oParticleSystem)){
 			part_type_orientation(oParticleSystem.flame_particle, MotorAngle, MotorAngle, 0, 0, 0);
@@ -108,7 +108,7 @@ if(is_local){
 			if(instance_exists(stats.Nearest_enemy) && stats.Nearest_enemy != noone){
 			NearestTargetX = stats.Shot_x;
 			NearestTargetY = stats.Shot_y;
-				if(distance_to_object(stats.Nearest_enemy) <= MaxDistanceToTarget && (IS_NET || stats.Nearest_enemy.Visible)){
+				if(distance_to_object(stats.Nearest_enemy) <= MaxDistanceToTarget && (IS_NET || stats.Nearest_enemy.object_index == oTank || stats.Nearest_enemy.Visible)){
 					NearestTargetX = stats.Nearest_enemy.x;
 					NearestTargetY = stats.Nearest_enemy.y;
 				}

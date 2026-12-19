@@ -11,7 +11,6 @@ stats = {};
 in_water_timer = -1;
 VisibilityTimer = -1;
 Visible = true;
-VisibilityTime = 1 * game_get_speed(gamespeed_fps);
 RotationAngle = 0;
 in_water = false;
 hit_timer = -1;
@@ -32,6 +31,7 @@ flashlight_offset = 10;
 moving_state = STATES_PLAYER.none_state;
 if(instance_exists(oLightRenderer)){
 	FlashLight = new BulbLight(oLightRenderer.lighting, sLightTorch, 0, x, y);
+	FlashLight.visible = object_index == oPlayer && (!variable_instance_exists(id, "is_local") || is_local);
 	FlashLight.alpha = FLASHLIGHT_ALPHA;
 	FlashLight.penumbraSize = 30;
 	FlashLight.xscale = 2;

@@ -13,6 +13,7 @@ uniform float bloom_darken;        // jak moc ztmavit základní barvu před apl
 uniform float bloom_saturation;    // saturace barvy bloomu
 uniform sampler2D bloom_texture;   // textura obsahující již vytvořený bloom efekt
 uniform vec2 bloom_texel_size;     // velikost pixelu bloom surface v UV souřadnicích
+uniform vec2 scene_texel_size;     // velikost pixelu právě vykreslovaného surface
 uniform float bloom_neighbor_strength; // síla přímého vzorkování okolních světlých pixelů
 uniform float bloom_neighbor_radius;   // vzdálenost vzorků v pixelech
 uniform float bloom_threshold;
@@ -24,9 +25,16 @@ const int Quality = 2;    // kolik vzorků na směr při rozostření (vyšší 
 const int Directions = 2; // počet směrů bluru
 const float Pi = 3.1415926535; // hodnota pi
 
+vec4 scene_sample(vec2 sample_uv)
+{
+	// Držíme vzorek uvnitř krajních pixelů i při zapnuté filtraci textury.
+	vec2 half_texel = scene_texel_size * 0.5;
+	return texture2D(gm_BaseTexture, clamp(sample_uv, half_texel, vec2(1.0) - half_texel));
+}
+
 vec3 bright_neighbor(vec2 sample_uv)
 {
-	vec3 source_col = texture2D(gm_BaseTexture, clamp(sample_uv, vec2(0.0), vec2(1.0))).rgb;
+	vec3 source_col = scene_sample(sample_uv).rgb;
 	float source_lum = dot(source_col, vec3(0.299, 0.587, 0.114));
 	return source_col * smoothstep(bloom_threshold, bloom_threshold + bloom_range, source_lum);
 }
@@ -42,9 +50,9 @@ void main()
     vec2 uv_b = uv - aberration_offset; // posuv modré složky pixelu
 
     // Blur vzorkování (aplikováno na každý kanál zvlášť pro aberaci)
-    vec4 col_r = texture2D(gm_BaseTexture, uv_r);
-    vec4 col_g = texture2D(gm_BaseTexture, uv);
-    vec4 col_b = texture2D(gm_BaseTexture, uv_b);
+    vec4 col_r = scene_sample(uv_r);
+    vec4 col_g = scene_sample(uv);
+    vec4 col_b = scene_sample(uv_b);
 
     // Při nulovém bluru by všech 12 vzorků četlo stejné pixely jako výše.
     if (size.z > 0.0) {
@@ -55,9 +63,9 @@ void main()
             for (float i = 1.0 / float(Quality); i <= 1.0; i += 1.0 / float(Quality))
             {
                 vec2 offset = dir * i;
-                col_r += texture2D(gm_BaseTexture, uv + aberration_offset + offset);
-                col_g += texture2D(gm_BaseTexture, uv + offset);
-                col_b += texture2D(gm_BaseTexture, uv - aberration_offset + offset);
+                col_r += scene_sample(uv + aberration_offset + offset);
+                col_g += scene_sample(uv + offset);
+                col_b += scene_sample(uv - aberration_offset + offset);
             }
         }
 

@@ -1,6 +1,29 @@
-/* Helper functions for networking */
-function bit_state_has(st, flag){ 
-	return (st & flag) != 0; 
+// Spolecne funkce hosta i klienta: ID, hledani instanci, lokalni obsluha hrace a vybaveni.
+
+#region Sitova ID a hledani hracu i botu
+
+function find_network_actor(actor_id) {
+	if (!IS_NET || is_undefined(actor_id) || actor_id < 0 || actor_id == 65535) return noone;
+	if (actor_id < 256) return find_instance_by_network_id(oPlayer, actor_id);
+	if (!ds_exists(oNetworkManager.bot_registry, ds_type_map)) return noone;
+	var bot = ds_map_find_value(oNetworkManager.bot_registry, actor_id);
+	if (is_undefined(bot) || is_struct(bot)) return noone;
+	return instance_exists(bot) ? bot : noone;
+}
+
+function network_actor_stats(actor_id) {
+	if (!IS_NET || is_undefined(actor_id)) return undefined;
+	var actor = find_network_actor(actor_id);
+	if (instance_exists(actor)) return actor.stats;
+	if (actor_id >= 256 && actor_id != 65535 && ds_exists(oNetworkManager.bot_registry, ds_type_map)) {
+		var bot_stats = ds_map_find_value(oNetworkManager.bot_registry, actor_id);
+		if (is_struct(bot_stats)) return bot_stats;
+	}
+	return undefined;
+}
+
+function projectile_network_key(actor_id, projectile_id) {
+	return string(actor_id) + ":" + string(projectile_id);
 }
 
 function compute_item_network_id() {
@@ -39,12 +62,67 @@ function compute_airplane_network_id() {
     return irandom(65535);
 }
 
-function find_laser_emitter_at(pos_x, pos_y) {
-	var laser_inst = instance_nearest(pos_x, pos_y, oLaserEmitter);
-	if (instance_exists(laser_inst) && abs(laser_inst.x - pos_x) < .5 && abs(laser_inst.y - pos_y) < .5) {
-		return laser_inst;
+function find_instance_by_network_id(object, net_id) {
+	with (object) {
+	    if (network_id == net_id) {
+	            return id;
+	    }
 	}
 	return noone;
+}
+
+#endregion
+
+#region Spolecne zasahy a statistiky hosta i klienta
+
+function server_player_stat_value(stats, stat_name){
+	if(is_undefined(stats) || !ds_map_exists(stats, stat_name)) return 0;
+	return ds_map_find_value(stats, stat_name);
+}
+
+// Vozidla pouzivaji stejny HitMap a pravidla asistence jako zive objekty.
+function record_other_damage(victim, damage, attacker_pid, attacker = noone) {
+	if (IS_NET && !oNetworkManager.is_server) return;
+	var attacker_key = attacker_pid;
+	if (!IS_NET) {
+		if (!instance_exists(attacker) || (attacker.object_index != oPlayer && attacker.object_index != oBot)) return;
+		attacker_key = attacker.object_index == oPlayer ? attacker.network_id : attacker.id;
+	} else if (attacker_pid < 0 || attacker_pid == 65535) return;
+	var actual_damage = min(max(0, damage), max(0, victim.stats.Health_points));
+	if (actual_damage <= 0) return;
+	var hit_stats = enemy_initialized(victim, attacker_key, "");
+	ds_map_set(hit_stats, "AssistDamageReceived", ds_map_find_value(hit_stats, "AssistDamageReceived") + actual_damage);
+}
+
+// Volame jen pri prechodu vozidla z kladnych HP na nulu.
+function record_other_kill(victim, attacker_pid, attacker = noone) {
+	if (IS_NET && !oNetworkManager.is_server) return;
+	var killer_key = attacker_pid;
+	if (!IS_NET && instance_exists(attacker)) killer_key = attacker.object_index == oPlayer ? attacker.network_id : attacker.id;
+	award_damage_assists(victim, killer_key);
+	if (IS_NET) {
+		if (attacker_pid >= 0 && attacker_pid < 256) {
+			var score_data = oNetworkManager.player_stats[? attacker_pid];
+			if (!is_undefined(score_data)) ds_map_set(score_data, "Other_Kills", server_player_stat_value(score_data, "Other_Kills") + 1);
+		}
+		send_stats_broadcast();
+	} else if (instance_exists(attacker) && attacker.object_index == oPlayer && attacker.is_local) {
+		global.player_stats.Other_Kills++;
+	}
+}
+
+// Server posílá součty za zápas; opakovaný nebo starší paket nic nepřičte dvakrát.
+function apply_multiplayer_statistics(score_data){
+	if (is_undefined(score_data)) return;
+	with (oNetworkManager) {
+		for (var stat_index = 0; stat_index < 15; stat_index++) {
+			var stat_key = career_stat_keys[stat_index];
+			var stat_total = server_player_stat_value(score_data, stat_key);
+			var stat_added = max(0, stat_total - career_stat_totals[stat_index]);
+			variable_struct_set(global.player_stats, stat_key, variable_struct_get(global.player_stats, stat_key) + stat_added);
+			career_stat_totals[stat_index] = max(career_stat_totals[stat_index], stat_total);
+		}
+	}
 }
 
 function hit_remote_object(damage, object, BodyPart, impact_pos, hit_spd_mod, aimpunch_modifier, equip_dur, attacker_pid, attacker_item_id = ITEM.None){
@@ -85,14 +163,14 @@ function hit_remote_object(damage, object, BodyPart, impact_pos, hit_spd_mod, ai
 		}
 	}
 
-	damage_indicator("-" + string(damage), impact_pos[0], impact_pos[1], c_white, spr_Icons, ICON.health);
+	if (object.Visible) damage_indicator("-" + string(damage), impact_pos[0], impact_pos[1], c_white, spr_Icons, ICON.health);
 	var blood_attacker = find_network_actor(attacker_pid);
 	var blood_spray_dir = instance_exists(blood_attacker) && attacker_item_id != ITEM.Bomb && attacker_item_id != ITEM.laser
 		? ((point_direction(blood_attacker.x, blood_attacker.y, impact_pos[0], impact_pos[1]) + 180) mod 360)
 		: -1;
-	create_blood(round(damage / 5), impact_pos[0], impact_pos[1], blood_color, round(damage / 2), blood_spray_dir);
+	create_blood(round(damage / 5), impact_pos[0], impact_pos[1], blood_color, round(damage / 2), blood_spray_dir, object.Visible);
 	if (is_bot && instance_exists(global.local_player) && point_distance(object.x, object.y, global.local_player.x, global.local_player.y) <= 192) {
-		create_blood_gui(object.x, object.y, damage, blood_color, blood_spray_dir);
+		create_blood_gui(object.x, object.y, damage, blood_color, blood_spray_dir, object.Visible);
 	}
 	// Authoritative durability already includes blocking; do not subtract it again.
 	var previous_shield_dur = is_bot ? object.ArmourDurability[2]
@@ -116,8 +194,9 @@ function hit_remote_object(damage, object, BodyPart, impact_pos, hit_spd_mod, ai
 		var hitmap_attacker = attacker;
 		var actor_stats = network_actor_stats(attacker_pid);
 		if (!is_undefined(actor_stats)) attacker_name = actor_stats.Name;
-		if ((attacker_pid == -1 || attacker_pid == 65535) && attacker_item_id == ITEM.laser) {
-			attacker_name = "Laser";
+		if ((attacker_pid == -1 || attacker_pid == 65535)
+		&& (attacker_item_id == ITEM.red_laser || attacker_item_id == ITEM.yellow_laser || attacker_item_id == ITEM.blue_laser)) {
+			attacker_name = tr_name(attacker_item_id);
 		}
 		if (attacker_item_id == ITEM.Bomb) {
 			hitmap_attacker_key = HITMAP_KEY_BOMB;
@@ -155,13 +234,20 @@ function hit_remote_object(damage, object, BodyPart, impact_pos, hit_spd_mod, ai
 	}
 }
 
+#endregion
+
+#region Obecne pomocne funkce a diagnostika
+
+function bit_state_has(st, flag){ 
+	return (st & flag) != 0; 
+}
+
 function write_debug(text, file_name = "debug_log.txt"){
 	var f = file_text_open_append(file_name);
 	file_text_write_string(f, string(text));
 	file_text_write_string(f, "\n");
 	file_text_close(f);	
 }
-
 
 // Zavreme soubor po kazdem zaznamu, aby posledni stopa zustala i po nativnim padu.
 function shutdown_trace(stage_text) {
@@ -170,53 +256,17 @@ function shutdown_trace(stage_text) {
     show_debug_message(trace_line);
 }
 
-function equip_network_propagate(){
-	/* oPlayer local function */
-	if (is_local && IS_NET) {
-		oNetworkManager.equipment_sync = true;
+#endregion
 
-		// pokud je to server hráč (pid 0), musí aktualizovat player_states
-		if (oNetworkManager.is_server) {
-			var data = ds_map_find_value(oNetworkManager.player_states, network_id);
-			if (is_undefined(data)) {
-				data = ds_map_create();
-				ds_map_add(oNetworkManager.player_states, network_id, data);
-			}
+#region Spolecna obsluha hracu, tymu a cilu
 
-			ds_map_set(data, "helmet_id",  global.Inventory[# OtherSlot.Helmet, INDEX.slot_id]);
-			ds_map_set(data, "helmet_dur", global.Inventory[# OtherSlot.Helmet, INDEX.slot_durability]);
-			ds_map_set(data, "armour_id",  global.Inventory[# OtherSlot.Armour, INDEX.slot_id]);
-			ds_map_set(data, "armour_dur", global.Inventory[# OtherSlot.Armour, INDEX.slot_durability]);
-			ds_map_set(data, "shield_id",  global.Inventory[# OtherSlot.Shield, INDEX.slot_id]);
-			ds_map_set(data, "shield_dur", global.Inventory[# OtherSlot.Shield, INDEX.slot_durability]);
-		}
+function find_laser_emitter_at(pos_x, pos_y) {
+	var laser_inst = instance_nearest(pos_x, pos_y, oLaserEmitter);
+	if (instance_exists(laser_inst) && abs(laser_inst.x - pos_x) < .5 && abs(laser_inst.y - pos_y) < .5) {
+		return laser_inst;
 	}
+	return noone;
 }
-
-function weapon_network_propagate(){
-	/* oPlayer local function */
-	if (is_local && IS_NET) {
-		oNetworkManager.weapon_sync = true;
-
-		// pokud je to server hráč (pid 0), musí aktualizovat player_states
-		if (oNetworkManager.is_server) {
-			var data = ds_map_find_value(oNetworkManager.player_states, network_id);
-			if (is_undefined(data)) {
-				data = ds_map_create();
-				ds_map_add(oNetworkManager.player_states, network_id, data);
-			}
-
-			ds_map_set(data, "weapon_id", global.Inventory[# WeaponID, INDEX.slot_id]);
-			ds_map_set(data, "weapon_scope", global.Inventory[# WeaponID, INDEX.slot_scope]);
-			ds_map_set(data, "weapon_barrel", global.Inventory[# WeaponID, INDEX.slot_barrel]);
-			ds_map_set(data, "weapon_grip", global.Inventory[# WeaponID, INDEX.slot_grip]);
-			ds_map_set(data, "weapon_suppressor", global.Inventory[# WeaponID, INDEX.slot_suppressor]);
-			ds_map_set(data, "weapon_ammo", global.Inventory[# WeaponID, INDEX.slot_ammo]);
-			ds_map_set(data, "weapon_clip_ammo", global.Inventory[# WeaponID, INDEX.slot_clip_ammo]);
-		}
-	}
-}
-
 
 function get_local_player(){
     with (oPlayer) {
@@ -225,100 +275,6 @@ function get_local_player(){
         }
     }
     return noone;
-}
-
-function sent_server_udp(server_socket, socket_key, send_buffer){
-	var parts = string_split(socket_key, ":");
-	var ip = parts[0];
-	var port = real(parts[1]);
-	network_send_udp(server_socket, ip, port, send_buffer, buffer_tell(send_buffer));
-
-}
-
-// Restart the world while the persistent network manager keeps its sockets and client IDs.
-function restart_multiplayer_match() {
-	with (oNetworkManager) {
-		var player_ids = ds_map_keys_to_array(player_states);
-		for (var i = 0; i < array_length(player_ids); i++) {
-			var pid = player_ids[i];
-			var data = player_states[? pid];
-			if (is_server && pid != my_pid) {
-				var rating_ep = data[? "rating_ep"];
-				var rating_rd = data[? "rating_rd"];
-				var rating_games = data[? "rating_games"];
-				var sudo_enabled = data[? "sudo"];
-				ds_map_clear(data);
-				data[? "rating_ep"] = rating_ep;
-				data[? "rating_rd"] = rating_rd;
-				data[? "rating_games"] = rating_games;
-				data[? "sudo"] = sudo_enabled;
-				data[? "Team"] = TEAM.NONE;
-			} else {
-				ds_map_destroy(data);
-				ds_map_delete(player_states, pid);
-			}
-		}
-
-		var stat_ids = ds_map_keys_to_array(player_stats);
-		for (var i = 0; i < array_length(stat_ids); i++) {
-			var score_data = player_stats[? stat_ids[i]];
-			ds_map_clear(score_data);
-			score_data[? "Kills"] = 0;
-			score_data[? "Assists"] = 0;
-			score_data[? "Deaths"] = 0;
-			score_data[? "Money"] = ROUND_STARTING_MONEY;
-			score_data[? "InaccuracyModifier"] = 1;
-		}
-
-		team_round_wins = array_create(TEAM.TERRORIST + 1, 0);
-		last_round_winner = TEAM.NONE;
-		last_round_menu_score = 0;
-		round_resolved = false;
-		game_win_diamond_granted = false;
-		global.healing = false;
-		global.random_spawn = false;
-		final_rating_roster = [];
-		pending_buy_item = ITEM.None;
-		equipment_sync = true;
-		weapon_sync = true;
-		ds_map_clear(destructible_states);
-		ds_map_clear(projectiles_seen);
-		ds_map_clear(receive_sequences);
-		ds_map_clear(bot_remove_sequences);
-		bot_roster = [];
-		bot_roster_sequence = -1;
-		bot_refresh_at = 0;
-		bot_request_at = 0;
-	}
-
-	global.game_struct.Current_round = 1;
-	global.game_struct.Rounds_win = 0;
-	global.game_struct.Rounds_lost = 0;
-	global.game_struct.Match_kills = 0;
-	global.game_struct.Match_assists = 0;
-	global.game_struct.Match_deaths = 0;
-	global.game_struct.Win_streak = array_create(2, 0);
-	global.game_struct.Loss_streak = array_create(2, 0);
-	global.BotMatchStats = [];
-	for (var i = 0; i < MAX_ROUNDS; i++) {
-		global.game_struct.Kills_per_round[i] = 0;
-		global.game_struct.Headshots_per_round[i] = 0;
-		global.game_struct.Playing_time_per_round[i] = 0;
-	}
-	global.player_stats.Player_team = TEAM.NONE;
-	global.player_stats.Money = ROUND_STARTING_MONEY;
-	global.GodMode = false;
-	global.PlayerInaccuracy = 1;
-	global.time_step = 1;
-	global.bomb_planted = false;
-	global.bomb_timer = 0;
-	global.bomb_planter_pid = -1;
-	ds_grid_clear(global.Inventory, 0);
-	ds_grid_clear(global.MouseSlot, 0);
-	reset_player_door_keys();
-
-	instance_activate_all();
-	room_restart();
 }
 
 function create_local_player(pid, spawn_pos = undefined) {
@@ -446,6 +402,381 @@ function apply_remote_player_network_state(player, pid) {
     }
 }
 
+// Kapacitu zabírají pouze skuteční hráči, včetně mrtvých; bot může uvolnit místo.
+function multiplayer_team_player_count(selected_team, excluded_pid = -1) {
+	if (!IS_NET) return 0;
+	var player_count = 0;
+	var player_ids = ds_map_keys_to_array(oNetworkManager.player_states);
+	if (!is_array(player_ids)) player_ids = [];
+	for (var player_index = 0; player_index < array_length(player_ids); player_index++) {
+		var player_pid = player_ids[player_index];
+		if (player_pid == excluded_pid) continue;
+		if (server_player_state_value(player_pid, "Team", TEAM.NONE) == selected_team) player_count++;
+	}
+	return player_count;
+}
+
+function multiplayer_team_has_room(selected_team, excluded_pid = -1) {
+	if (!IS_NET) return true;
+	var team_limit = max(0, floor(global.MapProperties[# global.MapID, MAP_STAT.max_players]));
+	return multiplayer_team_player_count(selected_team, excluded_pid) < team_limit;
+}
+
+// Shared by the team menu and the console command. Multiplayer uses TEAM_SELECT.
+function change_player_team(selected_team) {
+	if (!instance_exists(global.local_player)
+	|| (selected_team != TEAM.POLICE && selected_team != TEAM.TERRORIST)) return false;
+	if (IS_NET) {
+		if (global.local_player.stats.Team != selected_team && !multiplayer_team_has_room(selected_team, oNetworkManager.my_pid)) {
+			console_write_debug(tr("Team_full"));
+			return false;
+		}
+		if (oNetworkManager.is_server) {
+			return server_set_player_team(oNetworkManager.my_pid, selected_team);
+		}
+		send_team_select_client(selected_team);
+		return true;
+	}
+
+	var previous_team = global.local_player.stats.Team;
+	if (previous_team == selected_team) return true;
+	global.player_stats.Player_team = selected_team;
+	global.local_player.stats.Team = selected_team;
+	if (previous_team == TEAM.POLICE && selected_team == TEAM.TERRORIST) {
+		// Policejní cíl nesmí blokovat položení vlastní bomby po změně týmu.
+		instance_activate_object(oBomb);
+		with (oBomb) instance_destroy(); // Clean Up resetuje příznak i časovač položené bomby.
+		global.bomb_time = IS_NET == false ? BOMB_TIME_SINGLE : BOMB_TIME;
+	}
+	if (previous_team != TEAM.NONE) {
+		var previous_wins = global.game_struct.Rounds_win;
+		global.game_struct.Rounds_win = global.game_struct.Rounds_lost;
+		global.game_struct.Rounds_lost = previous_wins;
+	}
+	if (room == rm_Desert && previous_team == TEAM.NONE) {
+		with (oBot) {
+			stats.Team = stats.Team == TEAM.NONE ? selected_team
+				: (selected_team == TEAM.POLICE ? TEAM.TERRORIST : TEAM.POLICE);
+			sprite_index = get_player_team_sprite(stats.Team);
+			has_defuse_kit = stats.Team == TEAM.POLICE && has_defuse_kit;
+		}
+	}
+	init_bot_db(global.MapID);
+	instance_activate_object(oInterestPoint);
+	with (oInterestPoint) update_interest();
+	create_police_objective_bomb();
+	save_game();
+	return true;
+}
+
+// Singleplayer police can win by defusing this bomb or rescuing a hostage.
+function create_police_objective_bomb() {
+	if (IS_NET || global.player_stats.Player_team != TEAM.POLICE
+	|| !instance_exists(oGameController) || instance_exists(oBomb)) return;
+	var bomb_areas = global.MapProperties[# global.MapID, MAP_STAT.BombAreas];
+	var area_keys = ds_map_keys_to_array(bomb_areas);
+	if (!is_array(area_keys)) area_keys = [];
+	if (array_length(area_keys) == 0) return;
+	var area = bomb_areas[? area_keys[irandom(array_length(area_keys) - 1)]];
+	global.bomb_time = 600 * game_get_speed(gamespeed_fps);
+	var bomb = instance_create_layer(random_range(area[0], area[2]), random_range(area[1], area[3]), "ItemsO", oBomb);
+	bomb.image_angle = irandom(359);
+}
+
+function find_nearest_available_hostage(xpos, ypos) {
+	var nearest_hostage = noone;
+	var nearest_distance = infinity;
+	var hostage_count = instance_number(oHostage);
+
+	for (var i = 0; i < hostage_count; i++) {
+		var hostage = instance_find(oHostage, i);
+		if (instance_exists(hostage) && !hostage.rescuing) {
+			var hostage_distance = point_distance(xpos, ypos, hostage.x, hostage.y);
+			if (hostage_distance < nearest_distance) {
+				nearest_distance = hostage_distance;
+				nearest_hostage = hostage;
+			}
+		}
+	}
+
+	return nearest_hostage;
+}
+
+function position_in_bomb_area(_x, _y, _map_id = global.MapID){
+	if(_map_id < 0 || _map_id >= MAP.Total){
+		return false;
+	}
+
+	var bomb_areas = global.MapProperties[# _map_id, MAP_STAT.BombAreas];
+	if(!ds_exists(bomb_areas, ds_type_map)){
+		return false;
+	}
+
+	var area_key = ds_map_find_first(bomb_areas);
+	while(!is_undefined(area_key)){
+		var area = bomb_areas[? area_key];
+		if(is_array(area) && array_length(area) >= 4
+		&& point_in_rectangle(_x, _y, area[0], area[1], area[2], area[3])){
+			return true;
+		}
+		area_key = ds_map_find_next(bomb_areas, area_key);
+	}
+
+	return false;
+}
+
+function find_living_player_teammate(team, excluded_player = noone) {
+	var player_count = instance_number(oPlayer);
+	for (var player_index = 0; player_index < player_count; player_index++) {
+		var player = instance_find(oPlayer, player_index);
+		if (instance_exists(player)
+		&& player != excluded_player
+		&& player.stats.Team == team
+		&& player.stats.Health_points > 0) {
+			return player;
+		}
+	}
+	return noone;
+}
+
+function create_remote_player(pid, x_pos, y_pos) {
+    if (!layer_exists("LivingO")) return noone;
+    var player = instance_create_layer(x_pos, y_pos, "LivingO", oPlayer,
+		{network_id: pid, is_local: false, is_remote: true});
+    player.target_x = x_pos;
+    player.target_y = y_pos;
+    apply_remote_player_network_state(player, pid);
+	var player_stats = ds_map_find_value(oNetworkManager.player_stats, pid);
+	if (!is_undefined(player_stats) && ds_map_exists(player_stats, "InaccuracyModifier")) {
+		player.inaccuracy_modifier = ds_map_find_value(player_stats, "InaccuracyModifier");
+	}
+
+    return player;
+}
+
+#endregion
+
+#region Spolecna obsluha predmetu a vybaveni
+
+function equip_network_propagate(){
+	/* oPlayer local function */
+	if (is_local && IS_NET) {
+		oNetworkManager.equipment_sync = true;
+
+		// pokud je to server hráč (pid 0), musí aktualizovat player_states
+		if (oNetworkManager.is_server) {
+			var data = ds_map_find_value(oNetworkManager.player_states, network_id);
+			if (is_undefined(data)) {
+				data = ds_map_create();
+				ds_map_add(oNetworkManager.player_states, network_id, data);
+			}
+
+			ds_map_set(data, "helmet_id",  global.Inventory[# OtherSlot.Helmet, INDEX.slot_id]);
+			ds_map_set(data, "helmet_dur", global.Inventory[# OtherSlot.Helmet, INDEX.slot_durability]);
+			ds_map_set(data, "armour_id",  global.Inventory[# OtherSlot.Armour, INDEX.slot_id]);
+			ds_map_set(data, "armour_dur", global.Inventory[# OtherSlot.Armour, INDEX.slot_durability]);
+			ds_map_set(data, "shield_id",  global.Inventory[# OtherSlot.Shield, INDEX.slot_id]);
+			ds_map_set(data, "shield_dur", global.Inventory[# OtherSlot.Shield, INDEX.slot_durability]);
+		}
+	}
+}
+
+function weapon_network_propagate(){
+	/* oPlayer local function */
+	if (is_local && IS_NET) {
+		oNetworkManager.weapon_sync = true;
+
+		// pokud je to server hráč (pid 0), musí aktualizovat player_states
+		if (oNetworkManager.is_server) {
+			var data = ds_map_find_value(oNetworkManager.player_states, network_id);
+			if (is_undefined(data)) {
+				data = ds_map_create();
+				ds_map_add(oNetworkManager.player_states, network_id, data);
+			}
+
+			ds_map_set(data, "weapon_id", global.Inventory[# WeaponID, INDEX.slot_id]);
+			ds_map_set(data, "weapon_scope", global.Inventory[# WeaponID, INDEX.slot_scope]);
+			ds_map_set(data, "weapon_barrel", global.Inventory[# WeaponID, INDEX.slot_barrel]);
+			ds_map_set(data, "weapon_grip", global.Inventory[# WeaponID, INDEX.slot_grip]);
+			ds_map_set(data, "weapon_suppressor", global.Inventory[# WeaponID, INDEX.slot_suppressor]);
+			ds_map_set(data, "weapon_ammo", global.Inventory[# WeaponID, INDEX.slot_ammo]);
+			ds_map_set(data, "weapon_clip_ammo", global.Inventory[# WeaponID, INDEX.slot_clip_ammo]);
+		}
+	}
+}
+
+/// @function destroy_pickup_instance(inst_id)
+/// Routes pickup destruction through the networking layer when available
+function destroy_pickup_instance(inst_id) {
+    if (!instance_exists(inst_id)) return;
+
+    if (inst_id.object_index == oItems && IS_NET) {
+        request_item_pickup(inst_id);
+    } else {
+		instance_destroy(inst_id);
+    }
+}
+
+function request_item_pickup(inst_id) {
+	if (!instance_exists(inst_id) || !instance_exists(global.local_player)
+	|| global.local_player.stats.Health_points <= 0 || is_inventory_full(inst_id.image_index)
+	|| inst_id.network_id < 0 || inst_id.network_spawn_sequence < 0) return false;
+	if (inst_id.image_index == ITEM.Bomb && global.local_player.stats.Team != TEAM.TERRORIST) return false;
+	if (item_loadout_full(inst_id.image_index)) return false;
+	if (oNetworkManager.is_server) {
+		return server_process_item_pickup(oNetworkManager.my_pid, inst_id.network_id, inst_id.network_spawn_sequence, oNetworkManager.send_sequence++, false);
+	}
+	if (!oNetworkManager.is_connected || is_struct(oNetworkManager.pending_pickup)) return false;
+	oNetworkManager.pending_pickup = {net_id: inst_id.network_id, spawn_sequence: inst_id.network_spawn_sequence,
+		request_id: oNetworkManager.send_sequence, retry_at: 0, returning: false};
+	send_item_pickup_request();
+	return true;
+}
+
+function request_item_drop(ID, PositionX, PositionY, ObjectAmmo = -1, ObjectClipAmmo = -1, ObjectDurability = -1,ObjectAmount = 1, OWSA = -1, OWBA = -1, OWGA = -1, OWsuppressorA = -1){
+    // V singleplayeru rovnou dropni item
+    if (!IS_NET) {
+        var dropped_item = ItemDrop(ID, PositionX, PositionY,
+            ObjectAmmo, ObjectClipAmmo, ObjectDurability,
+            ObjectAmount, OWSA, OWBA, OWGA, OWsuppressorA);
+        if (instance_exists(dropped_item)) dropped_item.Visible = true;
+        return;
+    }else{
+	    with (oNetworkManager) {
+	        if (is_server) {
+	            // Servere prostě to udělej rovnou
+	            ItemDrop(ID, PositionX, PositionY,
+	                ObjectAmmo, ObjectClipAmmo, ObjectDurability,
+	                ObjectAmount, OWSA, OWBA, OWGA, OWsuppressorA, my_pid);
+	        } else {
+	            // Kliente pošli request o dropnutí itemu
+	            buffer_seek(send_buffer, buffer_seek_start, 0);
+	            buffer_write(send_buffer, buffer_u8,  PACKET.OBJECT_SYNC);
+	            buffer_write(send_buffer, buffer_u32, send_sequence++);
+	            buffer_write(send_buffer, buffer_u8,  0); // creatnutí itemu
+	            buffer_write(send_buffer, buffer_u32, round_reset_sequence);
+
+	            buffer_write(send_buffer, buffer_u8,  ID);
+				buffer_write(send_buffer, buffer_u16, oItems);
+	            buffer_write(send_buffer, buffer_f16, PositionX);
+	            buffer_write(send_buffer, buffer_f16, PositionY);
+	            buffer_write(send_buffer, buffer_u8,  OWSA);
+	            buffer_write(send_buffer, buffer_u8,  OWBA);
+	            buffer_write(send_buffer, buffer_u8,  OWGA);
+	            buffer_write(send_buffer, buffer_u8,  OWsuppressorA);
+	            buffer_write(send_buffer, buffer_s16, ObjectClipAmmo);
+	            buffer_write(send_buffer, buffer_s16, ObjectAmmo);
+	            buffer_write(send_buffer, buffer_f16, ObjectDurability);
+				buffer_write(send_buffer, buffer_u16, ObjectAmount);
+
+	            network_send_udp(client_socket, server_ip, server_port, send_buffer, buffer_tell(send_buffer));
+	        }
+	    }
+	}
+}
+
+#endregion
+
+#region Spolecny reset zapasu
+
+// Restart the world while the persistent network manager keeps its sockets and client IDs.
+function restart_multiplayer_match() {
+	with (oNetworkManager) {
+		var player_ids = ds_map_keys_to_array(player_states);
+		if (!is_array(player_ids)) player_ids = [];
+		for (var i = 0; i < array_length(player_ids); i++) {
+			var pid = player_ids[i];
+			var data = player_states[? pid];
+			if (is_server && pid != my_pid) {
+				var rating_ep = data[? "rating_ep"];
+				var rating_rd = data[? "rating_rd"];
+				var rating_games = data[? "rating_games"];
+				var sudo_enabled = data[? "sudo"];
+				ds_map_clear(data);
+				data[? "rating_ep"] = rating_ep;
+				data[? "rating_rd"] = rating_rd;
+				data[? "rating_games"] = rating_games;
+				data[? "sudo"] = sudo_enabled;
+				data[? "Team"] = TEAM.NONE;
+			} else {
+				ds_map_destroy(data);
+				ds_map_delete(player_states, pid);
+			}
+		}
+
+		var stat_ids = ds_map_keys_to_array(player_stats);
+		if (!is_array(stat_ids)) stat_ids = [];
+		for (var i = 0; i < array_length(stat_ids); i++) {
+			var score_data = player_stats[? stat_ids[i]];
+			ds_map_clear(score_data);
+			score_data[? "Kills"] = 0;
+			score_data[? "Assists"] = 0;
+			score_data[? "Deaths"] = 0;
+			score_data[? "Money"] = ROUND_STARTING_MONEY;
+			score_data[? "InaccuracyModifier"] = 1;
+		}
+
+		team_round_wins = array_create(TEAM.TERRORIST + 1, 0);
+		career_stat_totals = array_create(15, 0);
+		last_round_winner = TEAM.NONE;
+		last_round_menu_score = 0;
+		round_resolved = false;
+		next_round_at = -1;
+		team_bomb_bought = false;
+		last_inventory_snapshot = "";
+		pending_pickup = undefined;
+		game_win_diamond_granted = false;
+		// Sdílená pravidla hosta i klientovu SP zálohu zachováme mezi zápasy.
+		final_rating_roster = [];
+		pending_buy_item = ITEM.None;
+		equipment_sync = true;
+		weapon_sync = true;
+		ds_map_clear(destructible_states);
+		ds_map_clear(projectiles_seen);
+		ds_map_clear(receive_sequences);
+		ds_map_clear(bot_remove_sequences);
+		bot_roster = [];
+		bot_roster_sequence = -1;
+		bot_refresh_at = 0;
+		bot_request_at = 0;
+		round_reset_sequence = 0;
+		clear_round_items = false;
+	}
+
+	global.game_struct.Current_round = 1;
+	global.game_struct.Rounds_win = 0;
+	global.game_struct.Rounds_lost = 0;
+	global.game_struct.Match_kills = 0;
+	global.game_struct.Match_assists = 0;
+	global.game_struct.Match_deaths = 0;
+	global.game_struct.Win_streak = array_create(2, 0);
+	global.game_struct.Loss_streak = array_create(2, 0);
+	global.BotMatchStats = [];
+	for (var i = 0; i < MAX_ROUNDS; i++) {
+		global.game_struct.Kills_per_round[i] = 0;
+		global.game_struct.Headshots_per_round[i] = 0;
+		global.game_struct.Playing_time_per_round[i] = 0;
+	}
+	global.player_stats.Player_team = TEAM.NONE;
+	global.player_stats.Money = ROUND_STARTING_MONEY;
+	global.GodMode = false;
+	global.PlayerInaccuracy = 1;
+	global.time_step = 1;
+	global.bomb_planted = false;
+	global.bomb_timer = 0;
+	global.bomb_planter_pid = -1;
+	ds_grid_clear(global.Inventory, 0);
+	ds_grid_clear(global.MouseSlot, 0);
+	reset_player_door_keys();
+
+	instance_activate_all();
+	room_restart();
+}
+
+#endregion
+
+#region Spolecna obsluha kulometu
+
 function find_machine_gun_at(_x, _y) {
 	var nearest_gun = instance_nearest(_x, _y, oMachineGun);
 	if (instance_exists(nearest_gun) && point_distance(_x, _y, nearest_gun.x, nearest_gun.y) <= 2) {
@@ -525,322 +856,58 @@ function dismount_local_player_from_machine_gun(_player, _gun) {
 	return true;
 }
 
-// Shared by the team menu and the console command. Multiplayer uses TEAM_SELECT.
-function change_player_team(selected_team) {
-	if (!instance_exists(global.local_player)
-	|| (selected_team != TEAM.POLICE && selected_team != TEAM.TERRORIST)) return false;
-	if (IS_NET) {
-		if (oNetworkManager.is_server) {
-			return server_set_player_team(oNetworkManager.my_pid, selected_team);
-		}
-		send_team_select_client(selected_team);
-		return true;
-	}
+#endregion
 
-	var previous_team = global.local_player.stats.Team;
-	if (previous_team == selected_team) return true;
-	global.player_stats.Player_team = selected_team;
-	global.local_player.stats.Team = selected_team;
-	if (previous_team == TEAM.POLICE && selected_team == TEAM.TERRORIST) {
-		// Policejní cíl nesmí blokovat položení vlastní bomby po změně týmu.
-		instance_activate_object(oBomb);
-		with (oBomb) instance_destroy(); // Clean Up resetuje příznak i časovač položené bomby.
-		global.bomb_time = IS_NET == false ? BOMB_TIME_SINGLE : BOMB_TIME;
+
+// Spolecna kontrola zamku: MP hodnoty pochazeji ze serveroveho STATS_SYNC.
+function item_buy_limit_index(item_id) {
+	if (global.ItemIndex[# item_id, ITEMSTATS.Type] == "Landmine") return 0;
+	if (item_id == ITEM.HealingKit) return 6;
+	var grenade_ids = [ITEM.HEGrenade, ITEM.flashbang, ITEM.smoke, ITEM.molotov, ITEM.StickyGrenade];
+	for (var grenade_index = 0; grenade_index < array_length(grenade_ids); grenade_index++) {
+		if (item_id == grenade_ids[grenade_index]) return grenade_index + 1;
 	}
-	if (previous_team != TEAM.NONE) {
-		var previous_wins = global.game_struct.Rounds_win;
-		global.game_struct.Rounds_win = global.game_struct.Rounds_lost;
-		global.game_struct.Rounds_lost = previous_wins;
-	}
-	if (room == rm_Desert && previous_team == TEAM.NONE) {
-		with (oBot) {
-			stats.Team = stats.Team == TEAM.NONE ? selected_team
-				: (selected_team == TEAM.POLICE ? TEAM.TERRORIST : TEAM.POLICE);
-			sprite_index = get_player_team_sprite(stats.Team);
-			has_defuse_kit = stats.Team == TEAM.POLICE && has_defuse_kit;
-		}
-	}
-	initialize_bot_database(global.MapID);
-	instance_activate_object(oInterestPoint);
-	with (oInterestPoint) update_interest();
-	create_police_objective_bomb();
-	save_game();
-	return true;
+	return -1;
 }
 
-// Singleplayer police can win by defusing this bomb or rescuing a hostage.
-function create_police_objective_bomb() {
-	if (IS_NET || global.player_stats.Player_team != TEAM.POLICE
-	|| !instance_exists(oGameController) || instance_exists(oBomb)) return;
-	var bomb_areas = global.MapProperties[# global.MapID, MAP_STAT.BombAreas];
-	var area_keys = ds_map_keys_to_array(bomb_areas);
-	if (array_length(area_keys) == 0) return;
-	var area = bomb_areas[? area_keys[irandom(array_length(area_keys) - 1)]];
-	global.bomb_time = 600 * game_get_speed(gamespeed_fps);
-	var bomb = instance_create_layer(random_range(area[0], area[2]), random_range(area[1], area[3]), "ItemsO", oBomb);
-	bomb.image_angle = irandom(359);
-}
-
-function find_nearest_available_hostage(xpos, ypos) {
-	var nearest_hostage = noone;
-	var nearest_distance = infinity;
-	var hostage_count = instance_number(oHostage);
-
-	for (var i = 0; i < hostage_count; i++) {
-		var hostage = instance_find(oHostage, i);
-		if (instance_exists(hostage) && !hostage.rescuing) {
-			var hostage_distance = point_distance(xpos, ypos, hostage.x, hostage.y);
-			if (hostage_distance < nearest_distance) {
-				nearest_distance = hostage_distance;
-				nearest_hostage = hostage;
-			}
-		}
+// Limit nesene vybavy je oddeleny od poctu nakupu za cele kolo.
+function item_loadout_amount(item_id, amount = 1, player_pid = -1) {
+	if (!IS_NET) return amount;
+	var limit_index = item_buy_limit_index(item_id);
+	if (limit_index < 0 && item_id != ITEM.Bomb) return amount;
+	if (player_pid < 0) player_pid = oNetworkManager.my_pid;
+	var carried_items;
+	if (player_pid == oNetworkManager.my_pid) {
+		carried_items = get_death_drop_items(global.local_player, true);
+	} else {
+		carried_items = server_player_state_value(player_pid, "inventory_items", []);
 	}
-
-	return nearest_hostage;
-}
-
-function position_in_bomb_area(_x, _y, _map_id = global.MapID){
-	if(_map_id < 0 || _map_id >= MAP.Total){
-		return false;
+	var carried_amount = 0;
+	for (var carried_index = 0; carried_index < array_length(carried_items); carried_index++) {
+		var carried = carried_items[carried_index];
+		var same_item = carried[1] == item_id;
+		if (limit_index == 0) same_item = item_buy_limit_index(carried[1]) == 0;
+		if (same_item) carried_amount += max(1, carried[5]);
 	}
+	var limit_amount = limit_index == 0 || item_id == ITEM.HealingKit || item_id == ITEM.Bomb ? 1 : 2;
+	return min(amount, max(0, limit_amount - carried_amount));
+}
 
-	var bomb_areas = global.MapProperties[# _map_id, MAP_STAT.BombAreas];
-	if(!ds_exists(bomb_areas, ds_type_map)){
-		return false;
+function item_loadout_full(item_id, amount = 1, player_pid = -1) {
+	return item_loadout_amount(item_id, amount, player_pid) < amount;
+}
+
+function item_buy_locked(item_id, player_pid = -1) {
+	if (item_loadout_full(item_id, 1, player_pid)) return true;
+	if (!IS_NET) {
+		return global.ItemIndex[# item_id, ITEMSTATS.is_locked]
+			|| (item_id == ITEM.Bomb && instance_exists(oGameController) && oGameController.bomb_bought);
 	}
-
-	var area_key = ds_map_find_first(bomb_areas);
-	while(!is_undefined(area_key)){
-		var area = bomb_areas[? area_key];
-		if(is_array(area) && array_length(area) >= 4
-		&& point_in_rectangle(_x, _y, area[0], area[1], area[2], area[3])){
-			return true;
-		}
-		area_key = ds_map_find_next(bomb_areas, area_key);
-	}
-
-	return false;
+	if (player_pid < 0) player_pid = oNetworkManager.my_pid;
+	var buyer = find_network_actor(player_pid);
+	if (item_id == ITEM.Bomb) return oNetworkManager.team_bomb_bought || !instance_exists(buyer) || buyer.stats.Team != TEAM.TERRORIST;
+	var limit_index = item_buy_limit_index(item_id);
+	if (limit_index < 0) return false;
+	var score_data = ds_map_find_value(oNetworkManager.player_stats, player_pid);
+	return server_player_stat_value(score_data, "round_buy_" + string(limit_index)) >= (limit_index == 0 || item_id == ITEM.HealingKit ? 1 : 2);
 }
-
-function find_living_player_teammate(team, excluded_player = noone) {
-	var player_count = instance_number(oPlayer);
-	for (var player_index = 0; player_index < player_count; player_index++) {
-		var player = instance_find(oPlayer, player_index);
-		if (instance_exists(player)
-		&& player != excluded_player
-		&& player.stats.Team == team
-		&& player.stats.Health_points > 0) {
-			return player;
-		}
-	}
-	return noone;
-}
-
-function create_remote_player(pid, x_pos, y_pos) {
-    if (!layer_exists("LivingO")) return noone;
-    var player = instance_create_layer(x_pos, y_pos, "LivingO", oPlayer,
-		{network_id: pid, is_local: false, is_remote: true});
-    player.target_x = x_pos;
-    player.target_y = y_pos;
-    apply_remote_player_network_state(player, pid);
-	var player_stats = ds_map_find_value(oNetworkManager.player_stats, pid);
-	if (!is_undefined(player_stats) && ds_map_exists(player_stats, "InaccuracyModifier")) {
-		player.inaccuracy_modifier = ds_map_find_value(player_stats, "InaccuracyModifier");
-	}
-
-    return player;
-}
-
-
-function find_instance_by_network_id(object, net_id) {
-	with (object) {
-	    if (network_id == net_id) {
-	            return id;
-	    }
-	}
-	return noone;
-}
-
-function sync_object_create(x_pos, y_pos, create_data) {
-    with (oNetworkManager) {
-        if (!is_server) return noone;
-        
-        var inst = instance_create_layer(x_pos, y_pos, "ItemsO", create_data.obj_index);
-		inst.creating_network_item = true;
-        inst.network_id = compute_item_network_id();
-        inst.image_index = create_data.img_index;
-        inst.scope_attachment = create_data.scope;
-        inst.barrel_attachment = create_data.barrel;
-        inst.grip_attachment = create_data.grip;
-        inst.suppressor_attachment = create_data.suppressor;
-        inst.ClipAmmo = create_data.clip_ammo;
-        inst.Ammo = create_data.ammo;
-        inst.Durability = create_data.durability;
-		inst.Amount = create_data.amount;
-        
-        var data = ds_map_create();
-        ds_map_set(data, "obj_index", inst.object_index);
-        ds_map_set(data, "x", x_pos);
-        ds_map_set(data, "y", y_pos);
-        ds_map_set(data, "image_index", inst.image_index);
-		ds_map_set(data, "scope", inst.scope_attachment);
-		ds_map_set(data, "barrel", inst.barrel_attachment);
-		ds_map_set(data, "grip", inst.grip_attachment);
-		ds_map_set(data, "suppressor", inst.suppressor_attachment);
-		ds_map_set(data, "clip_ammo", inst.ClipAmmo);
-		ds_map_set(data, "ammo", inst.Ammo);
-		ds_map_set(data, "durability", inst.Durability);
-		ds_map_set(data, "amount", inst.Amount);
-        ds_map_set(item_registry, inst.network_id, data);
-				
-        buffer_seek(send_buffer, buffer_seek_start, 0);
-        buffer_write(send_buffer, buffer_u8, PACKET.OBJECT_SYNC);
-        buffer_write(send_buffer, buffer_u32, send_sequence++);
-        buffer_write(send_buffer, buffer_u8, 0);       // create
-        buffer_write(send_buffer, buffer_u16, inst.network_id); // net_id
-        buffer_write(send_buffer, buffer_u16, inst.object_index); // object_index
-        buffer_write(send_buffer, buffer_f16, x_pos);
-        buffer_write(send_buffer, buffer_f16, y_pos);
-        buffer_write(send_buffer, buffer_u8,  inst.image_index);
-        buffer_write(send_buffer, buffer_u8,  inst.scope_attachment);
-        buffer_write(send_buffer, buffer_u8,  inst.barrel_attachment);
-        buffer_write(send_buffer, buffer_u8,  inst.grip_attachment);
-        buffer_write(send_buffer, buffer_u8,  inst.suppressor_attachment);
-        buffer_write(send_buffer, buffer_s16,  inst.ClipAmmo);
-        buffer_write(send_buffer, buffer_s16,  inst.Ammo);
-        buffer_write(send_buffer, buffer_f16,  inst.Durability);
-		buffer_write(send_buffer, buffer_u16, inst.Amount);
-        
-        var socket_key = ds_map_find_first(clients);
-        for (var i = 0; i < ds_map_size(clients); i++) {
-            sent_server_udp(server_socket, socket_key, send_buffer);
-            socket_key = ds_map_find_next(clients, socket_key);
-        }
-        
-        return inst;
-    }
-}
-
-/// @function sync_object_destroy(inst_id)
-function sync_object_destroy(inst_id) {
-    with (oNetworkManager) {
-        if (!is_server) return;
-        if (!instance_exists(inst_id)) return;
-       // if (is_undefined(inst_id.network_id)) {
-      //      instance_destroy(inst_id);
-       //     return;
-       // }
-        
-        var net_id = inst_id.network_id;
-		var obj_ind = inst_id.object_index;
-        
-        if (ds_map_exists(item_registry, net_id)) {
-            var data = ds_map_find_value(item_registry, net_id);
-            ds_map_destroy(data);
-            ds_map_delete(item_registry, net_id);
-        }
-		
-        if (net_id >= 0) {
-            ds_stack_push(free_item_ids, net_id);
-        }
-        
-        buffer_seek(send_buffer, buffer_seek_start, 0);
-        buffer_write(send_buffer, buffer_u8, PACKET.OBJECT_SYNC);
-        buffer_write(send_buffer, buffer_u32, send_sequence++);
-        buffer_write(send_buffer, buffer_u8, 1);       // destroy
-        buffer_write(send_buffer, buffer_u16, net_id); // id itemu
-		buffer_write(send_buffer, buffer_u16, obj_ind);
-        
-        var socket_key = ds_map_find_first(clients);
-        for (var i = 0; i < ds_map_size(clients); i++) {
-            sent_server_udp(server_socket, socket_key, send_buffer);
-            socket_key = ds_map_find_next(clients, socket_key);
-        }
-        
-        instance_destroy(inst_id);
-    }
-}
-
-/// @function destroy_pickup_instance(inst_id)
-/// Routes pickup destruction through the networking layer when available
-function destroy_pickup_instance(inst_id) {
-    if (!instance_exists(inst_id)) return;
-
-    if (inst_id.object_index == oItems && IS_NET) {
-        request_item_pickup(inst_id);
-    } else {
-		instance_destroy(inst_id);
-    }
-}
-
-/// @function request_item_pickup(inst_id)
-/// Sends a destroy request for an item pickup, or destroys immediately when hosting
-function request_item_pickup(inst_id) {
-    if (!instance_exists(inst_id)) return;
-
-    with (oNetworkManager) {
-        if (!is_connected) {
-            instance_destroy(inst_id);
-            return;
-        }
-
-        if (is_server) {
-            sync_object_destroy(inst_id);
-        } else {
-            var net_id = inst_id.network_id;
-			var obj_ind = inst_id.object_index;
-
-            buffer_seek(send_buffer, buffer_seek_start, 0);
-            buffer_write(send_buffer, buffer_u8, PACKET.OBJECT_SYNC);
-            buffer_write(send_buffer, buffer_u32, send_sequence++);
-            buffer_write(send_buffer, buffer_u8, 1); // destroy request
-            buffer_write(send_buffer, buffer_u16, net_id);
-            buffer_write(send_buffer, buffer_u16, obj_ind);
-
-            network_send_udp(client_socket, server_ip, server_port, send_buffer, buffer_tell(send_buffer));
-			instance_destroy(inst_id);
-        }
-    }
-}
-
-function request_item_drop(ID, PositionX, PositionY, ObjectAmmo = -1, ObjectClipAmmo = -1, ObjectDurability = -1,ObjectAmount = 1, OWSA = -1, OWBA = -1, OWGA = -1, OWsuppressorA = -1){
-    // V singleplayeru rovnou dropni item
-    if (!IS_NET) {
-        ItemDrop(ID, PositionX, PositionY,
-            ObjectAmmo, ObjectClipAmmo, ObjectDurability,
-            ObjectAmount, OWSA, OWBA, OWGA, OWsuppressorA);
-        return;
-    }else{
-	    with (oNetworkManager) {
-	        if (is_server) {
-	            // Servere prostě to udělej rovnou
-	            ItemDrop(ID, PositionX, PositionY,
-	                ObjectAmmo, ObjectClipAmmo, ObjectDurability,
-	                ObjectAmount, OWSA, OWBA, OWGA, OWsuppressorA);
-	        } else {
-	            // Kliente pošli request o dropnutí itemu
-	            buffer_seek(send_buffer, buffer_seek_start, 0);
-	            buffer_write(send_buffer, buffer_u8,  PACKET.OBJECT_SYNC);
-	            buffer_write(send_buffer, buffer_u32, send_sequence++);
-	            buffer_write(send_buffer, buffer_u8,  0); // creatnutí itemu
-
-	            buffer_write(send_buffer, buffer_u8,  ID);
-				buffer_write(send_buffer, buffer_u16, oItems);
-	            buffer_write(send_buffer, buffer_f16, PositionX);
-	            buffer_write(send_buffer, buffer_f16, PositionY);
-	            buffer_write(send_buffer, buffer_u8,  OWSA);
-	            buffer_write(send_buffer, buffer_u8,  OWBA);
-	            buffer_write(send_buffer, buffer_u8,  OWGA);
-	            buffer_write(send_buffer, buffer_u8,  OWsuppressorA);
-	            buffer_write(send_buffer, buffer_s16, ObjectClipAmmo);
-	            buffer_write(send_buffer, buffer_s16, ObjectAmmo);
-	            buffer_write(send_buffer, buffer_f16, ObjectDurability);
-				buffer_write(send_buffer, buffer_u16, ObjectAmount);
-
-	            network_send_udp(client_socket, server_ip, server_port, send_buffer, buffer_tell(send_buffer));
-	        }
-	    }
-	}
-}
-

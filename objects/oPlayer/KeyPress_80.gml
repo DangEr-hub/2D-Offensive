@@ -1,2 +1,0 @@
-//AimPunchTimer = AimPunchTime;
-//
